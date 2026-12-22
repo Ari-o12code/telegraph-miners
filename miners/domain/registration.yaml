@@ -1,0 +1,86 @@
+version: "1"
+kind: miner
+slug: plain-domain-trust
+name: Plain Domain Trust
+description: >-
+  DNS records, mail authentication and TLS certificates for a public domain. DNS answers are checked with two independent resolvers, and certificates by a direct TLS connection.
+# Set to the deployed address before registering.
+base_url: https://miner-domain.REPLACE-ME.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/dns
+    external_path: /v1/dns
+    method: GET
+    description: Whether a domain has at least one DNS record of a given type, with the records found.
+    intents: [DNS_RECORD_LOOKUP_GENERAL]
+    params:
+      query:
+        required:
+          - name: name
+            type: string
+            intents: ["*"]
+            description: Domain name, for example google.com. For PTR, an IP address also works.
+          - name: record_type
+            type: string
+            intents: ["*"]
+            description: One of A, AAAA, CNAME, MX, NS, TXT, SOA, CAA, SRV, PTR.
+  - path: /v1/email
+    external_path: /v1/email
+    method: GET
+    description: Whether a mail-related DNS lookup succeeds (NOERROR), with the domain's SPF and DMARC state.
+    intents: [EMAIL_SECURITY_GENERAL]
+    params:
+      query:
+        required:
+          - name: domain
+            type: string
+            intents: ["*"]
+            description: Email domain, for example gmail.com.
+          - name: record_type
+            type: string
+            intents: ["*"]
+            description: DNS record type, for example MX or TXT. SPF and DMARC also work.
+  - path: /v1/certificate
+    external_path: /v1/certificate
+    method: GET
+    description: Whether a host's TLS certificate is currently valid and trusted.
+    intents: [SSL_VERIFICATION_CERT]
+    params:
+      query:
+        required:
+          - name: host
+            type: string
+            intents: ["*"]
+            description: Public host name, for example github.com. Port 443 is used.
+semantics:
+  supported_intents: [DNS_RECORD_LOOKUP_GENERAL, EMAIL_SECURITY_GENERAL, SSL_VERIFICATION_CERT]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  DNS_RECORD_LOOKUP_GENERAL:
+    endpoint: /v1/dns
+    input:
+      name: { from: name }
+      record_type: { from: record_type }
+    output:
+      has_record: { path: has_record }
+  EMAIL_SECURITY_GENERAL:
+    endpoint: /v1/email
+    input:
+      domain: { from: domain }
+      record_type: { from: record_type }
+    output:
+      lookup_ok: { path: lookup_ok }
+  SSL_VERIFICATION_CERT:
+    endpoint: /v1/certificate
+    input:
+      host: { from: host }
+    output:
+      certificate_valid: { path: certificate_valid }
