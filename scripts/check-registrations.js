@@ -15,6 +15,9 @@ const FIELDS = {
   EMAIL_SECURITY_GENERAL: "lookup_ok",
   SSL_VERIFICATION_CERT: "certificate_valid",
   LOAN_INTEREST_RATE_QUOTE_GENERAL: "rate_pct",
+  CODE_PATCH_VERIFY_GENERAL: "passed",
+  REGRESSION_VERIFY_GENERAL: "regression_found",
+  SECURITY_REVIEW_GENERAL: "vulnerability_count",
 };
 
 export function check(config, source, { ready = false } = {}) {

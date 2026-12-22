@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 test("every registration file matches the schema and the code", () => {
   const names = readdirSync(root);
-  assert.ok(names.length >= 3);
+  assert.ok(names.length >= 5);
   const slugs = new Set();
   for (const name of names) {
     const config = yaml.load(read(`${name}/registration.yaml`));

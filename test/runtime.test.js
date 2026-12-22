@@ -30,6 +30,13 @@ const answers = {
   "www.federalreserve.gov": () => new MfResponse(H15),
   "www.freddiemac.com": () => new MfResponse(PMMS),
   "markets.newyorkfed.org": () => MfResponse.json(NYFED),
+  "api.osv.dev": () => MfResponse.json({ vulns: [{ id: "GHSA-a", database_specific: { severity: "HIGH" } }] }),
+  "api.github.com": (url) =>
+    MfResponse.json(
+      /check-runs$/.test(url.pathname) ? { total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success" }] }
+      : /status$/.test(url.pathname) ? { total_count: 0, statuses: [] }
+      : { private: false, full_name: "o/r", sha: "a".repeat(40), parents: [] },
+    ),
 };
 async function start(entry, limit = 100) {
   const mf = new Miniflare(convertV4MiniflareOptions({
@@ -37,7 +44,7 @@ async function start(entry, limit = 100) {
     script: await bundle(entry),
     compatibilityDate: "2026-12-01",
     ratelimits: { CALLER_LIMIT: { namespace_id: "1", simple: { limit, period: 60 } }, TOTAL_LIMIT: { namespace_id: "2", simple: { limit: 1000, period: 60 } } },
-    outboundService: (request) => answers[new URL(request.url).hostname]?.() ?? new MfResponse("", { status: 502 }),
+    outboundService: (request) => answers[new URL(request.url).hostname]?.(new URL(request.url)) ?? new MfResponse("", { status: 502 }),
   }));
   cleanup.push(() => mf.dispose());
   await mf.ready;
@@ -62,6 +69,15 @@ test("the rates miner runs in workerd", async () => {
   const body = await response.json();
   // The fixture ages, so an honest refusal is right once it is too old.
   assert.ok(response.status === 200 ? body.rate_pct === 4.17 : /too old/.test(body.error), JSON.stringify(body));
+});
+
+test("the change and review miners run in workerd", async () => {
+  const changes = await start("miners/changes/index.js");
+  const patch = await changes.dispatchFetch(`https://miner.test/v1/patch?patch=o/r@${"a".repeat(40)}`);
+  assert.equal((await patch.json()).passed, true);
+  const review = await start("miners/review/index.js");
+  const found = await review.dispatchFetch("https://miner.test/v1/review?target=npm%20lodash%204.17.15");
+  assert.deepEqual([(await found.json()).vulnerability_count, found.status], [1, 200]);
 });
 
 const CA_CONFIG = "[ca]\ndefault_ca=test\n[test]\ndir=.\nnew_certs_dir=.\ndatabase=index.txt\nserial=serial\ndefault_md=sha256\npolicy=any\n[any]\ncommonName=supplied\n";
