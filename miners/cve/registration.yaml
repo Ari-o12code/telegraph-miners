@@ -1,0 +1,34 @@
+version: "1"
+kind: miner
+slug: plain-cve-severity
+name: Plain CVE Severity
+description: >-
+  CVSS v3 base score for one CVE id, from NVD first and the CVE Program second. Says who set the score, and says so when a CVE is unscored, rejected or unknown.
+# Set to the deployed address before registering.
+base_url: https://miner-cve.REPLACE-ME.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/cvss
+    external_path: /v1/cvss
+    method: GET
+    description: CVSS v3 base score, 0 to 10, for one CVE id.
+    intents: [CVE_LOOKUP_CVSS]
+    params:
+      query:
+        required:
+          - name: cve_id
+            type: string
+            intents: ["*"]
+            description: One CVE id, for example CVE-2021-44228. Four-digit year, then four or more digits.
+semantics:
+  supported_intents: [CVE_LOOKUP_CVSS]
+  signal_mapping:
+    label_field: severity
+    reason_field: answer
