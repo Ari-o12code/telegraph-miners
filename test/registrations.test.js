@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import * as yaml from "js-yaml";
+import { check } from "../scripts/check-registrations.js";
+
+const root = new URL("../miners/", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+
+test("every registration file matches the schema and the code", () => {
+  const names = readdirSync(root);
+  assert.ok(names.length >= 3);
+  const slugs = new Set();
+  for (const name of names) {
+    const config = yaml.load(read(`${name}/registration.yaml`));
+    assert.deepEqual(check(config, read(`${name}/index.js`)), [], name);
+    slugs.add(config.slug);
+  }
+  assert.equal(slugs.size, names.length);
+});
+
+test("the checker catches a wrong key, route, task and unset address", () => {
+  const config = yaml.load(read("cve/registration.yaml"));
+  const source = read("cve/index.js");
+  assert.equal(check({ ...config, extra: 1 }, source).length, 1);
+  assert.equal(check(config, source.replace("/v1/cvss\": {", "/v1/other\": {")).length, 1);
+  assert.equal(check({ ...config, semantics: { supported_intents: [] } }, source).length, 1);
+  assert.equal(check(config, source, { ready: true }).length, 1);
+});
