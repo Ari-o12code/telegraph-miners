@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { createGitHub } from "../miners/changes/github.js";
+import { parseTarget } from "../miners/changes/target.js";
+import { overall, verifyPatch, verifyRegression } from "../miners/changes/verify.js";
+import service from "../miners/changes/index.js";
+import { call, get, json, mockFetch, openLimits } from "./helpers.js";
+
+afterEach(() => mock.restoreAll());
+const HOST = "api.github.com";
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+const C = "c".repeat(40);
+
+test("reads pull requests, commits and runs from the ways people write them", () => {
+  const cases = {
+    "https://github.com/cli/cli/pull/123": ["pull", "cli", "cli", "123"],
+    "https://github.com/cli/cli/pull/123/files": ["pull", "cli", "cli", "123"],
+    "cli/cli#123": ["pull", "cli", "cli", "123"],
+    "cli/cli PR 123": ["pull", "cli", "cli", "123"],
+    "cli/cli pull request #123": ["pull", "cli", "cli", "123"],
+    "pull request 123 in cli/cli": ["pull", "cli", "cli", "123"],
+    "https://github.com/cli/cli/actions/runs/9876543210": ["run", "cli", "cli", "9876543210"],
+    "https://github.com/cli/cli/actions/runs/9876543210/job/5": ["run", "cli", "cli", "9876543210"],
+    "cli/cli run 9876543210": ["run", "cli", "cli", "9876543210"],
+    "https://github.com/cli/cli/commit/ABCDEF1": ["commit", "cli", "cli", "abcdef1"],
+    "cli/cli@abcdef1": ["commit", "cli", "cli", "abcdef1"],
+    "cli/cli commit abcdef1": ["commit", "cli", "cli", "abcdef1"],
+    "Did commit abcdef1 in vercel/next.js pass CI?": ["commit", "vercel", "next.js", "abcdef1"],
+    "octo/repo.git@abcdef1": ["commit", "octo", "repo", "abcdef1"],
+  };
+  for (const [text, [kind, owner, repo, value]] of Object.entries(cases)) assert.deepEqual(parseTarget(text), { kind, owner, repo, value }, text);
+  for (const bad of ["cli/cli", "does this build?", "https://gitlab.com/a/b/-/merge_requests/1", "../..#1", "a/..#1", "x"]) assert.throws(() => parseTarget(bad), { status: 400 }, bad);
+});
+
+test("the worst result decides", () => {
+  const of = (...results) => overall(results.map((result) => ({ result })));
+  assert.equal(of("success", "skipped", "neutral"), "success");
+  assert.equal(of("success", "pending"), "pending");
+  assert.equal(of("success", "pending", "failure"), "failure");
+  assert.equal(of("skipped"), "skipped");
+  assert.equal(of(), null);
+});
+
+// A small public repository: checks by commit, and parents by commit.
+function repo({ checks = {}, statuses = {}, parents = {}, extra = {}, about = { private: false, full_name: "o/r" } }) {
+  return mockFetch({
+    [HOST]: (url) => {
+      const path = url.pathname;
+      if (path === "/repos/o/r") return json(about);
+      if (extra[path]) return json(extra[path]);
+      const [, sha, rest] = path.match(/^\/repos\/o\/r\/commits\/([0-9a-f]+)(\/.*)?$/) ?? [];
+      if (!sha) return json({}, 404);
+      if (rest === "/check-runs") {
+        const all = (checks[sha] ?? []).map(([name, conclusion]) => ({ name, status: conclusion === "pending" ? "in_progress" : "completed", conclusion: conclusion === "pending" ? null : conclusion }));
+        const page = Number(url.searchParams.get("page"));
+        return json({ total_count: all.length, check_runs: all.slice((page - 1) * 100, page * 100) });
+      }
+      if (rest === "/status") return json({ state: "pending", total_count: (statuses[sha] ?? []).length, statuses: (statuses[sha] ?? []).map(([context, state]) => ({ context, state })) });
+      return json({ sha, parents: parents[sha] ? [{ sha: parents[sha] }] : [] });
+    },
+  });
+}
+const commit = { kind: "commit", owner: "o", repo: "r", value: A };
+const hub = createGitHub();
+
+test("a patch passes only when something passed and nothing failed", async () => {
+  repo({ checks: { [A]: [["build", "success"], ["lint", "skipped"]] } });
+  const good = await verifyPatch(hub, commit);
+  assert.deepEqual([good.passed, good.conclusion, good.commit], [true, "success", A]);
+  mock.restoreAll();
+  repo({ checks: { [A]: [["build", "success"], ["test", "failure"]] } });
+  const bad = await verifyPatch(hub, commit);
+  assert.deepEqual([bad.passed, bad.conclusion, bad.failing_checks], [false, "failure", ["test"]]);
+  mock.restoreAll();
+  repo({ checks: { [A]: [["build", "success"]] }, statuses: { [A]: [["ci/old", "error"]] } });
+  assert.equal((await verifyPatch(hub, commit)).passed, false);
+  mock.restoreAll();
+  repo({ checks: { [A]: [["build", "pending"]] } });
+  assert.match((await verifyPatch(hub, commit)).answer, /^Not yet/);
+  mock.restoreAll();
+  repo({});
+  await assert.rejects(verifyPatch(hub, commit), { status: 404 });
+});
+
+test("a failure on a later page is still seen, and too many pages means can't tell", async () => {
+  const many = (count) => Array.from({ length: count }, (_, i) => [`job ${i}`, "success"]);
+  repo({ checks: { [A]: [...many(150), ["last", "failure"]] } });
+  assert.equal((await verifyPatch(hub, commit)).passed, false);
+  mock.restoreAll();
+  repo({ checks: { [A]: many(301) } });
+  await assert.rejects(verifyPatch(hub, commit), { status: 503 });
+});
+
+test("a private or missing repository is never described", async () => {
+  const calls = repo({ checks: { [A]: [["build", "success"]] }, about: { private: true, full_name: "o/r" } });
+  await assert.rejects(verifyPatch(createGitHub("token"), commit), { status: 404 });
+  assert.equal(calls.length, 1);
+});
+
+test("a regression is a check that passed before and fails now", async () => {
+  repo({ checks: { [A]: [["test", "failure"], ["build", "success"]], [B]: [["test", "success"]] }, parents: { [A]: B } });
+  const found = await verifyRegression(hub, commit);
+  assert.deepEqual([found.regression_found, found.verdict, found.failing_tests], [true, "fail", ["test"]]);
+  assert.match(found.answer, /^Yes\. /);
+});
+
+test("an old failure isn't blamed on the change", async () => {
+  repo({ checks: { [A]: [["test", "failure"]], [B]: [["test", "failure"]] }, parents: { [A]: B } });
+  const found = await verifyRegression(hub, commit);
+  assert.deepEqual([found.regression_found, found.verdict], [false, "pass"]);
+  assert.match(found.answer, /already failing/);
+});
+
+test("it looks further back when the parent has no result, then admits it can't tell", async () => {
+  repo({ checks: { [A]: [["test", "failure"]], [C]: [["test", "success"]] }, parents: { [A]: B, [B]: C } });
+  assert.equal((await verifyRegression(hub, commit)).regression_found, true);
+  mock.restoreAll();
+  repo({ checks: { [A]: [["test", "failure"]] }, parents: { [A]: B, [B]: C } });
+  const unknown = await verifyRegression(hub, commit);
+  assert.deepEqual([unknown.regression_found, unknown.verdict], [null, "inconclusive"]);
+});
+
+test("a pull request is compared with its base, and a run with the commit before it", async () => {
+  repo({ checks: { [A]: [["test", "failure"]], [C]: [["test", "success"]] }, extra: { "/repos/o/r/pulls/7": { head: { sha: A }, base: { sha: C } } } });
+  assert.equal((await verifyRegression(hub, { ...commit, kind: "pull", value: "7" })).regression_found, true);
+  mock.restoreAll();
+  repo({
+    checks: { [B]: [["test", "success"]] }, parents: { [A]: B },
+    extra: { "/repos/o/r/actions/runs/123456": { name: "CI", head_sha: A }, "/repos/o/r/actions/runs/123456/jobs": { total_count: 1, jobs: [{ name: "test", status: "completed", conclusion: "failure" }] } },
+  });
+  const run = { ...commit, kind: "run", value: "123456" };
+  assert.equal((await verifyRegression(hub, run)).regression_found, true);
+  assert.equal((await verifyPatch(hub, run)).pipeline, "CI");
+});
+
+test("a renamed repository is followed inside GitHub only", async () => {
+  let to = "https://api.github.com/repositories/1";
+  const seen = mockFetch({ [HOST]: (url) => (url.pathname === "/repos/o/r" ? new Response(null, { status: 301, headers: { location: to } }) : json({ private: false, full_name: "new/name" })) });
+  assert.equal(await hub.requirePublic(commit), "/repos/new/name");
+  to = "https://evil.test/";
+  await assert.rejects(hub.requirePublic(commit), { status: 503 });
+  assert.ok(seen.every((url) => url.hostname === HOST));
+});
+
+test("the endpoint works and never shows the token", async () => {
+  repo({ checks: { [A]: [["build", "success"]] } });
+  const { status, body } = await call(service, get(`/v1/patch?patch=o/r@${A}`), { ...openLimits, GITHUB_TOKEN: "secret-token" });
+  assert.equal(status, 200);
+  assert.equal(body.passed, true);
+  assert.doesNotMatch(JSON.stringify(body), /secret-token/);
+});
