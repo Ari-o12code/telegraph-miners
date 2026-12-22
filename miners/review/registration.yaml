@@ -1,0 +1,45 @@
+version: "1"
+kind: miner
+slug: plain-security-review
+name: Plain Security Review
+description: >-
+  Counts known vulnerabilities in a package version, weaknesses in a short piece of code, or missing protections on a site's home page, and gives a verdict.
+# Set to the deployed address before registering.
+base_url: https://miner-review.REPLACE-ME.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/review
+    external_path: /v1/review
+    method: GET
+    description: Security verdict and number of findings for one package version, piece of code or site.
+    intents: [SECURITY_REVIEW_GENERAL]
+    params:
+      query:
+        required:
+          - name: target
+            type: string
+            intents: ["*"]
+            description: >-
+              One of: a package with its registry and version, such as "npm lodash 4.17.15" or "django==2.2.0";
+              source code; or a public https address. Not a contract address or a whole repository.
+semantics:
+  supported_intents: [SECURITY_REVIEW_GENERAL]
+  signal_mapping:
+    label_field: verdict
+    reason_field: answer
+intent_mapping:
+  SECURITY_REVIEW_GENERAL:
+    endpoint: /v1/review
+    input:
+      target: { from: target }
+    output:
+      vulnerability_count: { path: vulnerability_count }
+      verdict: { path: verdict }
+      summary: { path: summary }

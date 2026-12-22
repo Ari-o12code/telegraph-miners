@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { looksLikeCode, reviewCode } from "../miners/review/code.js";
+import { baseScore } from "../miners/review/cvss3.js";
+import { groupFindings, parsePackage, reviewPackage } from "../miners/review/packages.js";
+import { parseSite, readHeaders } from "../miners/review/site.js";
+import service from "../miners/review/index.js";
+import { call, get, json, mockFetch } from "./helpers.js";
+
+afterEach(() => mock.restoreAll());
+const OSV = "api.osv.dev";
+
+test("base scores match published ones", () => {
+  const cases = {
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H": 10,
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H": 9.8,
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N": 7.5,
+    "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H": 8.1,
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N": 6.1,
+    "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H": 7.8,
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N": 0,
+  };
+  for (const [vector, score] of Object.entries(cases)) assert.equal(baseScore(vector), score, vector);
+  for (const bad of ["CVSS:4.0/AV:N", "CVSS:3.1/AV:N", "", undefined]) assert.equal(baseScore(bad), null);
+});
+
+test("reads a package and version from the ways people write them", () => {
+  const cases = {
+    "npm lodash 4.17.15": ["npm", "lodash", "4.17.15"],
+    "lodash@4.17.15": ["npm", "lodash", "4.17.15"],
+    "@babel/traverse@7.23.0": ["npm", "@babel/traverse", "7.23.0"],
+    "lodash 4.17.15 (npm)": ["npm", "lodash", "4.17.15"],
+    "django==2.2.0": ["PyPI", "django", "2.2.0"],
+    "PyPI package requests version 2.19.0": ["PyPI", "requests", "2.19.0"],
+    "pkg:npm/%40babel/traverse@7.23.0": ["npm", "@babel/traverse", "7.23.0"],
+    "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
+    "org.apache.logging.log4j:log4j-core:2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
+    "log4j-core 2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
+    "Is npm minimist 0.0.8 vulnerable?": ["npm", "minimist", "0.0.8"],
+  };
+  for (const [text, [ecosystem, name, version]] of Object.entries(cases)) assert.deepEqual(parsePackage(text), { ecosystem, name, version }, text);
+  assert.throws(() => parsePackage("lodash 4.17.15"), { status: 422 });
+  assert.equal(parsePackage("npm lodash"), null);
+});
+
+test("one flaw under several ids counts once, and withdrawn ones don't count", () => {
+  const found = groupFindings([
+    { id: "PYSEC-1", aliases: ["CVE-1"] },
+    { id: "PYSEC-9", aliases: ["CVE-9"] },
+    { id: "GHSA-x", aliases: ["CVE-1", "PYSEC-1"], database_specific: { severity: "HIGH" } },
+    { id: "GHSA-y", aliases: [], database_specific: { severity: "LOW" } },
+    { id: "GHSA-old", withdrawn: "2024-01-01T00:00:00Z" },
+  ]);
+  assert.deepEqual(found.map(({ id, rank }) => [id, rank]), [["CVE-1", 3], ["GHSA-y", 1], ["CVE-9", 0]]);
+});
+
+test("a package review reads every page and rates the worst", async () => {
+  const bodies = [];
+  mock.method(globalThis, "fetch", async (_, { body }) => {
+    bodies.push(JSON.parse(body));
+    return bodies.length === 1
+      ? json({ vulns: [{ id: "GHSA-a", severity: [{ type: "CVSS_V3", score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }] }], next_page_token: "t" })
+      : json({ vulns: [{ id: "GHSA-b", database_specific: { severity: "MODERATE" } }] });
+  });
+  const result = await reviewPackage({ ecosystem: "npm", name: "lodash", version: "4.17.15" });
+  assert.deepEqual([result.verdict, result.vulnerability_count, result.issues], ["Insecure", 2, ["GHSA-a", "GHSA-b"]]);
+  assert.match(result.answer, /^2\. Insecure\./);
+  assert.equal(bodies[1].page_token, "t");
+  assert.deepEqual(bodies[0], { version: "4.17.15", package: { name: "lodash", ecosystem: "npm" } });
+});
+
+test("no listed flaw is worded as that, and a dead source is not a clean bill", async () => {
+  mockFetch({ [OSV]: () => json({}) });
+  const clean = await reviewPackage({ ecosystem: "npm", name: "left-pad", version: "1.3.0" });
+  assert.deepEqual([clean.verdict, clean.vulnerability_count], ["Secure", 0]);
+  assert.match(clean.summary, /published advisories only/);
+  mock.restoreAll();
+  mockFetch({});
+  await assert.rejects(reviewPackage({ ecosystem: "npm", name: "a", version: "1.0.0" }), { status: 503 });
+});
+
+const WEAK = {
+  "CWE-89": ['cursor.execute("SELECT * FROM users WHERE id = " + uid)', "db.query(`SELECT * FROM t WHERE a = ${x}`)", 'cur.execute(f"DELETE FROM t WHERE id={x}")', 'cur.execute("SELECT a FROM t WHERE b = %s" % x)'],
+  "CWE-78": ["os.system('ping ' + host)", "subprocess.run(cmd, shell=True)", "exec(`ls ${dir}`)"],
+  "CWE-95": ["eval(userInput)", "new Function(code)()"],
+  "CWE-502": ["pickle.loads(data)", "yaml.load(f)"],
+  "CWE-798": ['password = "hunter2hunter2"', 'const apiKey = "sk_live_abcdefgh"'],
+  "CWE-79": ["el.innerHTML = location.hash", "document.write(name)"],
+  "CWE-120": ["char b[8]; strcpy(b, argv[1]);"],
+  "CWE-295": ["requests.get(url, verify=False)"],
+  "CWE-477": ["require(tx.origin == owner);"],
+  "CWE-841": ['(bool ok,) = msg.sender.call{value: amt}(""); require(ok); balances[msg.sender] -= amt;'],
+  "CWE-327": ["hashlib.md5(pw)"],
+  "CWE-338": ["const token = Math.random()"],
+};
+const FINE = [
+  'cursor.execute("SELECT * FROM users WHERE id = %s", (uid,))', "db.query('SELECT * FROM t WHERE a = ?', [x])", "subprocess.run(['ls', d])", "yaml.load(f, Loader=yaml.SafeLoader)", "yaml.safe_load(f)",
+  'password = os.environ["PASSWORD"]', "el.textContent = name", "requests.get(url)", "snprintf(b, sizeof b, \"%s\", s);", "hashlib.sha256(x)", "const x = Math.random()", "regex.exec(text)", "model.eval()",
+  'balances[msg.sender] -= amt; (bool ok,) = msg.sender.call{value: amt}(""); require(ok);',
+];
+
+test("each rule finds its weakness and leaves the safe version alone", () => {
+  for (const [id, snippets] of Object.entries(WEAK)) for (const code of snippets) assert.ok(reviewCode(code).issues.includes(id), `${id}: ${code}`);
+  for (const code of FINE) assert.deepEqual(reviewCode(code).issues, [], code);
+  assert.match(reviewCode("const a = 1;").summary, /not proof/);
+});
+
+test("the rules stay fast on hostile input", () => {
+  for (const nasty of ['"select '.repeat(250), ".call{value:".repeat(160), "a(".repeat(1000), "balances[".repeat(220), ' "+'.repeat(600), "password=".repeat(220)]) {
+    const start = performance.now();
+    reviewCode(nasty.slice(0, 2000));
+    looksLikeCode(nasty.slice(0, 2000));
+    parsePackage(nasty.slice(0, 200).replace(/[^\w ]/g, "a"));
+    assert.ok(performance.now() - start < 100, nasty.slice(0, 12));
+  }
+});
+
+test("site headers", () => {
+  assert.equal(readHeaders(new Headers()).length, 4);
+  assert.deepEqual(readHeaders(new Headers({ "strict-transport-security": "max-age=31536000", "content-security-policy": "default-src 'self'; frame-ancestors 'none'", "x-content-type-options": "nosniff" })), []);
+  assert.equal(parseSite("https://example.com/a?b"), "example.com");
+  assert.equal(parseSite("example.com"), "example.com");
+  assert.equal(parseSite("npm lodash 4.17.15"), null);
+  assert.equal(parseSite("el.innerHTML = x"), null);
+});
+
+const dns = (address) => (url) => json({ Status: 0, Answer: url.searchParams.get("type") === "A" ? [{ type: 1, data: address }] : [] });
+
+test("the endpoint sorts targets and refuses what it can't review", async () => {
+  const seen = mockFetch({
+    [OSV]: () => json({}), "cloudflare-dns.com": dns("8.8.8.8"), "dns.google": dns("8.8.8.8"),
+    "shop.test.com": () => new Response("<html>", { headers: { "x-content-type-options": "nosniff" } }),
+    "moved.test.com": () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }),
+  });
+  const ask = async (target) => { const { status, body } = await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`)); return [status, body.kind]; };
+  assert.deepEqual(await ask("npm left-pad 1.3.0"), [200, "package"]);
+  assert.deepEqual(await ask("eval(x)\nprint(1)"), [200, "code"]);
+  assert.deepEqual(await ask("https://shop.test.com/login"), [200, "site"]);
+  assert.deepEqual(await ask("https://moved.test.com"), [503, undefined]);
+  for (const target of [`0x${"a".repeat(40)}`, "CVE-2024-3094", "hello there", "https://github.com/a/b"]) assert.deepEqual(await ask(target), [422, undefined], target);
+  assert.ok(!seen.some((url) => url.hostname === "elsewhere.test" || url.pathname === "/login"));
+});
+
+test("a site on a private address is never fetched", async () => {
+  const seen = mockFetch({ "cloudflare-dns.com": dns("10.0.0.1"), "dns.google": dns("10.0.0.1") });
+  assert.equal((await call(service, get("/v1/review?target=https://internal.corp.com"))).status, 400);
+  assert.ok(!seen.some((url) => url.hostname === "internal.corp.com"));
+});

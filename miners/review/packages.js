@@ -1,0 +1,122 @@
+import { notCovered, unavailable } from "../../lib/errors.js";
+import { fetchJson } from "../../lib/upstream.js";
+import { baseScore } from "./cvss3.js";
+
+const HOST = "api.osv.dev";
+const MAX_PAGES = 3;
+const ECOSYSTEMS = {
+  npm: "npm", node: "npm", nodejs: "npm", yarn: "npm", pypi: "PyPI", pip: "PyPI", python: "PyPI", maven: "Maven", java: "Maven", go: "Go", golang: "Go",
+  rubygems: "RubyGems", ruby: "RubyGems", gem: "RubyGems", cargo: "crates.io", rust: "crates.io", crate: "crates.io", "crates.io": "crates.io",
+  nuget: "NuGet", ".net": "NuGet", packagist: "Packagist", composer: "Packagist", php: "Packagist",
+};
+const PURL_TYPES = { npm: "npm", pypi: "PyPI", maven: "Maven", golang: "Go", gem: "RubyGems", cargo: "crates.io", nuget: "NuGet", composer: "Packagist" };
+// Java packages people name without their group.
+const MAVEN_SHORT = {
+  log4j: "org.apache.logging.log4j:log4j-core", "log4j-core": "org.apache.logging.log4j:log4j-core", "spring-core": "org.springframework:spring-core",
+  "commons-text": "org.apache.commons:commons-text", "struts2-core": "org.apache.struts:struts2-core", "jackson-databind": "com.fasterxml.jackson.core:jackson-databind",
+};
+const VERSION = "v?(\\d+(?:\\.\\d+)*(?:[-+._]?[0-9A-Za-z][0-9A-Za-z.+-]*)?)";
+const NAME = "(@[a-z0-9][\\w.-]*/[\\w.-]+|[A-Za-z0-9][\\w./:-]*[A-Za-z0-9]|[A-Za-z0-9])";
+
+function parsePurl(text) {
+  const match = text.match(/\bpkg:([a-z]+)\/([^@\s?#]+)@([^\s?#]+)/i);
+  const ecosystem = match && PURL_TYPES[match[1].toLowerCase()];
+  if (!ecosystem) return null;
+  const path = decodeURIComponent(match[2]);
+  const name = ecosystem === "Maven" ? path.replace("/", ":") : path;
+  return { ecosystem, name, version: decodeURIComponent(match[3]) };
+}
+
+// Read one package and version, or null when the text isn't about a package.
+export function parsePackage(input) {
+  const text = input.replace(/\s+/g, " ").trim();
+  try {
+    const purl = parsePurl(text);
+    if (purl) return purl;
+  } catch {
+    return null;
+  }
+  const words = text.toLowerCase().match(/[a-z.@]+/g) ?? [];
+  const named = [...new Set(words.map((word) => word.replace(/\.$/, "")).filter((word) => Object.hasOwn(ECOSYSTEMS, word)).map((word) => ECOSYSTEMS[word]))];
+  let rest = text;
+  for (const word of Object.keys(ECOSYSTEMS)) rest = rest.replace(new RegExp(`(^|[\\s(,:])${word.replace(".", "\\.")}(?=$|[\\s),:])`, "gi"), "$1 ");
+  rest = rest.replace(/\b(the|package|packages|library|dependency|module|version|ver|review|scan|check|audit|security|of|for|in|on|from|is|are|there|known|vulnerabilities|vulnerable|safe|any|does|have|has)\b(?![-@=./:])/gi, " ").replace(/[(),?]/g, " ").replace(/\s+/g, " ").trim();
+
+  let match = rest.match(new RegExp(`^${NAME}\\s?==\\s?${VERSION}$`));
+  if (match) return finish("PyPI", match);
+  match = rest.match(new RegExp(`^${NAME}@${VERSION}$`));
+  if (match) return finish(named[0] ?? "npm", match);
+  match = rest.match(new RegExp(`^${NAME}(?:[:\\s])\\s?${VERSION}$`));
+  if (!match) return null;
+  if (named.length > 1) throw notCovered("Name one package registry, for example npm or PyPI.");
+  let ecosystem = named[0];
+  if (!ecosystem && /^[\w.-]+:[\w.-]+$/.test(match[1])) ecosystem = "Maven";
+  if (!ecosystem && Object.hasOwn(MAVEN_SHORT, match[1].toLowerCase())) ecosystem = "Maven";
+  if (!ecosystem) throw notCovered(`Say which registry ${match[1]} comes from, for example "npm ${match[1]} ${match[2]}".`);
+  return finish(ecosystem, match);
+}
+
+function finish(ecosystem, [, rawName, version]) {
+  const short = rawName.toLowerCase();
+  const name = ecosystem === "Maven" && Object.hasOwn(MAVEN_SHORT, short) ? MAVEN_SHORT[short] : rawName;
+  return { ecosystem, name, version };
+}
+
+const RANK = { UNKNOWN: 0, LOW: 1, MODERATE: 2, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
+const LABEL = ["unrated", "low", "medium", "high", "critical"];
+
+function rankOf(entry) {
+  if (/^MAL-/.test(entry.id)) return 4;
+  const named = RANK[String(entry.database_specific?.severity ?? "").toUpperCase()] ?? 0;
+  const scores = (entry.severity ?? []).map(({ score }) => baseScore(score)).filter((score) => score !== null);
+  const score = Math.max(-1, ...scores);
+  const scored = score >= 9 ? 4 : score >= 7 ? 3 : score >= 4 ? 2 : score > 0 ? 1 : 0;
+  return named || scored;
+}
+
+// OSV lists one flaw under several ids. Join entries that share an alias.
+export function groupFindings(entries) {
+  const groups = [];
+  for (const entry of entries) {
+    if (entry.withdrawn) continue;
+    const ids = new Set([entry.id, ...(entry.aliases ?? [])]);
+    let merged = { ids, rank: rankOf(entry) };
+    for (let i = groups.length - 1; i >= 0; i -= 1) {
+      if ([...groups[i].ids].some((id) => merged.ids.has(id))) {
+        merged = { ids: new Set([...groups[i].ids, ...merged.ids]), rank: Math.max(groups[i].rank, merged.rank) };
+        groups.splice(i, 1);
+      }
+    }
+    groups.push(merged);
+  }
+  const best = (ids) => [...ids].sort((a, b) => (/^CVE-/.test(b) - /^CVE-/.test(a)) || (/^GHSA-/.test(b) - /^GHSA-/.test(a)) || a.localeCompare(b))[0];
+  return groups.map(({ ids, rank }) => ({ id: best(ids), rank })).sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+}
+
+export async function reviewPackage({ ecosystem, name, version }) {
+  const entries = [];
+  let token;
+  for (let page = 0; ; page += 1) {
+    if (page === MAX_PAGES) throw unavailable("OSV.dev has more entries for that package than I can read, so I can't give a count.");
+    const { data } = await fetchJson(`https://${HOST}/v1/query`, {
+      name: "OSV.dev",
+      hosts: [HOST],
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ version, package: { name, ecosystem }, ...(token ? { page_token: token } : {}) }),
+      maxBytes: 6_000_000,
+    });
+    if (!data) throw unavailable("OSV.dev did not answer. Try again shortly.");
+    entries.push(...(data.vulns ?? []));
+    token = data.next_page_token;
+    if (!token) break;
+  }
+  const found = groupFindings(entries);
+  const what = `${name} ${version} (${ecosystem})`;
+  const top = found[0]?.rank ?? 0;
+  const verdict = found.length === 0 ? "Secure" : top >= 3 ? "Insecure" : "Needs changes";
+  const summary = found.length === 0
+    ? `OSV.dev lists no known vulnerability in ${what}. That covers published advisories only.`
+    : `${what} has ${found.length} known ${found.length === 1 ? "vulnerability" : "vulnerabilities"}, the worst rated ${LABEL[top]}: ${found.slice(0, 3).map(({ id }) => id).join(", ")}${found.length > 3 ? " and others" : ""}.`;
+  return { kind: "package", verdict, vulnerability_count: found.length, issues: found.slice(0, 50).map(({ id }) => id), summary, source: "OSV.dev", answer: `${found.length}. ${verdict}. ${summary}` };
+}
