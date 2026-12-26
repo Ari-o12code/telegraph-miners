@@ -122,6 +122,8 @@ test("site headers", () => {
   assert.equal(parseSite("example.com"), "example.com");
   assert.equal(parseSite("npm lodash 4.17.15"), null);
   assert.equal(parseSite("el.innerHTML = x"), null);
+  assert.equal(parseSite('requests.get("https://api.test.com", verify=False)'), null);
+  assert.equal(parseSite("Review the site https://example.com for problems"), "example.com");
 });
 
 const dns = (address) => (url) => json({ Status: 0, Answer: url.searchParams.get("type") === "A" ? [{ type: 1, data: address }] : [] });
@@ -130,13 +132,22 @@ test("the endpoint sorts targets and refuses what it can't review", async () => 
   const seen = mockFetch({
     [OSV]: () => json({}), "cloudflare-dns.com": dns("8.8.8.8"), "dns.google": dns("8.8.8.8"),
     "shop.test.com": () => new Response("<html>", { headers: { "x-content-type-options": "nosniff" } }),
+    "github.com": () => new Response("<html>"),
+    "bare.test.com": () => new Response(null, { status: 301, headers: { location: "https://www.bare.test.com/" } }),
+    "www.bare.test.com": () => new Response("<html>"),
+    "loop.test.com": () => new Response(null, { status: 301, headers: { location: "https://www.loop.test.com/" } }),
+    "www.loop.test.com": () => new Response(null, { status: 301, headers: { location: "https://loop.test.com/" } }),
+    "expired.test.com": () => new Response(null, { status: 526 }),
     "moved.test.com": () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }),
   });
   const ask = async (target) => { const { status, body } = await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`)); return [status, body.kind]; };
   assert.deepEqual(await ask("npm left-pad 1.3.0"), [200, "package"]);
   assert.deepEqual(await ask("eval(x)\nprint(1)"), [200, "code"]);
   assert.deepEqual(await ask("https://shop.test.com/login"), [200, "site"]);
-  assert.deepEqual(await ask("https://moved.test.com"), [503, undefined]);
+  assert.deepEqual(await ask("https://github.com"), [200, "site"]);
+  assert.deepEqual(await ask("https://bare.test.com"), [200, "site"]);
+  for (const target of ["https://moved.test.com", "https://loop.test.com", "https://expired.test.com"]) assert.deepEqual(await ask(target), [503, undefined], target);
+  assert.deepEqual(await ask('requests.get("https://api.test.com", verify=False)'), [200, "code"]);
   for (const target of [`0x${"a".repeat(40)}`, "CVE-2024-3094", "hello there", "https://github.com/a/b"]) assert.deepEqual(await ask(target), [422, undefined], target);
   assert.ok(!seen.some((url) => url.hostname === "elsewhere.test" || url.pathname === "/login"));
 });

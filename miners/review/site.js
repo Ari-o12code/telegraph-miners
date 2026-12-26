@@ -3,10 +3,12 @@ import { requirePublic } from "../domain/certificate.js";
 import { isIpv4, parseName } from "../domain/names.js";
 
 const TIMEOUT_MS = 8000;
+const MAX_HOPS = 3;
 
 export function parseSite(text) {
   const url = text.match(/\bhttps?:\/\/[^\s"'<>]+/i)?.[0];
-  if (url) return parseName(url, "target");
+  // A web address inside a piece of code is not a site to review.
+  if (url) return /[;{}()=<>]/.test(text.replace(url, "")) ? null : parseName(url, "target");
   const bare = text.trim().replace(/^(?:the )?(?:site|website|host|domain)\s+/i, "");
   return /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(bare) ? parseName(bare, "target") : null;
 }
@@ -23,17 +25,43 @@ export function readHeaders(headers) {
   return found;
 }
 
-// One plain GET of the home page. Nothing else on the host is touched.
-export async function reviewSite(host) {
+async function load(host) {
   if (isIpv4(host) || !host.includes(".")) throw badInput("Give a public host name like example.com.");
   if (!(await requirePublic(host))) throw badInput(`${host} has no address in public DNS.`);
-  let response;
   try {
-    response = await fetch(`https://${host}/`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "telegraph-miners/0.1", accept: "text/html" } });
+    const response = await fetch(`https://${host}/`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "telegraph-miners/0.1", accept: "text/html" } });
     await response.body?.cancel();
+    return response;
   } catch {
     throw unavailable(`I couldn't load ${host} over HTTPS, so I can't tell.`);
   }
+}
+
+const withoutWww = (host) => host.replace(/^www\./, "");
+
+// Follow a home page only between a site's bare and www names.
+function nextHost(host, response) {
+  if (![301, 302, 303, 307, 308].includes(response.status)) return null;
+  try {
+    const next = new URL(response.headers.get("location"), `https://${host}/`);
+    const sameSite = withoutWww(next.hostname) === withoutWww(host);
+    return next.protocol === "https:" && next.port === "" && sameSite && next.hostname !== host ? next.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+// Plain GETs of the home page. Nothing else on the host is touched.
+export async function reviewSite(start) {
+  let host = start;
+  let response = await load(host);
+  for (let hop = 1; hop < MAX_HOPS; hop += 1) {
+    const next = nextHost(host, response);
+    if (!next) break;
+    host = next;
+    response = await load(host);
+  }
+  if (response.status === 526) throw unavailable(`A certificate check failed on the way to ${host}, so I couldn't load its page to review it.`);
   if (response.status >= 300) throw unavailable(`${host} answered with status ${response.status} and not a page, so I can't review it. If it redirects, ask about the address it goes to.`);
   const found = readHeaders(response.headers);
   const verdict = found.length === 0 ? "Secure" : "Needs changes";
