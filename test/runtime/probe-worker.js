@@ -1,10 +1,11 @@
-// Test only: exposes the certificate probe without the public-address guard.
+// Test only: exposes the two halves of the certificate check without the public-address guard.
 import { connect } from "cloudflare:sockets";
-import { probe } from "../../miners/domain/certificate.js";
+import { canReach, isTrusted } from "../../miners/domain/certificate.js";
 
 export default {
   async fetch(request) {
-    const url = new URL(request.url);
-    return Response.json(await probe(connect, url.searchParams.get("host"), Number(url.searchParams.get("port")), 3000));
+    const { searchParams } = new URL(request.url);
+    const host = searchParams.get("host");
+    return Response.json({ reached: await canReach(connect, host, Number(searchParams.get("port")), 3000), trusted: await isTrusted(host, 3000) });
   },
 };

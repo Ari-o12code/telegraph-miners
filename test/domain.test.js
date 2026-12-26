@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { checkCertificate, probe } from "../miners/domain/certificate.js";
+import { canReach, checkCertificate, isTrusted } from "../miners/domain/certificate.js";
 import { TYPES, lookUpRecord, parseType } from "../miners/domain/dns.js";
 import { checkEmail, readDmarc, readSpf } from "../miners/domain/email.js";
 import { isPublicAddress, parseName, reverseName } from "../miners/domain/names.js";
@@ -17,7 +17,7 @@ const resolver = (zone) => (url) => {
   const { status = 0, records = [], extra = [] } = zone[`${name} ${type}`] ?? {};
   return json({ Status: status, Answer: [...extra, ...records.map((data) => ({ name, type: TYPES[type], TTL: 60, data }))] });
 };
-const both = (zone) => mockFetch({ [CF]: resolver(zone), [GOOGLE]: resolver(zone) });
+const both = (zone, hosts = {}) => mockFetch({ [CF]: resolver(zone), [GOOGLE]: resolver(zone), ...hosts });
 
 test("names are read from plain, URL and email forms, and junk is refused", () => {
   assert.equal(parseName("Example.COM."), "example.com");
@@ -114,27 +114,32 @@ test("lookup_ok follows the DNS status of the record asked for", async () => {
 });
 
 const socket = (opened) => ({ opened, closed: new Promise(() => {}), close: async () => {} });
-const dialer = (tcp, tls) => {
+const dialer = (tcp) => {
   const calls = [];
   const connect = (address, options) => {
     calls.push([address, options]);
-    return { ...socket(tcp()), startTls: () => socket(tls()) };
+    return socket(tcp());
   };
   return { connect, calls };
 };
 const yes = () => Promise.resolve({});
 const no = () => Promise.reject(new Error("refused"));
 
-test("the probe tells a dead server from a bad certificate", async () => {
-  assert.deepEqual(await probe(dialer(yes, yes).connect, "a.com"), { reached: true, trusted: true });
-  assert.deepEqual(await probe(dialer(yes, no).connect, "a.com"), { reached: true, trusted: false });
-  assert.deepEqual(await probe(dialer(no, yes).connect, "a.com"), { reached: false });
-  assert.deepEqual(await probe(dialer(yes, () => new Promise(() => {})).connect, "a.com", 443, 20), { reached: false });
+const answers = (status) => () => new Response(null, { status });
+
+test("reaching a host and trusting it are separate", async () => {
+  assert.equal(await canReach(dialer(yes).connect, "a.com"), true);
+  assert.equal(await canReach(dialer(no).connect, "a.com"), false);
+  assert.equal(await canReach(dialer(() => new Promise(() => {})).connect, "a.com", 443, 20), false);
+  mockFetch({ "ok.com": answers(200), "moved.com": answers(301), "denied.com": answers(403), "sick.com": answers(500), "bad.com": answers(526), "shake.com": answers(525), "down.com": answers(522) });
+  for (const host of ["ok.com", "moved.com", "denied.com", "sick.com"]) assert.equal(await isTrusted(host), true, host);
+  assert.equal(await isTrusted("bad.com"), false);
+  for (const host of ["shake.com", "down.com", "nothing.com"]) assert.equal(await isTrusted(host), null, host);
 });
 
 test("the certificate check never dials a private address", async () => {
-  both({ "inside.com A": { records: ["8.8.8.8", "10.0.0.5"] }, "v6.com AAAA": { records: ["fd00::1"] }, "good.com A": { records: ["8.8.8.8"] } });
-  const { connect, calls } = dialer(yes, yes);
+  both({ "inside.com A": { records: ["8.8.8.8", "10.0.0.5"] }, "v6.com AAAA": { records: ["fd00::1"] }, "good.com A": { records: ["8.8.8.8"] } }, { "good.com": answers(200) });
+  const { connect, calls } = dialer(yes);
   for (const host of ["inside.com", "v6.com", "127.0.0.1", "localhost", "169.254.169.254", "http://10.0.0.1/"]) await assert.rejects(checkCertificate(connect, host), { status: 400 }, host);
   assert.equal(calls.length, 0);
   assert.equal((await checkCertificate(connect, "https://good.com/login")).certificate_valid, true);
@@ -142,9 +147,11 @@ test("the certificate check never dials a private address", async () => {
 });
 
 test("a certificate answer is yes, no or can't tell", async () => {
-  both({ "good.com A": { records: ["8.8.8.8"] }, "gone.com A": { status: 3 }, "gone.com AAAA": { status: 3 }, "sick.com A": { status: 2 }, "sick.com AAAA": { status: 2 } });
-  await assert.rejects(checkCertificate(dialer(yes, yes).connect, "sick.com"), { status: 503 });
-  assert.equal((await checkCertificate(dialer(yes, no).connect, "good.com")).certificate_valid, false);
-  assert.equal((await checkCertificate(dialer(yes, no).connect, "gone.com")).reason, "no_address");
-  await assert.rejects(checkCertificate(dialer(no, no).connect, "good.com"), { status: 503 });
+  const records = { "bad.com A": { records: ["8.8.8.8"] }, "shake.com A": { records: ["8.8.8.8"] }, "gone.com A": { status: 3 }, "gone.com AAAA": { status: 3 }, "sick.com A": { status: 2 }, "sick.com AAAA": { status: 2 } };
+  both(records, { "bad.com": answers(526), "shake.com": answers(525) });
+  await assert.rejects(checkCertificate(dialer(yes).connect, "sick.com"), { status: 503 });
+  assert.equal((await checkCertificate(dialer(yes).connect, "bad.com")).certificate_valid, false);
+  assert.equal((await checkCertificate(dialer(yes).connect, "gone.com")).reason, "no_address");
+  await assert.rejects(checkCertificate(dialer(yes).connect, "shake.com"), { status: 503 });
+  await assert.rejects(checkCertificate(dialer(no).connect, "bad.com"), { status: 503 });
 });

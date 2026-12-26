@@ -21,30 +21,39 @@ export async function requirePublic(host) {
   return true;
 }
 
-// Open TCP first, then TLS, so a dead server isn't reported as a bad certificate.
-export async function probe(connect, host, port = 443, timeoutMs = 8000) {
+const INVALID_CERTIFICATE = 526;
+
+export async function canReach(connect, host, port = 443, timeoutMs = 8000) {
   let socket;
-  let secure;
   try {
-    try {
-      socket = connect({ hostname: host, port }, { secureTransport: "starttls", allowHalfOpen: false });
-      socket.closed.catch(() => {});
-      await within(socket.opened, timeoutMs);
-    } catch {
-      return { reached: false };
-    }
-    try {
-      secure = socket.startTls();
-      secure.closed.catch(() => {});
-      await within(secure.opened, timeoutMs);
-      return { reached: true, trusted: true };
-    } catch (error) {
-      if (error?.message === "timed out") return { reached: false };
-      return { reached: true, trusted: false };
-    }
+    socket = connect({ hostname: host, port }, { secureTransport: "off", allowHalfOpen: false });
+    socket.closed.catch(() => {});
+    await within(socket.opened, timeoutMs);
+    return true;
+  } catch {
+    return false;
   } finally {
-    await Promise.allSettled([secure?.close(), socket?.close()].filter(Boolean));
+    await socket?.close().catch(() => {});
   }
+}
+
+// On Cloudflare a socket's startTls() accepts any certificate. fetch() checks the
+// chain, dates and host name, and answers 526 when one of them is wrong.
+export async function isTrusted(host, timeoutMs = 8000) {
+  let response;
+  try {
+    response = await fetch(`https://${host}/`, {
+      method: "HEAD",
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { "user-agent": "telegraph-miners/0.1" },
+    });
+    await response.body?.cancel();
+  } catch {
+    return null;
+  }
+  if (response.status === INVALID_CERTIFICATE) return false;
+  return response.status >= 520 && response.status <= 530 ? null : true;
 }
 
 export async function checkCertificate(connect, rawHost) {
@@ -53,9 +62,11 @@ export async function checkCertificate(connect, rawHost) {
   if (!(await requirePublic(host))) {
     return { host, certificate_valid: false, reason: "no_address", answer: `No. ${host} has no address in public DNS, so it serves no certificate.` };
   }
-  const { reached, trusted } = await probe(connect, host);
-  if (!reached) throw unavailable(`I couldn't reach ${host} on port 443, so I can't tell.`);
+  // Hosts on Cloudflare's network stop here, because a 526 from one could be about its origin.
+  if (!(await canReach(connect, host))) throw unavailable(`I couldn't reach ${host} on port 443, so I can't tell.`);
+  const trusted = await isTrusted(host);
+  if (trusted === null) throw unavailable(`${host} did not complete a secure connection, so I can't tell.`);
   return trusted
     ? { host, certificate_valid: true, reason: "trusted", answer: `Yes. ${host} has a valid certificate: it is in date, matches the host name and comes from a trusted authority.` }
-    : { host, certificate_valid: false, reason: "tls_refused", answer: `No. The certificate for ${host} is not valid or not trusted. It may be expired, self-signed or for another host name.` };
+    : { host, certificate_valid: false, reason: "not_trusted", answer: `No. The certificate for ${host} is not valid or not trusted. It may be expired, self-signed or for another host name.` };
 }
