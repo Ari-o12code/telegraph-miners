@@ -4,8 +4,7 @@ slug: plain-us-rates
 name: Plain US Rates
 description: >-
   Latest published US benchmark rates in percent, with their date and source. Covers bank prime, Freddie Mac 30 and 15-year mortgage averages, Treasury yields, fed funds, SOFR and related rates.
-# Set to the deployed address before registering.
-base_url: https://miner-rates.REPLACE-ME.workers.dev
+base_url: https://miner-rates.plain-checks.workers.dev
 auth:
   type: none
 rate_limit_per_sec: 2

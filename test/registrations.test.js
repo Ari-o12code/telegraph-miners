@@ -25,5 +25,6 @@ test("the checker catches a wrong key, route, task and unset address", () => {
   assert.equal(check({ ...config, extra: 1 }, source).length, 1);
   assert.equal(check(config, source.replace("/v1/cvss\": {", "/v1/other\": {")).length, 1);
   assert.equal(check({ ...config, semantics: { supported_intents: [] } }, source).length, 1);
-  assert.equal(check(config, source, { ready: true }).length, 1);
+  assert.equal(check({ ...config, base_url: "https://miner-cve.REPLACE-ME.workers.dev" }, source, { ready: true }).length, 1);
+  assert.deepEqual(check(config, source, { ready: true }), []);
 });

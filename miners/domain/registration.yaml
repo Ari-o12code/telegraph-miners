@@ -4,8 +4,7 @@ slug: plain-domain-trust
 name: Plain Domain Trust
 description: >-
   DNS records, mail authentication and TLS certificates for a public domain. DNS answers are checked with two independent resolvers, and certificates by a direct TLS connection.
-# Set to the deployed address before registering.
-base_url: https://miner-domain.REPLACE-ME.workers.dev
+base_url: https://miner-domain.plain-checks.workers.dev
 auth:
   type: none
 rate_limit_per_sec: 2

@@ -9,15 +9,15 @@ Small services that answer single, checkable questions for the Telegraph network
 | `domain` | `/v1/email?domain=&record_type=` | Whether a mail lookup succeeds, with SPF and DMARC | The same two resolvers |
 | `domain` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection |
 | `rates` | `/v1/rate?rate=` | Latest published US interest rates | Federal Reserve H.15, New York Fed, Freddie Mac |
-| `changes` | `/v1/patch?patch=` | Whether a GitHub change passed its checks | GitHub |
-| `changes` | `/v1/regression?change=` | Whether a change broke a check that passed before | GitHub |
+| `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, or results in the question |
+| `changes` | `/v1/regression?change=` | Whether a change broke a check that passed before | GitHub, or results in the question |
 | `review` | `/v1/review?target=` | Findings and a verdict for a package, code or site | OSV.dev, pattern checks, response headers |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service returns an error that says so. It does not guess.
 
 ## Run the tests
 
-Needs Node 22 or later and `openssl`.
+Needs Node 22 or later.
 
 ```sh
 npm ci
@@ -39,7 +39,7 @@ npx wrangler secret put GITHUB_TOKEN -c miners/changes/wrangler.jsonc
 npx wrangler deploy -c miners/review/wrangler.jsonc
 ```
 
-The NVD key is optional. Without it, NVD allows fewer calls. The GitHub token needs read access to public repositories and nothing else. GitHub allows 60 requests an hour without one and 5,000 with one. Put each deployed address in that miner's `registration.yaml`, then run `npm run check -- --ready`.
+The NVD key is optional. Without it, NVD allows fewer calls. The GitHub token needs read access to public repositories and nothing else. GitHub allows 60 requests an hour without one and 5,000 with one. Each `registration.yaml` holds the deployed address. Run `npm run check -- --ready` before you register one.
 
 ## Security
 
@@ -54,9 +54,8 @@ The NVD key is optional. Without it, NVD allows fewer calls. The GitHub token ne
 
 - `domain` can't check certificates for hosts on Cloudflare's own network, because Workers can't open direct connections to it. It says it can't tell.
 - `rates` gives the latest value only, not past dates or forecasts.
-
-- `changes` reads the results GitHub recorded. It does not run any code itself.
-- `review` finds published advisories and common patterns. A clean result is not proof of safety. For a site, it reads the home page's headers once and tests nothing else.
+- `changes` reads the results GitHub recorded. When GitHub has none, it reads exit codes and pass or fail counts written in the question. It does not run any code itself.
+- `review` finds published advisories and common patterns. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
 
 ## Notices
 

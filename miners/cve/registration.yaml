@@ -4,8 +4,7 @@ slug: plain-cve-severity
 name: Plain CVE Severity
 description: >-
   CVSS v3 base score for one CVE id, from NVD first and the CVE Program second. Says who set the score, and says so when a CVE is unscored, rejected or unknown.
-# Set to the deployed address before registering.
-base_url: https://miner-cve.REPLACE-ME.workers.dev
+base_url: https://miner-cve.plain-checks.workers.dev
 auth:
   type: none
 rate_limit_per_sec: 2

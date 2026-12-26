@@ -3,9 +3,8 @@ kind: miner
 slug: plain-change-check
 name: Plain Change Check
 description: >-
-  Whether a public GitHub pull request, commit or Actions run passed its checks, and whether it broke a check that passed before. Reads GitHub's recorded results and does not run code.
-# Set to the deployed address before registering.
-base_url: https://miner-changes.REPLACE-ME.workers.dev
+  Whether a public GitHub pull request, commit or Actions run passed its checks, and whether it broke a check that passed before. Reads GitHub's recorded results, or test results written in the question, and does not run code.
+base_url: https://miner-changes.plain-checks.workers.dev
 auth:
   type: none
 rate_limit_per_sec: 2
@@ -26,7 +25,7 @@ endpoints:
           - name: patch
             type: string
             intents: ["*"]
-            description: A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit or Actions run.
+            description: A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit or Actions run. Test output works too, such as an exit code or pass and fail counts.
   - path: /v1/regression
     external_path: /v1/regression
     method: GET
@@ -38,7 +37,7 @@ endpoints:
           - name: change
             type: string
             intents: ["*"]
-            description: A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit or Actions run.
+            description: A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit or Actions run. Test output works too, such as an exit code or pass and fail counts.
 semantics:
   supported_intents: [CODE_PATCH_VERIFY_GENERAL, REGRESSION_VERIFY_GENERAL]
   signal_mapping:
