@@ -37,5 +37,5 @@ export function parseTarget(text) {
     const target = match && build(kind, match[1], match[2], match[3]);
     if (target) return target;
   }
-  throw badInput("Name a public GitHub repository and one pull request, commit or Actions run, for example owner/repo#123 or owner/repo@1a2b3c4.");
+  throw badInput("Name a public GitHub repository and one pull request, commit or Actions run, for example owner/repo#123 or owner/repo@1a2b3c4. Or send the test results themselves.");
 }
