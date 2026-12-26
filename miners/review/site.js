@@ -25,11 +25,11 @@ export function readHeaders(headers) {
   return found;
 }
 
-async function load(host) {
+async function load({ host, path }) {
   if (isIpv4(host) || !host.includes(".")) throw badInput("Give a public host name like example.com.");
   if (!(await requirePublic(host))) throw badInput(`${host} has no address in public DNS.`);
   try {
-    const response = await fetch(`https://${host}/`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "telegraph-miners/0.1", accept: "text/html" } });
+    const response = await fetch(`https://${host}${path}`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "telegraph-miners/0.1", accept: "text/html" } });
     await response.body?.cancel();
     return response;
   } catch {
@@ -39,13 +39,13 @@ async function load(host) {
 
 const withoutWww = (host) => host.replace(/^www\./, "");
 
-// Follow a home page only between a site's bare and www names.
-function nextHost(host, response) {
+// Follow a home page only within the same site: its bare and www names.
+function nextPage({ host, path }, response) {
   if (![301, 302, 303, 307, 308].includes(response.status)) return null;
   try {
-    const next = new URL(response.headers.get("location"), `https://${host}/`);
+    const next = new URL(response.headers.get("location"), `https://${host}${path}`);
     const sameSite = withoutWww(next.hostname) === withoutWww(host);
-    return next.protocol === "https:" && next.port === "" && sameSite && next.hostname !== host ? next.hostname : null;
+    return next.protocol === "https:" && next.port === "" && sameSite ? { host: next.hostname, path: next.pathname + next.search } : null;
   } catch {
     return null;
   }
@@ -53,14 +53,15 @@ function nextHost(host, response) {
 
 // Plain GETs of the home page. Nothing else on the host is touched.
 export async function reviewSite(start) {
-  let host = start;
-  let response = await load(host);
+  let page = { host: start, path: "/" };
+  let response = await load(page);
   for (let hop = 1; hop < MAX_HOPS; hop += 1) {
-    const next = nextHost(host, response);
+    const next = nextPage(page, response);
     if (!next) break;
-    host = next;
-    response = await load(host);
+    page = next;
+    response = await load(page);
   }
+  const { host } = page;
   if (response.status === 526) throw unavailable(`A certificate check failed on the way to ${host}, so I couldn't load its page to review it.`);
   if (response.status >= 300) throw unavailable(`${host} answered with status ${response.status} and not a page, so I can't review it. If it redirects, ask about the address it goes to.`);
   const found = readHeaders(response.headers);

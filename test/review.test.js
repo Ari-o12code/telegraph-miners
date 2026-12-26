@@ -137,6 +137,7 @@ test("the endpoint sorts targets and refuses what it can't review", async () => 
     "www.bare.test.com": () => new Response("<html>"),
     "loop.test.com": () => new Response(null, { status: 301, headers: { location: "https://www.loop.test.com/" } }),
     "www.loop.test.com": () => new Response(null, { status: 301, headers: { location: "https://loop.test.com/" } }),
+    "path.test.com": (url) => (url.pathname === "/" ? new Response(null, { status: 302, headers: { location: "/en?a=1" } }) : new Response("<html>", { status: url.search === "?a=1" ? 200 : 404 })),
     "expired.test.com": () => new Response(null, { status: 526 }),
     "moved.test.com": () => new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }),
   });
@@ -145,7 +146,7 @@ test("the endpoint sorts targets and refuses what it can't review", async () => 
   assert.deepEqual(await ask("eval(x)\nprint(1)"), [200, "code"]);
   assert.deepEqual(await ask("https://shop.test.com/login"), [200, "site"]);
   assert.deepEqual(await ask("https://github.com"), [200, "site"]);
-  assert.deepEqual(await ask("https://bare.test.com"), [200, "site"]);
+  for (const target of ["https://bare.test.com", "https://path.test.com"]) assert.deepEqual(await ask(target), [200, "site"], target);
   for (const target of ["https://moved.test.com", "https://loop.test.com", "https://expired.test.com"]) assert.deepEqual(await ask(target), [503, undefined], target);
   assert.deepEqual(await ask('requests.get("https://api.test.com", verify=False)'), [200, "code"]);
   for (const target of [`0x${"a".repeat(40)}`, "CVE-2024-3094", "hello there", "https://github.com/a/b"]) assert.deepEqual(await ask(target), [422, undefined], target);
