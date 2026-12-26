@@ -88,6 +88,7 @@ test("GitHub's record wins, and results in the question fill in when it has none
   assert.equal((await ask(`o/gone@${sha} exit code 0`)).body.pipeline, "results written in the question");
   assert.equal((await ask(`o/down@${sha} exit code 0`)).body.passed, true);
   assert.equal((await ask(`o/gone@${sha}`)).status, 404);
-  assert.equal((await ask(`o/down@${sha}`)).status, 503);
+  const limited = await ask(`o/down@${sha}`);
+  assert.deepEqual([limited.status, /limiting calls/.test(limited.body.error)], [503, true]);
   assert.equal((await ask("hello")).status, 400);
 });
