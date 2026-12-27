@@ -3,7 +3,7 @@ kind: miner
 slug: plain-us-rates
 name: Plain US Rates
 description: >-
-  Latest published US benchmark rates in percent, with their date and source. Covers bank prime, Freddie Mac 30 and 15-year mortgage averages, Treasury yields, fed funds, SOFR and related rates.
+  Published US benchmark rates in percent, today or on a past date, with their date and source. Covers bank prime, Freddie Mac 30 and 15-year mortgage averages, Treasury yields, the average interest rate on Treasury debt, the discount rate, fed funds, SOFR and related rates.
 base_url: https://miner-rates.plain-checks.workers.dev
 auth:
   type: none
@@ -17,7 +17,7 @@ endpoints:
   - path: /v1/rate
     external_path: /v1/rate
     method: GET
-    description: The latest value of one published US rate, in percent.
+    description: The value of one published US rate, in percent, for a stated date or the latest one.
     intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
     params:
       query:
@@ -27,7 +27,8 @@ endpoints:
             intents: ["*"]
             description: >-
               Which published rate, in words, for example "US bank prime loan rate",
-              "Freddie Mac 30-year fixed mortgage average", "10-year Treasury yield" or "SOFR".
+              "10-year Treasury yield on 2025-03-04", "SOFR", or "average interest rate
+              on Treasury bills in June 2025". Write past dates with their year.
 semantics:
   supported_intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
   signal_mapping:

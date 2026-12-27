@@ -1,12 +1,12 @@
 import { unavailable } from "../../lib/errors.js";
 import { fetchJson, fetchText } from "../../lib/upstream.js";
+import { isoDate } from "./when.js";
 
 const FED = "www.federalreserve.gov";
 const NYFED = "markets.newyorkfed.org";
 const FREDDIE = "www.freddiemac.com";
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-const isoDate = (year, month, day) => `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 const isRate = (value) => Number.isFinite(value) && value > -5 && value < 100;
 
 const textOf = (html) =>
@@ -26,14 +26,17 @@ export function parseH15(html) {
   let section = "";
   const series = {};
   const keep = (name, cells) => {
-    for (let i = dates.length - 1; i >= 0; i -= 1) {
+    if (series[name]) return;
+    const days = {};
+    let newest;
+    dates.forEach((date, i) => {
       const raw = cells[cells.length - dates.length + i];
       const value = /^-?\d+(\.\d+)?$/.test(raw ?? "") ? Number(raw) : NaN;
-      if (isRate(value)) {
-        series[name] ??= { value, date: dates[i] };
-        return;
-      }
-    }
+      if (!isRate(value)) return;
+      days[date] = value;
+      newest = { value, date };
+    });
+    if (newest) series[name] = { ...newest, days };
   };
   for (const [, row] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((match) => textOf(match[1]));
@@ -79,7 +82,7 @@ export function parsePmms(csv) {
   return series;
 }
 
-export function parseNyFed(data) {
+export function parseNyFed(data, mustHave = true) {
   const series = {};
   const put = (name, value, date) => {
     if (isRate(value) && /^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) series[name] = { value, date };
@@ -94,7 +97,7 @@ export function parseNyFed(data) {
       for (const days of [30, 90, 180]) put(`sofr_${days}d`, rate[`average${days}day`], rate.effectiveDate);
     }
   }
-  if (!series.sofr && !series.effr) throw unavailable("The New York Fed's answer has changed, so I can't read it safely.");
+  if (mustHave && !series.sofr && !series.effr) throw unavailable("The New York Fed's answer has changed, so I can't read it safely.");
   return series;
 }
 
