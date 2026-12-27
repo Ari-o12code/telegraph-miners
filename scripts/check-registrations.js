@@ -18,6 +18,14 @@ const FIELDS = {
   CODE_PATCH_VERIFY_GENERAL: "passed",
   REGRESSION_VERIFY_GENERAL: "regression_found",
   SECURITY_REVIEW_GENERAL: "vulnerability_count",
+  MACRO_ECONOMIC_INDICATOR_GENERAL: "rate_pct",
+  MINING_HASHPRICE_VERIFY_GENERAL: "hashprice_sats_per_ph_day",
+  CORPORATE_REGISTRY_LOOKUP_GENERAL: "active",
+  TRAVEL_DISRUPTION_GENERAL: "disrupted",
+  WALLET_BALANCE_CHECK_GENERAL: "balance",
+  ONCHAIN_TX_LOOKUP_GENERAL: "status",
+  GAS_PRICE_GENERAL: "gas_price_gwei",
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL: "effective_balance",
 };
 
 export function check(config, source, { ready = false } = {}) {
@@ -45,6 +53,10 @@ export function check(config, source, { ready = false } = {}) {
     for (const param of endpoint.params?.query?.required ?? []) {
       only(param, KEYS.param, `${endpoint.path} ${param.name}`);
       if (!new RegExp(`\\b${param.name}: \\{ required: true`).test(source)) problems.push(`${endpoint.path}: ${param.name} is not a required parameter in the code`);
+    }
+    for (const param of endpoint.params?.query?.optional ?? []) {
+      only(param, KEYS.param, `${endpoint.path} ${param.name}`);
+      if (!new RegExp(`\\b${param.name}: \\{(?! required: true)`).test(source)) problems.push(`${endpoint.path}: ${param.name} is not an optional parameter in the code`);
     }
   }
   for (const intent of supported) if (!declared.has(intent)) problems.push(`${intent}: no endpoint serves it`);
