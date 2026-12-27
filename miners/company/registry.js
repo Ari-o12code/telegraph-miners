@@ -20,6 +20,7 @@ const FORM_WORDS = new Set(["plc", "llc", "llp", "ag", "gmbh", "se", "sa", "nv",
 
 export function normalName(text) {
   let name = ` ${plain(text.replace(/&/g, " and ")).replace(/\b(?:[a-z]\.)+[a-z]\b\.?/g, (dotted) => dotted.replaceAll(".", "")).replace(/'/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  name = name.replaceAll(" s a ", " sa ");
   for (const [long, short] of FORMS) name = name.replaceAll(` ${long} `, ` ${short} `);
   return name.trim();
 }
@@ -141,10 +142,11 @@ export async function lookUpCompany({ company, jurisdiction }) {
     if (found.length === 1) return describe(found[0]);
     if (found.length > 1) throw notCovered("More than one record has that registration number. Send the company's LEI.");
   }
-  // The legal name first, then its form written the other way, then every name on the record, translations included.
+  // The legal name first, then its form written the other way, then every name on the record, then the name without its form.
   const swapped = otherForm(asked);
+  const bare = normalName(asked).split(" ").filter((word) => !FORM_WORDS.has(word)).join(" ");
   let elsewhere = null;
-  for (const [filter, name] of [["entity.legalName", asked], ...(swapped ? [["entity.legalName", swapped]] : []), ["entity.names", asked]]) {
+  for (const [filter, name] of [["entity.legalName", asked], ...(swapped ? [["entity.legalName", swapped]] : []), ["entity.names", asked], ...(bare ? [["entity.legalName", bare]] : [])]) {
     const found = await search({ [`filter[${filter}]`]: name, "filter[entity.legalAddress.country]": place.country });
     const record = choose(found.filter(({ entity }) => inPlace(place, entity)), asked);
     if (record) return describe(record);

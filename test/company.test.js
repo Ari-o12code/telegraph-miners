@@ -22,6 +22,7 @@ const ask = (company, jurisdiction = "United Kingdom") => lookUpCompany({ compan
 test("treats legal forms and punctuation alike", () => {
   assert.equal(normalName("Example Public Limited Company"), normalName("EXAMPLE P.L.C."));
   assert.equal(normalName("Smith & Sons Limited"), normalName("smith and sons ltd."));
+  assert.equal(normalName("Exemplo S.A."), normalName("EXEMPLO S A"));
   assert.equal(withoutForm(normalName("Example Holdings GmbH")), "example holdings");
 });
 
