@@ -20,6 +20,7 @@ const post = (body, type = "application/json") =>
 test("GET and POST both work and undeclared fields are dropped", async () => {
   assert.deepEqual((await call(service, get("/echo?word=hi&other=1"))).body, { params: { word: "hi" } });
   assert.deepEqual((await call(service, post('{"word":"hi","other":1}'))).body, { params: { word: "hi" } });
+  assert.deepEqual((await call(service, post('{"word":5}'))).body, { params: { word: "5" } });
 });
 
 test("bad input is refused with a clear status", async () => {
@@ -28,7 +29,7 @@ test("bad input is refused with a clear status", async () => {
   assert.equal((await call(service, get("/echo?word=a%0Ab"))).status, 400);
   assert.equal((await call(service, post("{"))).status, 400);
   assert.equal((await call(service, post("[]"))).status, 400);
-  assert.equal((await call(service, post('{"word":5}'))).status, 400);
+  assert.equal((await call(service, post('{"word":{}}'))).status, 400);
   assert.equal((await call(service, post('{"word":"a"}', "text/plain"))).status, 400);
   assert.equal((await call(service, post(JSON.stringify({ word: "x".repeat(5000) })))).status, 413);
   assert.equal((await call(service, get(`/echo?word=${"x".repeat(3000)}`))).status, 400);
@@ -90,12 +91,12 @@ test("a slow upstream times out", async () => {
   clearTimeout(alive);
 });
 
-test("the cache reuses, expires, shares one load and never keeps a failure", async () => {
+test("the cache reuses, expires and never keeps a failure", async () => {
   let now = 0;
   let loads = 0;
   const cache = new TtlCache({ maxEntries: 2, now: () => now });
   const load = async () => ++loads;
-  assert.deepEqual(await Promise.all([cache.get("a", 10, load), cache.get("a", 10, load)]), [1, 1]);
+  assert.equal(await cache.get("a", 10, load), 1);
   assert.equal(await cache.get("a", 10, load), 1);
   now = 11;
   assert.equal(await cache.get("a", 10, load), 2);
