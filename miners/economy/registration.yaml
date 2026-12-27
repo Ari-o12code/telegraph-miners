@@ -1,0 +1,54 @@
+version: "1"
+kind: miner
+slug: plain-economy-figures
+name: Plain Economy Figures
+description: >-
+  Yearly economic figures by country from the World Bank, in percent, for a stated year or the latest one. Covers unemployment, youth unemployment, consumer price inflation and real GDP growth.
+base_url: https://miner-economy.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/indicator
+    external_path: /v1/indicator
+    method: GET
+    description: One yearly World Bank figure for a country or region, in percent, for a year or the latest one published.
+    intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+    params:
+      query:
+        required:
+          - name: indicator
+            type: string
+            intents: ["*"]
+            description: >-
+              Which figure, in words, for example "unemployment rate".
+          - name: country
+            type: string
+            intents: ["*"]
+            description: >-
+              Country name or its two or three-letter ISO code, for example "Nigeria" or
+              "NGA".
+        optional:
+          - name: year
+            type: integer
+            intents: ["*"]
+            description: >-
+              Four-digit year, 1960 or later. Leave it out for the latest year published.
+semantics:
+  supported_intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  MACRO_ECONOMIC_INDICATOR_GENERAL:
+    endpoint: /v1/indicator
+    input:
+      indicator: { from: indicator }
+      country: { from: country }
+      year: { from: year }
+    output:
+      rate_pct: { path: rate_pct, unit: percent }
