@@ -3,7 +3,7 @@ import { countryName, findCountry, plain } from "../../lib/countries.js";
 import { fetchJson } from "../../lib/upstream.js";
 
 const HOST = "api.gleif.org";
-const PAGE = 30;
+const PAGE = 50;
 const LEI = /^[A-Z0-9]{18}\d{2}$/;
 const STATES = {
   alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL",
@@ -28,6 +28,16 @@ export function withoutForm(name) {
   const words = name.split(" ");
   while (words.length > 1 && FORM_WORDS.has(words.at(-1))) words.pop();
   return words.join(" ");
+}
+
+// The same name with its legal form written the other way: "X AG" as "X Aktiengesellschaft".
+export function otherForm(text) {
+  const name = plain(text).replace(/[.,]+(?=\s|$)/g, "");
+  for (const [long, short] of FORMS) {
+    if (name.endsWith(` ${long}`)) return `${name.slice(0, -long.length)}${short}`;
+    if (name.endsWith(` ${short}`)) return `${name.slice(0, -short.length)}${long}`;
+  }
+  return null;
 }
 
 export function parseJurisdiction(text) {
@@ -88,6 +98,8 @@ export function choose(records, asked) {
 
 const address = (at) => [...(at?.addressLines ?? []), at?.city, at?.postalCode, at?.country].filter(Boolean).join(", ");
 const day = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value ?? "") ? value.slice(0, 10) : null);
+// Founding dates are local midnights written in UTC, so take the nearest day.
+const localDay = (value) => (Number.isNaN(Date.parse(value ?? "")) ? null : new Date(Date.parse(value) + 12 * 3_600_000 - 1).toISOString().slice(0, 10));
 
 function describe({ lei, entity, registration }) {
   const active = { ACTIVE: true, INACTIVE: false }[entity.status] ?? null;
@@ -104,7 +116,7 @@ function describe({ lei, entity, registration }) {
     lei,
     jurisdiction: place,
     registered_address: address(entity.legalAddress),
-    incorporated: day(entity.creationDate),
+    incorporated: localDay(entity.creationDate),
     lei_status: registration?.status ?? null,
     record_updated: day(registration?.lastUpdateDate),
     source: "GLEIF",
@@ -129,8 +141,15 @@ export async function lookUpCompany({ company, jurisdiction }) {
     if (found.length === 1) return describe(found[0]);
     if (found.length > 1) throw notCovered("More than one record has that registration number. Send the company's LEI.");
   }
-  const found = await search({ "filter[entity.legalName]": asked, "filter[entity.legalAddress.country]": place.country });
-  const record = choose(found.filter(({ entity }) => inPlace(place, entity)), asked);
-  if (!record) throw missing();
-  return describe(record);
+  // The legal name first, then its form written the other way, then every name on the record, translations included.
+  const swapped = otherForm(asked);
+  let elsewhere = null;
+  for (const [filter, name] of [["entity.legalName", asked], ...(swapped ? [["entity.legalName", swapped]] : []), ["entity.names", asked]]) {
+    const found = await search({ [`filter[${filter}]`]: name, "filter[entity.legalAddress.country]": place.country });
+    const record = choose(found.filter(({ entity }) => inPlace(place, entity)), asked);
+    if (record) return describe(record);
+    elsewhere ??= found.find(({ entity }) => normalName(entity.legalName.name) === normalName(asked)) ?? null;
+  }
+  if (elsewhere) throw notFound(`GLEIF lists ${elsewhere.entity.legalName.name} (LEI ${elsewhere.lei}) in ${elsewhere.entity.jurisdiction}, not ${place.name}.`);
+  throw missing();
 }

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { choose, lookUpCompany, normalName, parseJurisdiction, withoutForm } from "../miners/company/registry.js";
+import { choose, lookUpCompany, normalName, otherForm, parseJurisdiction, withoutForm } from "../miners/company/registry.js";
 import service from "../miners/company/index.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
 const lei = (n) => `TEST00000000000000${String(n).padStart(2, "0")}`;
-const record = (n, name, { status = "ACTIVE", place = "GB", other = [], registeredAs = `REG${n}`, lapsed = false, events = [] } = {}) => ({
+const record = (n, name, { created = "1947-11-27T00:00:00Z", status = "ACTIVE", place = "GB", other = [], registeredAs = `REG${n}`, lapsed = false, events = [] } = {}) => ({
   attributes: {
     lei: lei(n),
     entity: {
-      legalName: { name }, otherNames: other.map((text) => ({ name: text })), jurisdiction: place, status, registeredAs, creationDate: "1947-11-27T00:00:00Z", eventGroups: [{ events }],
+      legalName: { name }, otherNames: other.map((text) => ({ name: text })), jurisdiction: place, status, registeredAs, creationDate: created, eventGroups: [{ events }],
       legalAddress: { addressLines: ["1 High Street"], city: "Leeds", postalCode: "LS1 1AA", country: place.slice(0, 2) },
     },
     registration: { status: lapsed ? "LAPSED" : "ISSUED", lastUpdateDate: "2026-10-01T09:00:00Z" },
@@ -49,11 +49,36 @@ test("never takes a near match or guesses between two", async () => {
   assert.equal(choose([], "x"), null);
 });
 
+test("reads founding dates written as local midnight", async () => {
+  for (const [created, day] of [["1937-08-26T15:00:00Z", "1937-08-27"], ["1998-09-04T07:00:00Z", "1998-09-04"], ["1937-05-27T23:00:00Z", "1937-05-28"], [null, null]]) {
+    mock.restoreAll();
+    gleif(record(1, "EXAMPLE PLC", { created }));
+    assert.equal((await ask("Example plc")).incorporated, day);
+  }
+});
+
 test("keeps to the place asked about", async () => {
   gleif(record(1, "EXAMPLE INC", { place: "US-DE" }), record(2, "EXAMPLE INC", { place: "US-NV" }));
   assert.equal((await ask("Example Inc", "Delaware")).lei, lei(1));
   await assert.rejects(ask("Example Inc", "Texas"), { status: 404 });
   await assert.rejects(ask("Example Inc", "US"), { status: 422 });
+});
+
+test("finds a name with its legal form written the other way, or in translation", async () => {
+  mockFetch({ "api.gleif.org": ({ searchParams }) => {
+    const legal = searchParams.get("filter[entity.legalName]");
+    if (legal === "example aktiengesellschaft") return json({ data: [record(5, "EXAMPLE AKTIENGESELLSCHAFT", { place: "DE" })] });
+    if (searchParams.get("filter[entity.names]") === "Sample Motor Corporation") return json({ data: [record(6, "見本自動車株式会社", { place: "JP", other: ["SAMPLE MOTOR CORPORATION"] })] });
+    return json({ data: [] });
+  } });
+  assert.equal((await ask("Example AG", "Germany")).lei, lei(5));
+  assert.equal((await ask("Sample Motor Corporation", "Japan")).lei, lei(6));
+  assert.deepEqual(["X Ltd.", "X Limited", "X"].map(otherForm), ["x limited", "x ltd", null]);
+});
+
+test("says where a company is when the place is wrong", async () => {
+  gleif(record(1, "EXAMPLE INC", { place: "US-TX" }));
+  await assert.rejects(ask("Example Inc.", "Delaware"), { status: 404, message: /in US-TX, not Delaware/ });
 });
 
 test("looks up registration numbers and LEIs", async () => {
