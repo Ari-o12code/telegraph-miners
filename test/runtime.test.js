@@ -22,6 +22,11 @@ const answers = {
   "www.federalreserve.gov": () => new MfResponse(H15),
   "www.freddiemac.com": () => new MfResponse(PMMS),
   "markets.newyorkfed.org": () => MfResponse.json(NYFED),
+  "api.worldbank.org": () => MfResponse.json([{ lastupdated: "2026-12-10" }, [{ indicator: { id: "SL.UEM.TOTL.ZS" }, date: "2024", value: 3.014 }]]),
+  "nasstatus.faa.gov": () => new MfResponse(`<AIRPORT_STATUS_INFORMATION><Update_Time>${new Date().toUTCString()}</Update_Time></AIRPORT_STATUS_INFORMATION>`),
+  "ethereum-rpc.publicnode.com": () => MfResponse.json([{ id: 0, result: "0x3b9aca00" }, { id: 1, result: { number: "0x10", timestamp: "0x694a0000" } }]),
+  "mempool.space": (url) => (url.pathname.includes("block-height") ? new MfResponse("a".repeat(64)) : MfResponse.json({ id: "a".repeat(64), height: 840000, difficulty: 86388558925171.02, timestamp: 1713571767, extras: { reward: 4075178760 } })),
+  "api.gleif.org": () => MfResponse.json({ data: [{ attributes: { lei: "TEST0000000000000001", entity: { legalName: { name: "EXAMPLE PLC" }, jurisdiction: "GB", status: "ACTIVE" }, registration: { status: "ISSUED" } } }] }),
   "api.osv.dev": () => MfResponse.json({ vulns: [{ id: "GHSA-a", database_specific: { severity: "HIGH" } }] }),
   "api.github.com": (url) =>
     MfResponse.json(
@@ -70,6 +75,21 @@ test("the change and review miners run in workerd", async () => {
   const review = await start("miners/review/index.js");
   const found = await review.dispatchFetch("https://miner.test/v1/review?target=npm%20lodash%204.17.15");
   assert.deepEqual([(await found.json()).vulnerability_count, found.status], [1, 200]);
+});
+
+test("the economy, mining, company, airports and chain miners run in workerd", async () => {
+  const cases = {
+    economy: ["/v1/indicator?indicator=unemployment%20rate&country=Nigeria", "rate_pct", 3.014],
+    mining: ["/v1/hashprice?block_height=840000", "block_height", 840000],
+    company: ["/v1/company?company=Example%20plc&jurisdiction=UK", "active", true],
+    airports: ["/v1/disruption?route_or_flight=ATL", "disrupted", false],
+    chain: ["/v1/gas?chain=ethereum", "gas_price_gwei", 1],
+  };
+  for (const [name, [path, field, value]] of Object.entries(cases)) {
+    const mf = await start(`miners/${name}/index.js`);
+    const body = await (await mf.dispatchFetch(`https://miner.test${path}`)).json();
+    assert.equal(body[field], value, JSON.stringify(body));
+  }
 });
 
 const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
