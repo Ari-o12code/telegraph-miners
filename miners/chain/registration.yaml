@@ -1,0 +1,131 @@
+version: "1"
+kind: miner
+slug: plain-chain-reads
+name: Plain Chain Reads
+description: >-
+  Live reads from public blockchain nodes: wallet balances, transaction status, gas prices and Ethereum validator balances. Covers Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Avalanche and Gnosis.
+base_url: https://miner-chain.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/balance
+    external_path: /v1/balance
+    method: GET
+    description: The coin or token balance of one address on one chain, in whole units, at the latest block.
+    intents: [WALLET_BALANCE_CHECK_GENERAL]
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: ["*"]
+            description: >-
+              A 0x address, or an ENS name such as "vitalik.eth".
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: >-
+              Chain name, for example "ethereum", "base", "arbitrum", "optimism", "polygon",
+              "bsc" or "avalanche".
+        optional:
+          - name: token
+            type: string
+            intents: ["*"]
+            description: >-
+              Token symbol such as "USDC", or its contract address. Leave it out for the
+              chain's own coin.
+  - path: /v1/transaction
+    external_path: /v1/transaction
+    method: GET
+    description: Whether one transaction is confirmed, reverted, pending or not found, with its block, sender and value.
+    intents: [ONCHAIN_TX_LOOKUP_GENERAL]
+    params:
+      query:
+        required:
+          - name: tx_hash
+            type: string
+            intents: ["*"]
+            description: >-
+              Transaction hash, 0x followed by 64 hex digits.
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: >-
+              Chain name, for example "ethereum", "base", "arbitrum", "optimism", "polygon",
+              "bsc" or "avalanche".
+  - path: /v1/gas
+    external_path: /v1/gas
+    method: GET
+    description: The current gas price on one chain, in gwei, with the cost of a plain transfer.
+    intents: [GAS_PRICE_GENERAL]
+    params:
+      query:
+        required:
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: >-
+              Chain name, for example "ethereum", "base", "arbitrum", "optimism", "polygon",
+              "bsc" or "avalanche".
+  - path: /v1/validator
+    external_path: /v1/validator
+    method: GET
+    description: The effective balance of one Ethereum validator, in gwei, at the latest finalized state.
+    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: validator_index
+            type: integer
+            intents: ["*"]
+            description: >-
+              Validator index as a whole number, for example 1000.
+semantics:
+  supported_intents: [WALLET_BALANCE_CHECK_GENERAL, ONCHAIN_TX_LOOKUP_GENERAL, GAS_PRICE_GENERAL, VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  WALLET_BALANCE_CHECK_GENERAL:
+    endpoint: /v1/balance
+    input:
+      address: { from: address }
+      chain: { from: chain }
+      token: { from: token }
+    output:
+      balance: { path: balance }
+      address: { path: address }
+      chain: { path: chain }
+      token_symbol: { path: token_symbol }
+      as_of: { path: as_of }
+  ONCHAIN_TX_LOOKUP_GENERAL:
+    endpoint: /v1/transaction
+    input:
+      tx_hash: { from: tx_hash }
+      chain: { from: chain }
+    output:
+      status: { path: status }
+      block_number: { path: block_number }
+      from: { path: from }
+      to: { path: to }
+      value_eth: { path: value_eth }
+      tx_hash: { path: tx_hash }
+  GAS_PRICE_GENERAL:
+    endpoint: /v1/gas
+    input:
+      chain: { from: chain }
+    output:
+      gas_price_gwei: { path: gas_price_gwei, unit: gwei }
+      as_of: { path: as_of }
+      chain: { path: chain }
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
+    endpoint: /v1/validator
+    input:
+      validator_index: { from: validator_index }
+    output:
+      effective_balance: { path: effective_balance, unit: gwei }
