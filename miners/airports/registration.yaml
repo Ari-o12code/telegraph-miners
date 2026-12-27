@@ -1,0 +1,45 @@
+version: "1"
+kind: miner
+slug: plain-airport-status
+name: Plain Airport Status
+description: >-
+  Whether a US airport or a route between US airports is disrupted right now, from the FAA. Covers ground stops, delay programs, delays and closures at the airport, and not single flights.
+base_url: https://miner-airports.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/disruption
+    external_path: /v1/disruption
+    method: GET
+    description: Whether the FAA lists a delay, ground stop or closure at one or more US airports now.
+    intents: [TRAVEL_DISRUPTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: route_or_flight
+            type: string
+            intents: ["*"]
+            description: >-
+              A US airport or a route between US airports, as codes or names, for example
+              "ATL", "JFK-LAX" or "Denver to Seattle".
+semantics:
+  supported_intents: [TRAVEL_DISRUPTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  TRAVEL_DISRUPTION_GENERAL:
+    endpoint: /v1/disruption
+    input:
+      route_or_flight: { from: route_or_flight }
+    output:
+      disrupted: { path: disrupted }
+      status: { path: status }
+      delay_minutes: { path: delay_minutes }
+      reason: { path: reason }
+      route_or_flight: { path: route_or_flight }
