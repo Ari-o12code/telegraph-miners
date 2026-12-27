@@ -1,0 +1,53 @@
+version: "1"
+kind: miner
+slug: plain-company-record
+name: Plain Company Record
+description: >-
+  Whether a company is active, with its legal name, registration number, address and founding date, from the global LEI register. Covers companies that hold a Legal Entity Identifier, and never takes a near match.
+base_url: https://miner-company.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/company
+    external_path: /v1/company
+    method: GET
+    description: The register record of one company in a country or US state, with whether it is active.
+    intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+    params:
+      query:
+        required:
+          - name: company
+            type: string
+            intents: ["*"]
+            description: >-
+              Full company name with its legal form, for example "Tesco PLC", or its
+              registration number or LEI.
+          - name: jurisdiction
+            type: string
+            intents: ["*"]
+            description: >-
+              Country or US state it is registered in, for example "United Kingdom" or
+              "Delaware".
+semantics:
+  supported_intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  CORPORATE_REGISTRY_LOOKUP_GENERAL:
+    endpoint: /v1/company
+    input:
+      company: { from: company }
+      jurisdiction: { from: jurisdiction }
+    output:
+      active: { path: active }
+      legal_name: { path: legal_name }
+      registration_id: { path: registration_id }
+      jurisdiction: { path: jurisdiction }
+      registered_address: { path: registered_address }
+      incorporated: { path: incorporated }
