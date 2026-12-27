@@ -27,10 +27,18 @@ test("reads pull requests, commits and runs from the ways people write them", ()
     "cli/cli@abcdef1": ["commit", "cli", "cli", "abcdef1"],
     "cli/cli commit abcdef1": ["commit", "cli", "cli", "abcdef1"],
     "Did commit abcdef1 in vercel/next.js pass CI?": ["commit", "vercel", "next.js", "abcdef1"],
+    "In the repository cli/cli, did the CI/CD run with id 9876543210 pass and/or fail?": ["run", "cli", "cli", "9876543210"],
+    "Repository: cli/cli. Commit: abcdef1234. Did the build pass?": ["commit", "cli", "cli", "abcdef1234"],
+    "https://github.com/cli/cli, PR #123": ["pull", "cli", "cli", "123"],
+    "Did run 9876543210 of cli/cli (commit abcdef1) succeed?": ["run", "cli", "cli", "9876543210"],
     "octo/repo.git@abcdef1": ["commit", "octo", "repo", "abcdef1"],
   };
   for (const [text, [kind, owner, repo, value]] of Object.entries(cases)) assert.deepEqual(parseTarget(text), { kind, owner, repo, value }, text);
-  for (const bad of ["cli/cli", "does this build?", "https://gitlab.com/a/b/-/merge_requests/1", "../..#1", "a/..#1", "x"]) assert.throws(() => parseTarget(bad), { status: 400 }, bad);
+  assert.deepEqual(parseTarget("https://github.com/cli/cli/actions/runs/9876543210/attempts/2"), { kind: "run", owner: "cli", repo: "cli", value: "9876543210", attempt: "2" });
+  assert.deepEqual(parseTarget("https://github.com/cli/cli/compare/v2.1.0...v2.2.0"), { kind: "compare", owner: "cli", repo: "cli", value: "v2.2.0", before: "v2.1.0" });
+  const between = { kind: "compare", owner: "cli", repo: "cli", value: "abcdef2", before: "abcdef1" };
+  for (const text of ["Did tests break in cli/cli between abcdef1 and abcdef2?", "cli/cli: abcdef2 compared with abcdef1", "cli/cli from abcdef1 to abcdef2"]) assert.deepEqual(parseTarget(text), between, text);
+  for (const bad of ["a/b#1 and c/d#2", "cli/cli #1 and #2", "cli/cli abcdef1 abcdef2", "cli/cli runs 9876543210 and run 9876543211 run 9876543212", "does this build?", "https://gitlab.com/a/b/-/merge_requests/1", "../..#1", "a/..#1", "x"]) assert.throws(() => parseTarget(bad), { status: 400 }, bad);
 });
 
 test("the worst result decides", () => {
@@ -131,7 +139,25 @@ test("a pull request is compared with its base, and a run with the commit before
   });
   const run = { ...commit, kind: "run", value: "123456" };
   assert.equal((await verifyRegression(hub, run)).regression_found, true);
-  assert.equal((await verifyPatch(hub, run)).pipeline, "CI");
+  assert.equal((await verifyPatch(hub, run)).pipeline, "https://github.com/o/r/actions/runs/123456");
+});
+
+test("a run's own result decides, and an attempt is read as that attempt", async () => {
+  const path = "/repos/o/r/actions/runs/123456";
+  const jobs = { total_count: 2, jobs: [{ name: "test", status: "completed", conclusion: "success" }, { name: "nightly", status: "completed", conclusion: "failure" }] };
+  repo({ extra: { [`${path}/attempts/1`]: { head_sha: A, status: "completed", conclusion: "success", html_url: "https://github.com/o/r/actions/runs/123456/attempts/1" }, [`${path}/attempts/1/jobs`]: jobs } });
+  const run = { ...commit, kind: "run", value: "123456", attempt: "1" };
+  const passed = await verifyPatch(hub, run);
+  assert.deepEqual([passed.passed, passed.failing_checks], [true, ["nightly"]]);
+  assert.match(passed.answer, /nightly was allowed/);
+  assert.equal((await verifyRegression(hub, run)).regression_found, false);
+  await assert.rejects(verifyPatch(hub, { ...run, attempt: "2" }), { status: 404 });
+});
+
+test("two commits are compared in the order given", async () => {
+  repo({ checks: { [A]: [["test", "failure"]], [C]: [["test", "success"]] }, parents: { [A]: B } });
+  const found = await verifyRegression(hub, { ...commit, kind: "compare", value: A, before: C });
+  assert.deepEqual([found.regression_found, found.failing_tests], [true, ["test"]]);
 });
 
 test("a renamed repository is followed inside GitHub only", async () => {

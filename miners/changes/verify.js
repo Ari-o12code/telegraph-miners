@@ -1,4 +1,5 @@
 import { notFound } from "../../lib/errors.js";
+import { toResult } from "./github.js";
 
 const ORDER = ["failure", "timed_out", "cancelled", "pending", "success", "neutral", "skipped"];
 const BROKEN = ["failure", "timed_out"];
@@ -9,22 +10,37 @@ export function overall(checks) {
   return ORDER.find((result) => checks.some((check) => check.result === result)) ?? null;
 }
 
+async function commitOf(github, base, where, ref) {
+  const commit = await github.commit(base, ref);
+  if (!commit) throw notFound(`${where} has no commit ${ref}.`);
+  return commit;
+}
+
 async function open(github, target) {
   const base = await github.requirePublic(target);
   const where = `${target.owner}/${target.repo}`;
+  const at = (sha, before, label) => ({
+    base, sha, before, label, pipeline: `https://github.com/${where}/commit/${sha}/checks`, read: () => github.checks(base, sha),
+  });
   if (target.kind === "pull") {
     const pull = await github.pull(base, target.value);
     if (!pull) throw notFound(`${where} has no pull request ${target.value}.`);
-    return { base, sha: pull.head.sha, before: pull.base.sha, label: `${where}#${target.value}`, read: () => github.checks(base, pull.head.sha) };
+    return at(pull.head.sha, pull.base.sha, `${where}#${target.value}`);
   }
   if (target.kind === "run") {
-    const run = await github.run(base, target.value);
-    if (!run) throw notFound(`${where} has no Actions run ${target.value}, or it has expired.`);
-    return { base, sha: run.head_sha, before: null, run, label: `${where} run ${target.value}`, read: () => github.jobs(base, target.value) };
+    const run = await github.run(base, target.value, target.attempt);
+    if (!run) throw notFound(`${where} has no Actions run ${target.value}${target.attempt ? ` attempt ${target.attempt}` : ""}, or it has expired.`);
+    return {
+      base, sha: run.head_sha, before: null, label: `${where} run ${target.value}${target.attempt ? ` attempt ${target.attempt}` : ""}`,
+      // GitHub's own result for the run counts, because a job may be allowed to fail.
+      final: run.status === "completed" ? toResult(run).result : null,
+      pipeline: run.html_url ?? `https://github.com/${where}/actions/runs/${target.value}`,
+      read: () => github.jobs(base, target.value, target.attempt),
+    };
   }
-  const commit = await github.commit(base, target.value);
-  if (!commit) throw notFound(`${where} has no commit ${target.value}.`);
-  return { base, sha: commit.sha, before: commit.parents?.[0]?.sha ?? null, label: `${where}@${commit.sha.slice(0, 7)}`, read: () => github.checks(base, commit.sha) };
+  const commit = await commitOf(github, base, where, target.value);
+  const before = target.before ? (await commitOf(github, base, where, target.before)).sha : commit.parents?.[0]?.sha ?? null;
+  return at(commit.sha, before, target.before ? `${where} ${target.before.slice(0, 40)}...${target.value.slice(0, 40)}` : `${where}@${commit.sha.slice(0, 7)}`);
 }
 
 const names = (list) => {
@@ -33,9 +49,9 @@ const names = (list) => {
 };
 
 const VERDICTS = {
-  success: (label, checks) => `Yes. ${label} passed: ${checks.filter((c) => c.result === "success").length} of ${checks.length} checks succeeded and none failed.`,
-  failure: (label, checks, bad) => `No. ${label} failed: ${names(bad)}.`,
-  timed_out: (label, checks, bad) => `No. ${label} timed out: ${names(bad)}.`,
+  success: (label, checks, bad) => `Yes. ${label} passed: ${checks.filter((c) => c.result === "success").length} of ${checks.length} checks succeeded${bad.length > 0 ? `, and the failure in ${names(bad)} was allowed` : " and none failed"}.`,
+  failure: (label, checks, bad) => `No. ${label} failed${bad.length > 0 ? `: ${names(bad)}` : ""}.`,
+  timed_out: (label, checks, bad) => `No. ${label} timed out${bad.length > 0 ? `: ${names(bad)}` : ""}.`,
   cancelled: (label) => `No. ${label} was cancelled before its checks finished.`,
   pending: (label) => `Not yet. ${label} still has checks that haven't finished.`,
   neutral: (label) => `No. ${label} has no passing check, only neutral or skipped ones.`,
@@ -43,16 +59,16 @@ const VERDICTS = {
 };
 
 export async function verifyPatch(github, target) {
-  const { sha, run, label, read } = await open(github, target);
+  const { sha, final, pipeline, label, read } = await open(github, target);
   const checks = await read();
-  const conclusion = overall(checks);
+  const conclusion = final ?? overall(checks);
   if (!conclusion) throw notFound(`${label} has no test or build results on GitHub, so I can't tell.`);
   const bad = checks.filter((check) => BROKEN.includes(check.result)).map((check) => check.name);
   return {
     passed: conclusion === "success",
     conclusion,
     commit: sha,
-    pipeline: run?.name ?? `${checks.length} GitHub checks`,
+    pipeline,
     failing_checks: bad.slice(0, 20),
     answer: VERDICTS[conclusion](label, checks, bad),
   };
@@ -74,9 +90,9 @@ async function resultsBefore(github, base, sha, wanted) {
 }
 
 export async function verifyRegression(github, target) {
-  const { base, sha, before, label, read } = await open(github, target);
+  const { base, sha, before, final, label, read } = await open(github, target);
   const checks = await read();
-  const conclusion = overall(checks);
+  const conclusion = final ?? overall(checks);
   if (!conclusion) throw notFound(`${label} has no test results on GitHub, so I can't tell.`);
   const failing = [...new Set(checks.filter((check) => BROKEN.includes(check.result)).map((check) => check.name))];
   const outcome = (verdict, regression_found, failing_tests, summary) => ({
@@ -84,8 +100,8 @@ export async function verifyRegression(github, target) {
     answer: `${{ pass: "No", fail: "Yes", inconclusive: "Can't tell" }[verdict]}. ${summary}`,
   });
 
-  if (failing.length === 0) {
-    if (conclusion === "success") return outcome("pass", false, [], `No regression in ${label}: no check failed.`);
+  if (failing.length === 0 || conclusion === "success") {
+    if (conclusion === "success") return outcome("pass", false, [], `No regression in ${label}: ${failing.length > 0 ? "the run passed" : "no check failed"}.`);
     return outcome("inconclusive", null, [], `${label} has no finished result to compare (${conclusion}).`);
   }
   const from = before ?? (await github.commit(base, sha))?.parents?.[0]?.sha;

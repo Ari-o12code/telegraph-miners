@@ -1,41 +1,59 @@
 import { badInput } from "../../lib/errors.js";
 
-const REPO = "([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100}?)(?:\\.git)?";
+const NAME = "([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100})";
+const LINKED = new RegExp(`github\\.com/${NAME}`, "gi");
+const PLAIN = new RegExp(`(?<![\\w./:@-])${NAME}(?![\\w/])`, "g");
 const NOT_OWNERS = new Set(["orgs", "settings", "marketplace", "features", "topics", "search"]);
+// Words people join with a slash, which are not repositories.
+const NOT_REPOS = /^(?:and\/or|ci\/cd|yes\/no|true\/false|pass\/fail|pass\/failed|passed\/failed|build\/test|before\/after|n\/a|he\/she|input\/output|i\/o|refs\/(?:heads|tags)|actions\/runs)$/i;
+// Letters alone can be a word, and digits alone can be a run or a date, unless the text says commit.
+const HASH = /(?<![\w-])(?:[0-9a-f]{40}|(?=[0-9]*[a-f])(?=[a-f]*[0-9])[0-9a-f]{7,39}|(?<=(?:@|\bcommit\s|\bsha\s|\/commits?\/))[0-9a-f]{7,39})(?![\w-])/gi;
+const REF = "([A-Za-z0-9][A-Za-z0-9._-]{0,79})";
+const RUN = /\/actions\/runs\/(\d{1,15})(?:\/attempts\/(\d{1,4}))?(?!\d)|\b(?:run|workflow)(?:\s+(?:with\s+)?(?:id|number))?\s*[#:=]?\s*(\d{6,15})(?!\d)/gi;
+const PULL = /\/pull\/(\d{1,9})(?!\d)|\b(?:pull request|pull|pr|mr)\s*[#:]?\s*(\d{1,9})(?![\d.])|(?<=[\w.-]\/[\w.-]{1,100}|\s|^)#(\d{1,9})(?!\d)/gi;
+const RANGE = /\b(?:between|from|since|versus|vs\.?|compared? (?:to|with|against)|against|relative to)\b/i;
 
-const FORMS = [
-  [new RegExp(`github\\.com/${REPO}/pull/(\\d{1,9})(?!\\d)`, "i"), "pull"],
-  [new RegExp(`github\\.com/${REPO}/actions/runs/(\\d{1,15})(?!\\d)`, "i"), "run"],
-  [new RegExp(`github\\.com/${REPO}/commits?/([0-9a-f]{7,40})\\b`, "i"), "commit"],
-  [new RegExp(`(?:^|\\s)${REPO}#(\\d{1,9})(?!\\d)`, "i"), "pull"],
-  [new RegExp(`(?:^|\\s)${REPO}@([0-9a-f]{7,40})\\b`, "i"), "commit"],
-  [new RegExp(`(?:github\\.com/|^|\\s)${REPO}[\\s,:]+(?:pull request|pull|pr)\\s*#?(\\d{1,9})(?!\\d)`, "i"), "pull"],
-  [new RegExp(`(?:github\\.com/|^|\\s)${REPO}[\\s,:]+(?:(?:github )?actions |workflow |ci )?run(?: id)?\\s*#?(\\d{6,15})(?!\\d)`, "i"), "run"],
-  [new RegExp(`(?:github\\.com/|^|\\s)${REPO}[\\s,:]+(?:commit |sha |at )?([0-9a-f]{7,40})\\b`, "i"), "commit"],
-];
+const HELP = "Name one public GitHub repository and one pull request, commit or Actions run, for example owner/repo#123 or owner/repo@1a2b3c4. Or send the test results themselves.";
+const only = (values) => (new Set(values).size === 1 ? values[0] : null);
 
-const BACKWARDS = [
-  [new RegExp(`(?:pull request|pull|pr)\\s*#?(\\d{1,9})\\s+(?:in|of|on|from)\\s+(?:https://)?(?:github\\.com/)?${REPO}(?=[\\s,?]|$)`, "i"), "pull"],
-  [new RegExp(`run(?: id)?\\s*#?(\\d{6,15})\\s+(?:in|of|on|from)\\s+(?:https://)?(?:github\\.com/)?${REPO}(?=[\\s,?]|$)`, "i"), "run"],
-  [new RegExp(`(?:commit|sha)\\s+([0-9a-f]{7,40})\\s+(?:in|of|on|from)\\s+(?:https://)?(?:github\\.com/)?${REPO}(?=[\\s,?]|$)`, "i"), "commit"],
-];
-
-function build(kind, owner, repo, value) {
-  if (NOT_OWNERS.has(owner.toLowerCase()) || /^\.+$/.test(repo)) return null;
-  return { kind, owner, repo, value: kind === "commit" ? value.toLowerCase() : value };
+function readRepo(text) {
+  const read = (pattern) => [...text.matchAll(pattern)]
+    .filter(([, owner, repo]) => !NOT_OWNERS.has(owner.toLowerCase()) && /[A-Za-z0-9]/.test(repo) && !NOT_REPOS.test(`${owner}/${repo}`))
+    .map(([, owner, repo]) => `${owner}/${repo.replace(/[.]+$/, "").replace(/\.git$/i, "")}`);
+  const linked = read(LINKED);
+  const found = linked.length > 0 ? linked : read(PLAIN);
+  if (new Set(found.map((name) => name.toLowerCase())).size > 1) throw badInput(`That names more than one repository. ${HELP}`);
+  return found[0]?.split("/");
 }
 
-// Read one GitHub pull request, commit or Actions run out of the text.
+// Read one repository and one pull request, commit, comparison or Actions run out of the text.
 export function parseTarget(text) {
-  for (const [pattern, kind] of BACKWARDS) {
-    const match = text.match(pattern);
-    const target = match && build(kind, match[2], match[3], match[1]);
-    if (target) return target;
+  const name = readRepo(text);
+  if (!name) throw badInput(HELP);
+  const [owner, repo] = name;
+  const at = (kind, value, more = {}) => ({ kind, owner, repo, value, ...more });
+
+  const compared = text.match(new RegExp(`/compare/${REF}\\.\\.\\.?${REF}`)) ?? text.match(new RegExp(`(?<![\\w.-])${REF}\\.\\.\\.${REF}(?![\\w.-])`));
+  if (compared) return at("compare", compared[2].replace(/\.+$/, ""), { before: compared[1].replace(/\.+$/, "") });
+
+  const runs = [...text.matchAll(RUN)].map(([, linked, attempt, plain]) => [linked ?? plain, attempt]);
+  if (runs.length > 0) {
+    const run = only(runs.map(([id]) => id));
+    if (!run) throw badInput(`That names more than one run. ${HELP}`);
+    const attempt = runs.map((item) => item[1]).find(Boolean) ?? text.match(/\battempt\s*#?\s*(\d{1,4})\b/i)?.[1];
+    return at("run", run, attempt ? { attempt } : {});
   }
-  for (const [pattern, kind] of FORMS) {
-    const match = text.match(pattern);
-    const target = match && build(kind, match[1], match[2], match[3]);
-    if (target) return target;
+
+  const hashes = [...new Set([...text.replace(LINKED, " ").matchAll(HASH)].map(([hash]) => hash.toLowerCase()))];
+  const pulls = [...new Set([...text.matchAll(PULL)].map(([, linked, named, short]) => linked ?? named ?? short))];
+  if (pulls.length === 1) return at("pull", pulls[0]);
+  if (pulls.length > 1) throw badInput(`That names more than one pull request. ${HELP}`);
+  if (hashes.length === 1) return at("commit", hashes[0]);
+  if (hashes.length === 2 && RANGE.test(text)) {
+    // "B against A" puts the older commit last. "From A to B" and "between A and B" put it first.
+    const oldLast = /\b(?:versus|vs\.?|compared? (?:to|with|against)|against|relative to|since)\b/i.test(text.slice(text.toLowerCase().indexOf(hashes[0]), text.toLowerCase().indexOf(hashes[1])));
+    const [before, after] = oldLast ? [hashes[1], hashes[0]] : hashes;
+    return at("compare", after, { before });
   }
-  throw badInput("Name a public GitHub repository and one pull request, commit or Actions run, for example owner/repo#123 or owner/repo@1a2b3c4. Or send the test results themselves.");
+  throw badInput(hashes.length > 1 ? `That names more than one commit. ${HELP}` : HELP);
 }

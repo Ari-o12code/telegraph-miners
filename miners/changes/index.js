@@ -11,7 +11,7 @@ const SETTLED = { success: 10 * MINUTE, failure: 5 * MINUTE, pass: 10 * MINUTE, 
 const keepFor = (result) => SETTLED[result.verdict ?? result.conclusion] ?? MINUTE / 2;
 
 function lookUp(kind, verify, target, env) {
-  const key = [kind, target.kind, target.owner, target.repo, target.value].join(" ").toLowerCase();
+  const key = [kind, target.kind, target.owner, target.repo, target.value, target.before, target.attempt].join(" ").toLowerCase();
   return cache.get(key, keepFor, () => verify(createGitHub(env.GITHUB_TOKEN), target));
 }
 

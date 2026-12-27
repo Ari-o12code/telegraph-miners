@@ -27,17 +27,17 @@ export function createGitHub(token) {
       return `/repos/${found.full_name}`;
     },
     pull: (base, number) => get(`${base}/pulls/${number}`),
-    commit: (base, sha) => get(`${base}/commits/${sha}?per_page=1`),
-    run: (base, id) => get(`${base}/actions/runs/${id}`),
+    commit: (base, ref) => get(`${base}/commits/${encodeURIComponent(ref)}?per_page=1`),
+    run: (base, id, attempt) => get(`${base}/actions/runs/${id}${attempt ? `/attempts/${attempt}` : ""}`),
 
-    async jobs(base, id) {
-      return readPages(get, `${base}/actions/runs/${id}/jobs?filter=latest`, "jobs");
+    async jobs(base, id, attempt) {
+      return readPages(get, `${base}/actions/runs/${id}/${attempt ? `attempts/${attempt}/jobs?` : "jobs?filter=latest&"}`, "jobs");
     },
 
     // Check runs and the older commit statuses, as one list of name and result.
     async checks(base, sha) {
       const [runs, combined] = await Promise.all([
-        readPages(get, `${base}/commits/${sha}/check-runs?filter=latest`, "check_runs"),
+        readPages(get, `${base}/commits/${sha}/check-runs?filter=latest&`, "check_runs"),
         get(`${base}/commits/${sha}/status?per_page=100`),
       ]);
       const statuses = combined?.statuses ?? [];
@@ -50,7 +50,7 @@ export function createGitHub(token) {
 async function readPages(get, path, field) {
   const found = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const data = await get(`${path}&per_page=100&page=${page}`);
+    const data = await get(`${path}per_page=100&page=${page}`);
     const items = data?.[field] ?? [];
     found.push(...items);
     if (found.length >= (data?.total_count ?? 0) || items.length === 0) return found.map(toResult);
@@ -60,6 +60,6 @@ async function readPages(get, path, field) {
 
 const RESULTS = { startup_failure: "failure", action_required: "pending", stale: "neutral" };
 
-function toResult({ name, status, conclusion }) {
+export function toResult({ name, status, conclusion }) {
   return { name, result: status === "completed" ? RESULTS[conclusion] ?? conclusion ?? "neutral" : "pending" };
 }
