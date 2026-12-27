@@ -8,7 +8,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `domain` | `/v1/dns?name=&record_type=` | Whether a DNS record exists | Cloudflare DNS and Google Public DNS |
 | `domain` | `/v1/email?domain=&record_type=` | Whether a mail lookup succeeds, with SPF and DMARC | The same two resolvers |
 | `domain` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection |
-| `rates` | `/v1/rate?rate=` | Latest published US interest rates | Federal Reserve H.15, New York Fed, Freddie Mac |
+| `rates` | `/v1/rate?rate=` | Published US interest rates, today or on a past date | Federal Reserve, New York Fed, US Treasury, Freddie Mac |
 | `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, or results in the question |
 | `changes` | `/v1/regression?change=` | Whether a change broke a check that passed before | GitHub, or results in the question |
 | `review` | `/v1/review?target=` | Findings and a verdict for a package, code or site | OSV.dev, pattern checks, response headers |
@@ -53,12 +53,12 @@ The NVD key is optional. Without it, NVD allows fewer calls. The GitHub token ne
 ## Limits
 
 - `domain` can't check certificates for hosts on Cloudflare's own network, because Workers can't open direct connections to it. It says it can't tell.
-- `rates` gives the latest value only, not past dates or forecasts.
+- `rates` covers US rates only and gives no forecasts. It needs a full date for past values. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
 - `changes` reads the results GitHub recorded. When GitHub has none, it reads exit codes and pass or fail counts written in the question. It does not run any code itself.
-- `review` finds published advisories and common patterns. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
+- `review` reads one package and version at a time, and does not read a contract from its address. It finds published advisories and common patterns. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
 
 ## Notices
 
 This product uses the NVD API but is not endorsed or certified by the NVD.
 
-Rates are repeated from the Federal Reserve Board, the Federal Reserve Bank of New York and Freddie Mac's Primary Mortgage Market Survey, and may be revised by them. None of them endorses this service or is liable for its use.
+Rates are repeated from the Federal Reserve Board, the Federal Reserve Bank of New York, the US Treasury and Freddie Mac's Primary Mortgage Market Survey, and may be revised by them. None of them endorses this service or is liable for its use.

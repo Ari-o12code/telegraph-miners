@@ -36,11 +36,17 @@ test("reads a package and version from the ways people write them", () => {
     "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
     "org.apache.logging.log4j:log4j-core:2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
     "log4j-core 2.14.1": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
+    "We still ship lodash@4.17.15 in production, is that a problem?": ["npm", "lodash", "4.17.15"],
+    "Our requirements.txt pins django==2.2.0, what should we fix first?": ["PyPI", "django", "2.2.0"],
+    "List the published advisories against the PyPI package jinja2 version 2.10.1, worst first.": ["PyPI", "jinja2", "2.10.1"],
+    "Which flaws are published against axios 0.21.0 on npm?": ["npm", "axios", "0.21.0"],
+    "Should we upgrade log4j-core 2.14.1 this week?": ["Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"],
     "Is npm minimist 0.0.8 vulnerable?": ["npm", "minimist", "0.0.8"],
   };
   for (const [text, [ecosystem, name, version]] of Object.entries(cases)) assert.deepEqual(parsePackage(text), { ecosystem, name, version }, text);
   assert.throws(() => parsePackage("lodash 4.17.15"), { status: 422 });
-  assert.equal(parsePackage("npm lodash"), null);
+  assert.throws(() => parsePackage("compare lodash@4.17.15 with lodash@4.17.21 please"), { status: 422 });
+  for (const text of ["npm lodash", "Is the site down since version 2 went out?", "how safe is it"]) assert.equal(parsePackage(text), null, text);
 });
 
 test("one flaw under several ids counts once, and withdrawn ones don't count", () => {
@@ -79,6 +85,16 @@ test("no listed flaw is worded as that, and a dead source is not a clean bill", 
   await assert.rejects(reviewPackage({ ecosystem: "npm", name: "a", version: "1.0.0" }), { status: 503 });
 });
 
+test("a named advisory gets its own yes or no", async () => {
+  mockFetch({ [OSV]: () => json({ vulns: [{ id: "GHSA-aaaa-bbbb-cccc", aliases: ["CVE-2021-23337"], database_specific: { severity: "HIGH" } }] }) });
+  const ask = async (target) => (await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`))).body;
+  const yes = await ask("Is npm lodash 4.17.15 affected by CVE-2021-23337?");
+  assert.deepEqual([yes.vulnerability_count, yes.affected], [1, true]);
+  assert.match(yes.answer, /CVE-2021-23337 affects this version/);
+  assert.equal((await ask("Is npm lodash 4.17.15 affected by CVE-2020-1111?")).affected, false);
+  assert.equal((await ask("Is npm lodash 4.17.15 affected by ghsa-aaaa-bbbb-cccc?")).affected, true);
+});
+
 const WEAK = {
   "CWE-89": ['cursor.execute("SELECT * FROM users WHERE id = " + uid)', "db.query(`SELECT * FROM t WHERE a = ${x}`)", 'cur.execute(f"DELETE FROM t WHERE id={x}")', 'cur.execute("SELECT a FROM t WHERE b = %s" % x)'],
   "CWE-78": ["os.system('ping ' + host)", "subprocess.run(cmd, shell=True)", "exec(`ls ${dir}`)"],
@@ -110,8 +126,16 @@ test("the rules stay fast on hostile input", () => {
     const start = performance.now();
     reviewCode(nasty.slice(0, 2000));
     looksLikeCode(nasty.slice(0, 2000));
-    parsePackage(nasty.slice(0, 200).replace(/[^\w ]/g, "a"));
+    parsePackage(nasty.slice(0, 500).replace(/[^\w ]/g, "a"));
     assert.ok(performance.now() - start < 100, nasty.slice(0, 12));
+  }
+});
+
+test("package reading stays fast on hostile input", () => {
+  for (const nasty of ["a.".repeat(250), "1.".repeat(250), "a/".repeat(250), "@a".repeat(250), "a 1.1".repeat(100), "a==1.".repeat(100), "1.1-1".repeat(100), "a:".repeat(250)]) {
+    const start = performance.now();
+    try { parsePackage(nasty.slice(0, 500)); } catch (error) { assert.equal(error.status, 422); }
+    assert.ok(performance.now() - start < 60, nasty.slice(0, 12));
   }
 });
 

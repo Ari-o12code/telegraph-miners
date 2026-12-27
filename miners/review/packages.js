@@ -47,13 +47,34 @@ export function parsePackage(input) {
   match = rest.match(new RegExp(`^${NAME}@${VERSION}$`));
   if (match) return finish(named[0] ?? "npm", match);
   match = rest.match(new RegExp(`^${NAME}(?:[:\\s])\\s?${VERSION}$`));
-  if (!match) return null;
+  if (!match) return scan(text, named);
   if (named.length > 1) throw notCovered("Name one package registry, for example npm or PyPI.");
   let ecosystem = named[0];
   if (!ecosystem && /^[\w.-]+:[\w.-]+$/.test(match[1])) ecosystem = "Maven";
   if (!ecosystem && Object.hasOwn(MAVEN_SHORT, match[1].toLowerCase())) ecosystem = "Maven";
   if (!ecosystem) throw notCovered(`Say which registry ${match[1]} comes from, for example "npm ${match[1]} ${match[2]}".`);
   return finish(ecosystem, match);
+}
+
+const FILLER = /^(?:version|ver|v|at|is|the|in|on|of|and|or|a|an|to|by|for|from|with|package|packages|library|module|dependency|release|cve|port|line|node|python|java|top|than|score|be|are|was|it|under|over|about)$/i;
+
+// Find one name and version inside a longer sentence.
+function scan(text, named) {
+  const at = (pattern) => [...text.matchAll(new RegExp(pattern, "g"))];
+  const start = "(?<![\\w@/.:=-])";
+  const end = "(?=[\\s,;)\"'`?!]|[.](?:\\s|$)|$)";
+  const plain = "(@[a-z0-9][\\w.-]*/[\\w.-]+|[A-Za-z0-9][\\w./-]*(?::[\\w.-]+)?)";
+  const number = "v?(\\d+(?:\\.\\d+)+(?:[-+._]?[0-9A-Za-z]+)*?)";
+  const pinned = at(`${start}${plain}(==|@)${number}${end}`).map(([, name, sign, version]) => [sign === "==" ? "PyPI" : named[0] ?? "npm", name, version]);
+  const spoken = pinned.length > 0 ? [] : at(`${start}${plain}[\\s:]+(?:\\(?(?:version|ver\\.?|at)\\s+)?${number}${end}`).filter(([, name]) => !FILLER.test(name))
+    .map(([, name, version]) => [named[0] ?? (/^[\w.-]+:[\w.-]+$/.test(name) || Object.hasOwn(MAVEN_SHORT, name.toLowerCase()) ? "Maven" : null), name, version]);
+  const found = [...new Map([...pinned, ...spoken].map((hit) => [hit.join(" ").toLowerCase(), hit])).values()];
+  if (found.length === 0) return null;
+  if (found.length > 1) throw notCovered("Ask about one package and version at a time.");
+  if (named.length > 1) throw notCovered("Name one package registry, for example npm or PyPI.");
+  const [ecosystem, name, version] = found[0];
+  if (!ecosystem) throw notCovered(`Say which registry ${name} comes from, for example "npm ${name} ${version}".`);
+  return finish(ecosystem, [null, name, version]);
 }
 
 function finish(ecosystem, [, rawName, version]) {
@@ -90,10 +111,10 @@ export function groupFindings(entries) {
     groups.push(merged);
   }
   const best = (ids) => [...ids].sort((a, b) => (/^CVE-/.test(b) - /^CVE-/.test(a)) || (/^GHSA-/.test(b) - /^GHSA-/.test(a)) || a.localeCompare(b))[0];
-  return groups.map(({ ids, rank }) => ({ id: best(ids), rank })).sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+  return groups.map(({ ids, rank }) => ({ id: best(ids), ids: [...ids], rank })).sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
 }
 
-export async function reviewPackage({ ecosystem, name, version }) {
+export async function reviewPackage({ ecosystem, name, version }, advisory) {
   const entries = [];
   let token;
   for (let page = 0; ; page += 1) {
@@ -118,5 +139,7 @@ export async function reviewPackage({ ecosystem, name, version }) {
   const summary = found.length === 0
     ? `OSV.dev lists no known vulnerability in ${what}. That covers published advisories only.`
     : `${what} has ${found.length} known ${found.length === 1 ? "vulnerability" : "vulnerabilities"}, the worst rated ${LABEL[top]}: ${found.slice(0, 3).map(({ id }) => id).join(", ")}${found.length > 3 ? " and others" : ""}.`;
-  return { kind: "package", verdict, vulnerability_count: found.length, issues: found.slice(0, 50).map(({ id }) => id), summary, source: "OSV.dev", answer: `${found.length}. ${verdict}. ${summary}` };
+  const listed = advisory && found.some(({ ids }) => ids.some((id) => id.toUpperCase() === advisory));
+  const named = !advisory ? "" : listed ? ` ${advisory} affects this version.` : ` ${advisory} is not listed for this version.`;
+  return { kind: "package", verdict, vulnerability_count: found.length, issues: found.slice(0, 50).map(({ id }) => id), ...(advisory ? { advisory, affected: listed } : {}), summary: summary + named, source: "OSV.dev", answer: `${found.length}. ${verdict}. ${summary}${named}` };
 }

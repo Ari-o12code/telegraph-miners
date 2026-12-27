@@ -7,6 +7,7 @@ import { parseSite, reviewSite } from "./site.js";
 
 const MINUTE = 60_000;
 const cache = new TtlCache();
+const ADVISORY = /\bCVE-\d{4}-\d{4,}\b|\bGHSA(?:-[0-9a-z]{4}){3}\b/gi;
 const REPOSITORY = /\bhttps?:\/\/(?:www\.)?(?:github|gitlab)\.com\/[\w.-]+\/[\w.-]+/i;
 
 export function review(target) {
@@ -15,8 +16,10 @@ export function review(target) {
   const site = parseSite(target);
   if (site && !REPOSITORY.test(target)) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
   if (site) throw notCovered("I don't scan whole repositories. Send one package and version, or a piece of code.");
-  const found = target.length <= 200 ? parsePackage(target) : null;
-  if (found) return cache.get(JSON.stringify(found), 60 * MINUTE, () => reviewPackage(found));
+  const advisories = [...new Set((target.match(ADVISORY) ?? []).map((id) => id.toUpperCase()))];
+  const found = target.length <= 500 && !/[;{}]|=>|\n/.test(target) ? parsePackage(target.replace(ADVISORY, " ")) : null;
+  if (found && advisories.length > 1) throw notCovered("Ask about one advisory at a time.");
+  if (found) return cache.get(JSON.stringify([found, advisories]), 60 * MINUTE, () => reviewPackage(found, advisories[0]));
   if (looksLikeCode(target)) return reviewCode(target);
   throw notCovered("Send a package with its version, a piece of code or a site address.");
 }

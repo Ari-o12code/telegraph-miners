@@ -3,7 +3,7 @@ kind: miner
 slug: plain-security-review
 name: Plain Security Review
 description: >-
-  Counts known vulnerabilities in a package version, weaknesses in a short piece of code, or missing protections on a site's home page, and gives a verdict.
+  Counts known vulnerabilities in a package version, says whether a named advisory affects it, finds weaknesses in a short piece of code, or missing protections on a site's home page, and gives a verdict.
 base_url: https://miner-review.plain-checks.workers.dev
 auth:
   type: none
