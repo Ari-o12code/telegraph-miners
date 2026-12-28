@@ -7,6 +7,8 @@ const HALVING = 210_000;
 const FIRST_SUBSIDY = 5_000_000_000;
 const HASHES_PER_DIFFICULTY = 2 ** 32;
 const PH_PER_DAY = 1e15 * 86_400;
+// How long to wait on mempool.space before asking blockstream.info as well.
+const HEAD_START_MS = 1500;
 const HASH = /^[0-9a-f]{64}$/;
 
 export function parseHeight(text) {
@@ -53,13 +55,18 @@ async function fromBlockstream(height) {
   return checked({ ...block, reward: coinbase.vout.reduce((sum, out) => sum + out.value, 0) }, height, BLOCKSTREAM);
 }
 
-export async function hashpriceAt(height) {
-  let block;
-  try {
-    block = await fromMempool(height);
-  } catch {
-    block = await fromBlockstream(height);
-  }
+// Ask mempool.space, and blockstream.info as well when it fails or is slow.
+function findBlock(height, headStart) {
+  return new Promise((resolve, reject) => {
+    let second;
+    const askSecond = () => (second ??= fromBlockstream(height));
+    const timer = setTimeout(() => askSecond().then(resolve, () => {}), headStart);
+    fromMempool(height).then(resolve, () => askSecond().then(resolve, reject)).finally(() => clearTimeout(timer));
+  });
+}
+
+export async function hashpriceAt(height, headStart = HEAD_START_MS) {
+  const block = await findBlock(height, headStart);
   if (!block) throw notFound(`Bitcoin has no block ${height} yet.`);
   const { hash, difficulty, timestamp, reward, subsidy, source } = block;
   const price = Number(hashprice(reward, difficulty).toFixed(6));

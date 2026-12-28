@@ -50,3 +50,9 @@ test("says when a block does not exist yet", async () => {
   const { status, body } = await call(service, get("/v1/hashprice?block_height=99999999"));
   assert.deepEqual([status, body.code], [404, "not_found"]);
 });
+
+test("asks blockstream.info as well when mempool.space is slow", async () => {
+  const never = () => new Promise(() => {});
+  mockFetch({ ...blockstream, "mempool.space": never });
+  assert.equal((await hashpriceAt(800000, 5)).source, "blockstream.info");
+});
