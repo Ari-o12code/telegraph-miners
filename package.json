@@ -11,7 +11,8 @@
     "check": "node scripts/check-registrations.js",
     "live": "node scripts/live.js",
     "uptime": "node scripts/uptime.js",
-    "deploy": "node scripts/deploy.js"
+    "deploy": "node scripts/deploy.js",
+    "files": "node scripts/files.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

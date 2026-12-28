@@ -1,0 +1,39 @@
+version: "1"
+kind: miner
+slug: plain-validator-record
+name: Plain Validator Record
+description: >-
+  An Ethereum validator's effective balance, status and whether it was slashed, from a beacon chain node at the latest finalized state.
+base_url: https://miner-validator.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/validator
+    external_path: /v1/validator
+    method: GET
+    description: The effective balance of one Ethereum validator, in gwei.
+    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: validator_index
+            type: string
+            intents: ["*"]
+            description: Validator index, for example 1000.
+semantics:
+  supported_intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
+    endpoint: /v1/validator
+    input:
+      validator_index: { from: validator_index }
+    output:
+      effective_balance: { path: effective_balance }

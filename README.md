@@ -64,6 +64,8 @@ npx wrangler secret put GITHUB_TOKEN -c miners/changes/wrangler.jsonc
 
 The NVD key is optional. Without it, NVD allows fewer calls. The GitHub token needs read access to public repositories and nothing else. GitHub allows 60 requests an hour without one and 5,000 with one. Each `registration.yaml` holds the deployed address. Run `npm run check -- --ready` before you register one.
 
+The network reads each registration file from a public address. `npm run files -- --write` copies the current files to `registrations/public`, and the deploy workflow hosts them. The file name carries the file's hash, so a changed file gets a new address and a registered one stays as it was. Keep a file there for as long as its miner is registered.
+
 ## Security
 
 - Inputs are length-limited and checked before use. Unknown fields are ignored.

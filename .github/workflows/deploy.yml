@@ -27,6 +27,7 @@ jobs:
         id: deploy
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No Cloudflare token is set, so nothing is deployed."; exit 0; fi
+          npm run files
           npm run deploy
           echo "done=true" >> "$GITHUB_OUTPUT"
         env:
