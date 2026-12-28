@@ -77,10 +77,49 @@ async function byAddress(network, address) {
   throw notFound(`Neither GeckoTerminal nor DexScreener lists a pool at ${address} on ${network.name}.`);
 }
 
+// For a symbol I don't know, several tokens sharing it means I can't tell which is meant.
+function oneMeaning(network, asked, addresses) {
+  const known = new Set(Object.values(network.tokens).map((address) => address.toLowerCase()));
+  const strangers = new Set(addresses.map((address) => address.toLowerCase()).filter((address) => !known.has(address)));
+  if (strangers.size > asked.tokens.filter((token) => !Object.hasOwn(network.tokens, token)).length) throw notCovered(`More than one token on ${network.name} uses that name. Send the pool's address.`);
+}
+
 const idOf = (pool, side) => pool.relationships?.[side]?.data?.id?.split("_").at(-1)?.toLowerCase();
 
+async function listedPools(network, text, asked) {
+  const known = asked.tokens.filter((token) => Object.hasOwn(network.tokens, token)).map((token) => `/token-pairs/v1/${network.dex}/${network.tokens[token]}`);
+  const paths = [...known, `/latest/dex/search?${new URLSearchParams({ q: asked.tokens.join(" ") })}`];
+  let answered = 0;
+  const lists = await Promise.all(paths.map((path) => fetchJson(`https://${DEX}${path}`, { name: "DexScreener", hosts: [DEX], maxBytes: 400_000 }).then(({ data }) => {
+    answered += 1;
+    return Array.isArray(data) ? data : data?.pairs ?? [];
+  }, () => [])));
+  const pairs = [...new Map(lists.flat().filter(Boolean).map((pair) => [pair.pairAddress, pair])).values()];
+  const genuine = ({ symbol: text = "", address = "" }) => { const side = symbol(text); return !Object.hasOwn(network.tokens, side) || network.tokens[side].toLowerCase() === address.toLowerCase(); };
+  const fits = pairs.filter((pair) => {
+    const sides = [pair?.baseToken, pair?.quoteToken].map((token) => symbol(token?.symbol ?? ""));
+    return pair?.chainId === network.dex && [0, 1].some((i) => sides[0] === asked.tokens[i] && sides[1] === asked.tokens[1 - i]) && genuine(pair.baseToken) && genuine(pair.quoteToken) && Number.isFinite(pair.liquidity?.usd)
+      && (!asked.venue || String(pair.dexId).includes(asked.venue)) && (!asked.version || !pair.labels?.some((label) => /^v\d$/.test(label)) || pair.labels.includes(`v${asked.version}`));
+  });
+  if (fits.length === 0) throw answered === 0 ? unavailable("DexScreener is not answering. Try again shortly.") : notFound(`I found no ${text.slice(0, 60)} pool on ${network.name}. Send the pool's address.`);
+  oneMeaning(network, asked, fits.flatMap(({ baseToken, quoteToken }) => [baseToken.address, quoteToken.address]));
+  const [best] = fits.sort((a, b) => b.liquidity.usd - a.liquidity.usd);
+  return tell(network, { address: best.pairAddress, title: name(`${best.baseToken.symbol} / ${best.quoteToken.symbol}`), venue: name(best.dexId), usd: best.liquidity.usd, source: "DexScreener", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
+}
+
+// DexScreener lists more pools for a known token, and GeckoTerminal knows fee tiers.
 async function byName(network, text) {
   const asked = parsePair(text);
+  if (asked.fee !== null) return namedPools(network, text, asked);
+  try {
+    return await listedPools(network, text, asked);
+  } catch (error) {
+    if (error.status === 422) throw error;
+    return namedPools(network, text, asked).catch((later) => { throw later.status === 404 && error.status === 503 ? error : later; });
+  }
+}
+
+async function namedPools(network, text, asked) {
   const query = new URLSearchParams({ query: asked.tokens.join(" "), network: network.gecko, page: "1" });
   const pools = (await gecko(`search/pools?${query}`))?.data;
   if (!Array.isArray(pools)) throw unavailable("GeckoTerminal's answer has changed, so I can't read it safely.");
@@ -95,9 +134,7 @@ async function byName(network, text) {
     return (!asked.venue || venue.replaceAll("-", "").includes(asked.venue)) && (!asked.version || !/v\d/.test(venue) || venue.includes(`v${asked.version}`));
   });
   if (fits.length === 0) throw notFound(`I found no ${text.slice(0, 60)} pool on ${network.name}. Send the pool's address.`);
-  // For a symbol I don't know, several tokens sharing it means I can't tell which is meant.
-  const unknown = fits.flatMap((pool) => ["base_token", "quote_token"].map((side) => idOf(pool, side))).filter((id) => !Object.values(network.tokens).some((known) => known.toLowerCase() === id));
-  if (new Set(unknown).size > asked.tokens.filter((token) => !Object.hasOwn(network.tokens, token)).length) throw notCovered(`More than one token on ${network.name} uses that name. Send the pool's address.`);
+  oneMeaning(network, asked, fits.flatMap((pool) => ["base_token", "quote_token"].map((side) => idOf(pool, side))));
   const [best] = fits.sort((a, b) => Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd));
   return tell(network, { address: best.attributes.address, title: name(best.attributes.name), venue: venueOf(best), usd: amount(best.attributes.reserve_in_usd), source: "GeckoTerminal", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
 }

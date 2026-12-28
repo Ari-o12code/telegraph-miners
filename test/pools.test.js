@@ -44,6 +44,18 @@ test("finds the deepest pool by name, and passes over look-alike tokens", async 
   await assert.rejects(readPool({ pool: "USDC/WETH 1%", chain: "Ethereum" }), { status: 404 });
 });
 
+test("finds the deepest pool among those listed for a known token", async () => {
+  const pair = (n, usd, base = USDC, chainId = "ethereum") => ({ chainId, dexId: "uniswap", labels: ["v3"], pairAddress: at(n), baseToken: { symbol: "USDC", address: base }, quoteToken: { symbol: "WETH", address: WETH }, liquidity: { usd } });
+  mockFetch({ "api.geckoterminal.com": () => json({}, 429), "api.dexscreener.com": () => json({ pairs: [pair(1, 9e9, FAKE), pair(2, 500), pair(3, 700), pair(4, 9e8, USDC, "base")] }) });
+  const found = await readPool({ pool: "WETH/USDC", chain: "Ethereum" });
+  assert.deepEqual([found.pool, found.liquidity_usd, found.source], [at(3), 700, "DexScreener"]);
+  await assert.rejects(readPool({ pool: "WETH/USDC 0.05%", chain: "Ethereum" }), { status: 503 });
+  await assert.rejects(readPool({ pool: "NOVA/WETH", chain: "Ethereum" }), { status: 503 });
+  mock.restoreAll();
+  mockFetch({ "api.dexscreener.com": () => json({ pairs: [] }), "api.geckoterminal.com": () => json({ data: [] }) });
+  await assert.rejects(readPool({ pool: "NOVA/WETH", chain: "Ethereum" }), { status: 404 });
+});
+
 test("won't choose between two tokens with one name", async () => {
   mockFetch({ "api.geckoterminal.com": () => json({ data: [pool(1, "NOVA / WETH 1%", "900", { base: FAKE }), pool(2, "NOVA / WETH 1%", "5", { base: `0x${"88".repeat(20)}` })] }) });
   await assert.rejects(readPool({ pool: "NOVA/WETH", chain: "Ethereum" }), { status: 422, message: /More than one token/ });
