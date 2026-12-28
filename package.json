@@ -9,7 +9,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-registrations.js",
-    "live": "node scripts/live.js"
+    "live": "node scripts/live.js",
+    "uptime": "node scripts/uptime.js",
+    "deploy": "node scripts/deploy.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
