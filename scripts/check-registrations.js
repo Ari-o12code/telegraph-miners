@@ -3,12 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import * as yaml from "js-yaml";
 
 const KEYS = {
-  root: ["version", "kind", "slug", "name", "description", "base_url", "auth", "endpoints", "semantics", "errors", "limitations", "intent_mapping",
+  root: ["version", "kind", "slug", "protocol", "name", "description", "base_url", "auth", "endpoints", "semantics", "errors", "limitations", "intent_mapping",
     "input_schema", "output_schema", "on_chain", "rate_limit_per_sec", "cache_ttl_sec", "circuit_threshold", "circuit_cooldown_seconds"],
   endpoint: ["path", "external_path", "method", "description", "intents", "params", "endpoint_base_url", "content_type", "multipart_fields", "param_map"],
   param: ["name", "type", "intents", "description", "accepted_fields"],
   signal: ["confidence_field", "label_field", "reason_field"],
 };
+// The registration form refuses a miner without these, though its guide calls them optional.
+const NEEDED = ["input_schema", "output_schema", "intent_mapping"];
 const FIELDS = {
   CVE_LOOKUP_CVSS: "cvss_score",
   DNS_RECORD_LOOKUP_GENERAL: "has_record",
@@ -49,6 +51,8 @@ export function check(config, source, { ready = false } = {}) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(config.slug ?? "") || !/[a-z]/.test(config.slug)) problems.push("slug is not kebab-case");
   if (!/^https:\/\//.test(config.base_url ?? "")) problems.push("base_url must use https");
   if (ready && config.base_url.includes("REPLACE-ME")) problems.push("base_url is not set");
+  for (const key of NEEDED) if (!config[key]) problems.push(`${key} is missing`);
+  for (const key of ["input_schema", "output_schema"]) if (config[key] && (config[key].type !== "object" || !config[key].properties)) problems.push(`${key} must be an object with properties`);
   const supported = config.semantics?.supported_intents ?? [];
   only(config.semantics?.signal_mapping, KEYS.signal, "signal_mapping");
   const declared = new Set();
@@ -71,7 +75,13 @@ export function check(config, source, { ready = false } = {}) {
     }
   }
   for (const intent of supported) if (!declared.has(intent)) problems.push(`${intent}: no endpoint serves it`);
+  for (const intent of supported) if (config.intent_mapping && !config.intent_mapping[intent]) problems.push(`${intent}: no mapping`);
   for (const [intent, mapping] of Object.entries(config.intent_mapping ?? {})) {
+    const query = (config.endpoints ?? []).find((e) => e.path === mapping.endpoint)?.params?.query ?? {};
+    const names = [...(query.required ?? []), ...(query.optional ?? [])].map(({ name }) => name);
+    for (const { name } of query.required ?? []) if (!mapping.input?.[name]) problems.push(`${intent}: mapping does not fill ${name}`);
+    for (const name of Object.keys(mapping.input ?? {})) if (!names.includes(name) || !config.input_schema?.properties?.[name]) problems.push(`${intent}: ${name} is not declared`);
+    for (const { path } of Object.values(mapping.output ?? {})) if (!config.output_schema?.properties?.[path]) problems.push(`${intent}: ${path} is not in output_schema`);
     if (!(config.endpoints ?? []).some((e) => e.path === mapping.endpoint && e.intents.includes(intent))) problems.push(`${intent}: mapping points to the wrong endpoint`);
     if (!mapping.output?.[FIELDS[intent]]) problems.push(`${intent}: mapping lacks ${FIELDS[intent]}`);
   }

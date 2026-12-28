@@ -30,4 +30,5 @@ test("the checker catches a wrong key, route, task and unset address", () => {
   assert.equal(check({ ...config, semantics: { supported_intents: [] } }, source).length, 1);
   assert.equal(check({ ...config, base_url: "https://miner-cve.REPLACE-ME.workers.dev" }, source, { ready: true }).length, 1);
   assert.deepEqual(check(config, source, { ready: true }), []);
+  for (const key of ["input_schema", "output_schema", "intent_mapping"]) assert.ok(check({ ...config, [key]: undefined }, source).some((problem) => problem.includes(key)), key);
 });

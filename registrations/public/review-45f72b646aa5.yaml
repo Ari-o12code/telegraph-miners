@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-security-review
+protocol: generic
 name: Plain Security Review
 description: >-
   Counts known vulnerabilities in a package version, says whether a named advisory affects it, finds weaknesses in a short piece of code, or missing protections on a site's home page, and gives a verdict.
@@ -33,6 +34,26 @@ semantics:
   signal_mapping:
     label_field: verdict
     reason_field: answer
+input_schema:
+  type: object
+  required: [target]
+  properties:
+    target:
+      type: string
+      description: "One of: a package with its registry and version, such as \"npm lodash 4.17.15\" or \"django==2.2.0\"; source code; or a public https address. Not a contract address or a whole repository."
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    kind: { type: string }
+    verdict: { type: string }
+    vulnerability_count: { type: number }
+    issues: { type: array }
+    summary: { type: string }
+    source: { type: string }
+    answer: { type: string }
+    advisory: { type: [string, "null"] }
+    affected: { type: [boolean, "null"] }
 intent_mapping:
   SECURITY_REVIEW_GENERAL:
     endpoint: /v1/review

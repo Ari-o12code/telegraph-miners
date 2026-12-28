@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-certificate-check
+protocol: generic
 name: Plain Certificate Check
 description: >-
   Whether a public host's TLS certificate is valid and trusted right now, checked by a direct TLS connection to the host.
@@ -30,6 +31,21 @@ semantics:
   supported_intents: [SSL_VERIFICATION_CERT]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [host]
+  properties:
+    host:
+      type: string
+      description: Public host name, for example github.com. Port 443 is used.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    host: { type: string }
+    certificate_valid: { type: boolean }
+    reason: { type: string }
+    answer: { type: string }
 intent_mapping:
   SSL_VERIFICATION_CERT:
     endpoint: /v1/certificate

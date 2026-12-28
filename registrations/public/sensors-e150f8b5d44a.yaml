@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-sensor-readings
+protocol: generic
 name: Plain Sensor Readings
 description: >-
   The latest reading from a public river gauge, tide station or ocean buoy, with its unit and time, from USGS and NOAA.
@@ -35,6 +36,30 @@ semantics:
   supported_intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [sensor, metric]
+  properties:
+    sensor:
+      type: string
+      description: "Station number: a USGS gauge, NOAA tide station or NDBC buoy, for example 46042."
+    metric:
+      type: string
+      description: Quantity to read, for example water temperature.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    sensor: { type: string }
+    network: { type: string }
+    site: { type: [string, "null"] }
+    metric: { type: string }
+    value: { type: number }
+    unit: { type: string }
+    observed_at: { type: string }
+    provisional: { type: boolean }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   SENSOR_TELEMETRY_VERIFY_GENERAL:
     endpoint: /v1/reading

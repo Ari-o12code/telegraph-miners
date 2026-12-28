@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-lending-rates
+protocol: generic
 name: Plain Lending Rates
 description: >-
   The supply APY for one asset on Aave v3, SparkLend, Compound v3, Sky or Maker, read from the protocol's own contract and given in basis points.
@@ -38,6 +39,35 @@ semantics:
   supported_intents: [CRYPTO_YIELD_RATE_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [project, symbol, chain]
+  properties:
+    project:
+      type: string
+      description: Lending project, for example aave-v3.
+    symbol:
+      type: string
+      description: Asset symbol, for example USDC.
+    chain:
+      type: string
+      description: Chain name, for example Ethereum.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    project: { type: string }
+    symbol: { type: string }
+    chain: { type: string }
+    supply_apy: { type: number }
+    unit: { type: string }
+    supply_apy_pct: { type: number }
+    supply_apr_pct: { type: number }
+    contract: { type: string }
+    block_number: { type: number }
+    as_of: { type: string }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   CRYPTO_YIELD_RATE_GENERAL:
     endpoint: /v1/yield

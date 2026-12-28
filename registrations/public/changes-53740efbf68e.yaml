@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-change-check
+protocol: generic
 name: Plain Change Check
 description: >-
   Whether a public GitHub pull request, commit or Actions run passed its checks, and whether it broke a check that passed before. Reads GitHub's recorded results, or test results written in the question, and does not run code.
@@ -42,6 +43,29 @@ semantics:
   supported_intents: [CODE_PATCH_VERIFY_GENERAL, REGRESSION_VERIFY_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  properties:
+    patch:
+      type: string
+      description: "A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit, comparison or Actions run. Test output works too, such as an exit code or pass and fail counts."
+    change:
+      type: string
+      description: "A public GitHub change, as owner/repo#123, owner/repo@commit, or the address of a pull request, commit, comparison or Actions run. Test output works too, such as an exit code or pass and fail counts."
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    passed: { type: boolean }
+    conclusion: { type: string }
+    commit: { type: string }
+    pipeline: { type: string }
+    failing_checks: { type: array }
+    answer: { type: string }
+    regression_found: { type: boolean }
+    verdict: { type: string }
+    failing_tests: { type: array }
+    summary: { type: string }
 intent_mapping:
   CODE_PATCH_VERIFY_GENERAL:
     endpoint: /v1/patch

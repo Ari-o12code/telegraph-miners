@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-validator-record
+protocol: generic
 name: Plain Validator Record
 description: >-
   An Ethereum validator's effective balance, status and whether it was slashed, from a beacon chain node at the latest finalized state.
@@ -30,6 +31,26 @@ semantics:
   supported_intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [validator_index]
+  properties:
+    validator_index:
+      type: string
+      description: Validator index, for example 1000.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    validator_index: { type: number }
+    effective_balance: { type: number }
+    unit: { type: string }
+    effective_balance_eth: { type: number }
+    balance: { type: number }
+    status: { type: string }
+    slashed: { type: boolean }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
     endpoint: /v1/validator

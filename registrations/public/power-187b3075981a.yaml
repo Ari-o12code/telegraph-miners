@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-power-prices
+protocol: generic
 name: Plain Power Prices
 description: >-
   Day-ahead power prices by hour for California nodes, New York zones and European bidding zones, in US dollars per MWh.
@@ -34,6 +35,29 @@ semantics:
   supported_intents: [GRID_POWER_PRICE_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [node_or_zone, interval_start]
+  properties:
+    node_or_zone:
+      type: string
+      description: CAISO node, NYISO zone or European bidding zone, for example TH_NP15_GEN-APND, N.Y.C. or DE-LU.
+    interval_start:
+      type: string
+      description: "Start of the hour, for example 2026-12-28T18:00:00Z. A time with no zone is read as UTC."
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    node_or_zone: { type: string }
+    market: { type: string }
+    interval_start: { type: string }
+    interval_end: { type: string }
+    lmp_usd_per_mwh: { type: number }
+    currency: { type: string }
+    price_eur_per_mwh: { type: [number, "null"] }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   GRID_POWER_PRICE_GENERAL:
     endpoint: /v1/price

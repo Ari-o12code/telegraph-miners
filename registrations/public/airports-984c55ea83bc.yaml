@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-travel-disruption
+protocol: generic
 name: Plain Travel Disruption
 description: >-
   Whether a US airport, a US route or a London rail line is disrupted right now, from the FAA and Transport for London. For a flight number it finds the route and checks both airports. It doesn't show the delay of one flight.
@@ -32,6 +33,27 @@ semantics:
   supported_intents: [TRAVEL_DISRUPTION_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [route_or_flight]
+  properties:
+    route_or_flight:
+      type: string
+      description: A US airport, a route, a flight number or a London line, for example "ATL", "Denver to Seattle", "DL404" or "Victoria line".
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    route_or_flight: { type: string }
+    route: { type: [array, "null"] }
+    disrupted: { type: boolean }
+    status: { type: string }
+    delay_minutes: { type: [number, "null"] }
+    reason: { type: [string, "null"] }
+    events: { type: array }
+    as_of: { type: string }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   TRAVEL_DISRUPTION_GENERAL:
     endpoint: /v1/disruption

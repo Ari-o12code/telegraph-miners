@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-domain-trust
+protocol: generic
 name: Plain Domain Trust
 description: >-
   DNS records and mail authentication for a public domain, checked with two independent resolvers.
@@ -50,6 +51,36 @@ semantics:
   supported_intents: [DNS_RECORD_LOOKUP_GENERAL, EMAIL_SECURITY_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [record_type]
+  properties:
+    name:
+      type: string
+      description: Domain name, for example google.com. For PTR, an IP address also works.
+    record_type:
+      type: string
+      description: One of A, AAAA, CNAME, MX, NS, TXT, SOA, CAA, SRV, PTR.
+    domain:
+      type: string
+      description: Email domain, for example gmail.com.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    name: { type: string }
+    record_type: { type: string }
+    has_record: { type: boolean }
+    record_count: { type: number }
+    records: { type: array }
+    status: { type: string }
+    checked_with: { type: array }
+    answer: { type: string }
+    domain: { type: string }
+    looked_up: { type: string }
+    lookup_ok: { type: boolean }
+    spf: { type: object }
+    dmarc: { type: object }
 intent_mapping:
   DNS_RECORD_LOOKUP_GENERAL:
     endpoint: /v1/dns

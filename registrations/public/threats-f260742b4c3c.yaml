@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-threat-lists
+protocol: generic
 name: Plain Threat Lists
 description: >-
   Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do. It never opens the address.
@@ -54,6 +55,33 @@ semantics:
   supported_intents: [URL_SAFE_GENERAL, THREAT_INTELLIGENCE_INDICATOR, MALWARE_DETECTION_HASH]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  properties:
+    url:
+      type: string
+      description: "Web address, for example https://example.com/login."
+    indicator:
+      type: string
+      description: IPv4 address, domain, web address or file hash.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    url: { type: string }
+    verdict: { type: string }
+    detections: { type: number }
+    listed_by: { type: array }
+    checked: { type: array }
+    summary: { type: string }
+    checked_at: { type: string }
+    answer: { type: string }
+    indicator: { type: string }
+    type: { type: string }
+    malicious: { type: boolean }
+    detection_pct: { type: [number, "null"] }
+    last_seen: { type: [string, "null"] }
+    source: { type: string }
 intent_mapping:
   URL_SAFE_GENERAL:
     endpoint: /v1/url

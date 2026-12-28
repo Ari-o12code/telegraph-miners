@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-cve-severity
+protocol: generic
 name: Plain CVE Severity
 description: >-
   CVSS v3 base score for one CVE id, from NVD first and the CVE Program second. Says who set the score, and says so when a CVE is unscored, rejected or unknown.
@@ -31,3 +32,30 @@ semantics:
   signal_mapping:
     label_field: severity
     reason_field: answer
+input_schema:
+  type: object
+  required: [cve_id]
+  properties:
+    cve_id:
+      type: string
+      description: One CVE id, for example CVE-2021-44228. Four-digit year, then four or more digits.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    cve_id: { type: string }
+    cvss_score: { type: [number, "null"] }
+    severity: { type: [string, "null"] }
+    cvss_version: { type: [string, "null"] }
+    vector: { type: [string, "null"] }
+    scored_by: { type: [string, "null"] }
+    status: { type: string }
+    source: { type: string }
+    answer: { type: string }
+intent_mapping:
+  CVE_LOOKUP_CVSS:
+    endpoint: /v1/cvss
+    input:
+      cve_id: { from: cve_id, how: "The CVE id in the question, for example CVE-2021-44228." }
+    output:
+      cvss_score: { path: cvss_score }

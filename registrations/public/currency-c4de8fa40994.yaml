@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-currency-rates
+protocol: generic
 name: Plain Currency Rates
 description: >-
   How many units of a currency one US dollar buys now, from a live spot source checked against the European Central Bank's daily rate.
@@ -30,22 +31,42 @@ semantics:
   supported_intents: [FX_NOW_EUR, FX_NOW_CAD, FX_NOW_SEK]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [currency]
+  properties:
+    currency:
+      type: string
+      description: Currency code, for example EUR.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    currency: { type: string }
+    base: { type: string }
+    rate: { type: number }
+    inverse: { type: number }
+    daily_reference: { type: [number, "null"] }
+    daily_reference_date: { type: [string, "null"] }
+    as_of: { type: string }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   FX_NOW_EUR:
     endpoint: /v1/fx
     input:
-      currency: { from: currency }
+      currency: { from: const, value: EUR }
     output:
       rate: { path: rate }
   FX_NOW_CAD:
     endpoint: /v1/fx
     input:
-      currency: { from: currency }
+      currency: { from: const, value: CAD }
     output:
       rate: { path: rate }
   FX_NOW_SEK:
     endpoint: /v1/fx
     input:
-      currency: { from: currency }
+      currency: { from: const, value: SEK }
     output:
       rate: { path: rate }

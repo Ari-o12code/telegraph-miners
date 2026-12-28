@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-us-rates
+protocol: generic
 name: Plain US Rates
 description: >-
   Published US benchmark rates in percent, today or on a past date, with their date and source. Covers bank prime, Freddie Mac 30 and 15-year mortgage averages, Treasury yields, the average interest rate on Treasury debt, the discount rate, fed funds, SOFR and related rates.
@@ -33,6 +34,25 @@ semantics:
   supported_intents: [LOAN_INTEREST_RATE_QUOTE_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [rate]
+  properties:
+    rate:
+      type: string
+      description: Which published rate, in words, for example "US bank prime loan rate", "10-year Treasury yield on 2025-03-04", "SOFR", or "average interest rate on Treasury bills in June 2025". Write past dates with their year.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    rate_pct: { type: number }
+    unit: { type: string }
+    basis_points: { type: number }
+    series: { type: string }
+    period: { type: string }
+    as_of: { type: string }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   LOAN_INTEREST_RATE_QUOTE_GENERAL:
     endpoint: /v1/rate

@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-chain-reads
+protocol: generic
 name: Plain Chain Reads
 description: >-
   Live reads from public blockchain nodes: wallet balances, transaction status and gas prices. Covers Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Avalanche and Gnosis.
@@ -77,6 +78,50 @@ semantics:
   supported_intents: [WALLET_BALANCE_CHECK_GENERAL, ONCHAIN_TX_LOOKUP_GENERAL, GAS_PRICE_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [chain]
+  properties:
+    address:
+      type: string
+      description: A 0x address, or an ENS name such as "vitalik.eth".
+    chain:
+      type: string
+      description: Chain name, for example "ethereum", "base", "arbitrum", "optimism", "polygon", "bsc" or "avalanche".
+    token:
+      type: string
+      description: Token symbol such as "USDC", or its contract address. Leave it out for the chain's own coin.
+    tx_hash:
+      type: string
+      description: Transaction hash, 0x followed by 64 hex digits.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    address: { type: string }
+    ens_name: { type: [string, "null"] }
+    chain: { type: string }
+    balance: { type: number }
+    balance_exact: { type: string }
+    token_symbol: { type: string }
+    token_contract: { type: [string, "null"] }
+    block_number: { type: [number, "null"] }
+    as_of: { type: string }
+    source: { type: string }
+    answer: { type: string }
+    tx_hash: { type: string }
+    status: { type: string }
+    from: { type: [string, "null"] }
+    to: { type: [string, "null"] }
+    contract_created: { type: [string, "null"] }
+    value_eth: { type: [number, "null"] }
+    value_exact: { type: string }
+    coin: { type: string }
+    gas_used: { type: number }
+    gas_price_gwei: { type: number }
+    base_fee_gwei: { type: [number, "null"] }
+    transfer_fee: { type: number }
+    transfer_fee_coin: { type: string }
 intent_mapping:
   WALLET_BALANCE_CHECK_GENERAL:
     endpoint: /v1/balance

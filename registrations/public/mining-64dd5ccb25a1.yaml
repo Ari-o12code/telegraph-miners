@@ -1,6 +1,7 @@
 version: "1"
 kind: miner
 slug: plain-hashprice
+protocol: generic
 name: Plain Hashprice
 description: >-
   Bitcoin hashprice at a block height, in sats per PH/s per day, worked out from that block's difficulty and its full reward with fees.
@@ -31,6 +32,30 @@ semantics:
   supported_intents: [MINING_HASHPRICE_VERIFY_GENERAL]
   signal_mapping:
     reason_field: answer
+input_schema:
+  type: object
+  required: [block_height]
+  properties:
+    block_height:
+      type: integer
+      description: Bitcoin block height as a whole number, for example 840000.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    hashprice_sats_per_ph_day: { type: number }
+    unit: { type: string }
+    hashprice_subsidy_only: { type: number }
+    block_height: { type: number }
+    block_hash: { type: string }
+    block_time: { type: string }
+    difficulty: { type: number }
+    hashrate_eh_s: { type: number }
+    reward_sats: { type: number }
+    subsidy_sats: { type: number }
+    fees_sats: { type: number }
+    source: { type: string }
+    answer: { type: string }
 intent_mapping:
   MINING_HASHPRICE_VERIFY_GENERAL:
     endpoint: /v1/hashprice
