@@ -124,7 +124,7 @@ export async function checkTravel(input, cached, now = Date.now()) {
   const summary = disrupted
     ? `Yes. ${active.slice(0, 4).map(tell).join(". ")}.`
     : `${flight ? "No airport disruption" : "No"}. The FAA lists no ground stop, delay program, delay of 15 minutes or more, or closure at ${stations.map(place).join(" or ")}.`;
-  const path = route ? ` ${flight} usually flies ${route.join(" to ")}, from adsbdb.` : "";
+  const path = route ? ` ${flight} usually flies ${route.join(" to ")}, from public route lists.` : "";
   return {
     route_or_flight: flight ?? stations.join("-"),
     route,

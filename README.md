@@ -15,7 +15,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `economy` | `/v1/indicator?indicator=&country=&year=` | Unemployment, inflation and GDP growth by country and year | World Bank |
 | `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block | mempool.space, blockstream.info |
 | `company` | `/v1/company?company=&jurisdiction=` | Whether a company is active, with its register details | National registers of France, Norway, Finland and Czechia; GLEIF elsewhere |
-| `airports` | `/v1/disruption?route_or_flight=` | Whether a US airport, route or flight's airports, or a London rail line, is disrupted now | FAA, adsbdb, Transport for London |
+| `airports` | `/v1/disruption?route_or_flight=` | Whether a US airport, route or flight's airports, or a London rail line, is disrupted now | FAA, adsbdb, VRS standing data, Transport for London |
 | `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance | PublicNode, dRPC |
 | `chain` | `/v1/transaction?tx_hash=&chain=` | Whether a transaction confirmed | The same two nodes |
 | `chain` | `/v1/gas?chain=` | The current gas price | The same two nodes |

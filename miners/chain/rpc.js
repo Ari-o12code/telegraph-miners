@@ -2,9 +2,20 @@ import { PublicError, unavailable } from "../../lib/errors.js";
 import { fetchJson } from "../../lib/upstream.js";
 
 const HEX = /^0x[0-9a-f]*$/i;
+// Both free nodes take at least this many calls in one batch.
+const BATCH = 3;
+// How long to wait on one node before asking the next as well.
+const HEAD_START_MS = 1000;
+
+async function batch(host, name, calls) {
+  if (calls.length <= BATCH) return send(host, name, calls);
+  const parts = [];
+  for (let i = 0; i < calls.length; i += BATCH) parts.push(send(host, name, calls.slice(i, i + BATCH)));
+  return (await Promise.all(parts)).flat();
+}
 
 // One batch of read calls to one node. A call error inside the batch fails it.
-async function batch(host, name, calls) {
+async function send(host, name, calls) {
   const body = calls.map(([method, params], id) => ({ jsonrpc: "2.0", id, method, params }));
   const { data } = await fetchJson(`https://${host}/`, {
     name, hosts: [host], method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), timeoutMs: 6000,
@@ -17,18 +28,33 @@ async function batch(host, name, calls) {
   });
 }
 
-// Ask the first node that gives a usable answer. usable() can throw to try the next.
-export async function read(chain, calls, usable = (results) => results) {
-  let last;
-  for (const host of chain.hosts) {
-    try {
-      return { ...usable(await batch(host, chain.name, calls)), node: host };
-    } catch (error) {
-      if (!(error instanceof PublicError) || error.status !== 503) throw error;
-      last = error;
-    }
-  }
-  throw last;
+// Ask the first node, and the next one too when it fails or is slow. The first usable
+// answer wins. usable() can throw to leave the answer to the other node.
+export function read(chain, calls, usable = (results) => results, headStart = HEAD_START_MS) {
+  return new Promise((resolve, reject) => {
+    let next = 0;
+    let failed = 0;
+    let timer;
+    const start = () => {
+      clearTimeout(timer);
+      const host = chain.hosts[next];
+      if (host === undefined) return;
+      next += 1;
+      timer = setTimeout(start, headStart);
+      batch(host, chain.name, calls).then((results) => ({ ...usable(results), node: host })).then((found) => {
+        clearTimeout(timer);
+        resolve(found);
+      }, (error) => {
+        failed += 1;
+        const retriable = error instanceof PublicError && error.status === 503;
+        if (!retriable || failed === chain.hosts.length) {
+          clearTimeout(timer);
+          reject(error);
+        } else start();
+      });
+    };
+    start();
+  });
 }
 
 export const LATEST = ["eth_getBlockByNumber", ["latest", false]];

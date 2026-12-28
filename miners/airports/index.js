@@ -10,7 +10,7 @@ export default createService({
   about: {
     service: "Travel disruption",
     paths: ["/v1/disruption?route_or_flight=ATL", "/v1/disruption?route_or_flight=DL404", "/v1/disruption?route_or_flight=Victoria%20line"],
-    sources: ["FAA National Airspace System status", "adsbdb flight routes", "Transport for London"],
+    sources: ["FAA National Airspace System status", "adsbdb and VRS standing data for flight routes", "Transport for London"],
     notice: "Shows airport-wide delays in the US and line status in London, not the delay of one flight. The FAA and TfL do not endorse this service. Powered by TfL Open Data.",
   },
   routes: {

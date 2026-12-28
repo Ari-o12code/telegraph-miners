@@ -49,7 +49,7 @@ export function parseH15(html) {
     if (dates.length === 0) continue;
     const label = labelOf(cells[0]);
     const values = cells.slice(1).filter(Boolean);
-    if (values.length < dates.length) {
+    if (!values.some((value) => /^(?:-?\d|n\.?[ad])/i.test(value))) {
       section = label;
       continue;
     }

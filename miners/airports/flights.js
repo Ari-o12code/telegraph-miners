@@ -2,6 +2,7 @@ import { fetchJson } from "../../lib/upstream.js";
 import { unavailable } from "../../lib/errors.js";
 
 const HOST = "api.adsbdb.com";
+const SECOND = "vrs-standing-data.adsb.lol";
 const AIRLINES = {
   delta: "DL", united: "UA", american: "AA", southwest: "WN", jetblue: "B6", alaska: "AS", spirit: "NK", frontier: "F9", hawaiian: "HA", allegiant: "G4", "british airways": "BA", lufthansa: "LH", "air france": "AF", klm: "KL", emirates: "EK",
   "virgin atlantic": "VS", "air canada": "AC", qantas: "QF", "qatar airways": "QR", etihad: "EY", "turkish airlines": "TK", iberia: "IB", "aer lingus": "EI", "japan airlines": "JL", ana: "NH", "singapore airlines": "SQ", "cathay pacific": "CX", "korean air": "KE", ethiopian: "ET",
@@ -25,15 +26,33 @@ export function findFlight(text) {
   return { flight: `${code[1]}${Number(code[2])}`, rest: `${text.slice(0, code.index)} ${text.slice(code.index + code[0].length)}` };
 }
 
-const airport = (at) => (/^[A-Z]{3}$/.test(at?.iata_code ?? "") ? at.iata_code : null);
+const codes = (list) => list.filter((code) => /^[A-Z]{3}$/.test(code ?? ""));
+
+async function fromFirst(callsign) {
+  const { data } = await fetchJson(`https://${HOST}/v0/callsign/${callsign}`, { name: "adsbdb", hosts: [HOST], missing: [400, 404], timeoutMs: 4000, maxBytes: 20_000 });
+  const route = data?.response?.flightroute;
+  return data && codes([route?.origin, route?.midpoint, route?.destination].map((at) => at?.iata_code));
+}
+
+async function fromSecond(callsign) {
+  const { data } = await fetchJson(`https://${SECOND}/routes/${callsign.slice(0, 2)}/${callsign}.json`, { name: "The flight route list", hosts: [SECOND], timeoutMs: 6000, maxBytes: 20_000 });
+  return data && codes(data.callsign === callsign ? String(data._airport_codes_iata).split("-") : []);
+}
 
 // The airports a flight number usually links, or null when nobody lists it.
 export async function routeOf(flight) {
   const [, airline, number] = flight.match(/^(\D\D\D|..)(\d+)$/);
-  const { data } = await fetchJson(`https://${HOST}/v0/callsign/${LONG[airline] ?? airline}${number}`, { name: "adsbdb", hosts: [HOST], missing: [400, 404], timeoutMs: 6000, maxBytes: 20_000 });
-  if (data === null) return null;
-  const route = data?.response?.flightroute;
-  const stops = [route?.origin, route?.midpoint, route?.destination].map(airport).filter(Boolean);
-  if (stops.length < 2) throw unavailable("The flight route source sent an unreadable answer. Try again shortly.");
-  return stops;
+  const callsign = `${LONG[airline] ?? airline}${number}`;
+  let down = null;
+  for (const ask of [fromFirst, fromSecond]) {
+    try {
+      const stops = await ask(callsign);
+      if (stops?.length >= 2) return stops;
+      if (stops) down = unavailable("The flight route source sent an unreadable answer. Try again shortly.");
+    } catch (error) {
+      down = error;
+    }
+  }
+  if (down) throw down;
+  return null;
 }

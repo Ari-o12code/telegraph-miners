@@ -66,6 +66,15 @@ test("a missing latest day falls back to the last published day, with its own da
   assert.deepEqual({ value, date }, { value: 5.3, date: "2026-12-16" });
 });
 
+test("reads a week with a holiday, when most rows leave one day blank", () => {
+  const holiday = H15.replace(/<td>7\.25<\/td><\/tr>/, "<td>&nbsp;&nbsp;</td></tr>").replace("<td>5.02</td>", "<td>&nbsp;&nbsp;</td>");
+  const series = parseH15(holiday);
+  assert.deepEqual([series.prime.value, series.prime.date], [7.25, "2026-12-16"]);
+  assert.deepEqual([series["cmt_10-year"].value, series["cmt_10-year"].date], [4.9, "2026-12-16"]);
+  assert.equal(series["tips_10-year"].value, 2.87);
+  assert.equal(series.discount.value, 4.25);
+});
+
 test("a changed source page is an error, never a wrong number", () => {
   assert.throws(() => parseH15("<html>maintenance</html>"), { status: 503 });
   assert.throws(() => parseH15(H15.replace("Bank prime loan", "Prime")), { status: 503 });

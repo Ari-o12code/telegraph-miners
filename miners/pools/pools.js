@@ -59,7 +59,14 @@ function tell(network, { address, title, venue, usd, source, chosen }) {
   };
 }
 
-const gecko = async (path) => (await fetchJson(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
+// Both sources count calls by address, so when one says it is busy, wait a moment and ask again.
+const PAUSE_MS = 1200;
+const patient = (url, options) => fetchJson(url, options).catch(async (error) => {
+  if (!/limiting calls/.test(error.message)) throw error;
+  await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+  return fetchJson(url, options);
+});
+const gecko = async (path) => (await patient(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
 const venueOf = (pool) => name(pool.relationships?.dex?.data?.id)?.replaceAll("_", " ") ?? null;
 
 async function byAddress(network, address) {
@@ -70,7 +77,7 @@ async function byAddress(network, address) {
   } catch (error) {
     down = error;
   }
-  const { data } = await fetchJson(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
+  const { data } = await patient(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
   const pair = data?.pairs?.find?.((item) => item?.pairAddress?.toLowerCase() === address.toLowerCase());
   if (pair) return tell(network, { address: pair.pairAddress, title: name(`${pair.baseToken?.symbol} / ${pair.quoteToken?.symbol}`), venue: name(pair.dexId), usd: amount(pair.liquidity?.usd), source: "DexScreener" });
   if (down) throw down;
@@ -90,7 +97,7 @@ async function listedPools(network, text, asked) {
   const known = asked.tokens.filter((token) => Object.hasOwn(network.tokens, token)).map((token) => `/token-pairs/v1/${network.dex}/${network.tokens[token]}`);
   const paths = [...known, `/latest/dex/search?${new URLSearchParams({ q: asked.tokens.join(" ") })}`];
   let answered = 0;
-  const lists = await Promise.all(paths.map((path) => fetchJson(`https://${DEX}${path}`, { name: "DexScreener", hosts: [DEX], maxBytes: 400_000 }).then(({ data }) => {
+  const lists = await Promise.all(paths.map((path) => patient(`https://${DEX}${path}`, { name: "DexScreener", hosts: [DEX], maxBytes: 400_000 }).then(({ data }) => {
     answered += 1;
     return Array.isArray(data) ? data : data?.pairs ?? [];
   }, () => [])));

@@ -56,7 +56,7 @@ test("won't say no for an airport it can't see", async () => {
 const route = (...codes) => ({ response: { flightroute: { origin: { iata_code: codes[0] }, destination: { iata_code: codes[1] } } } });
 const fly = (text, routes) => {
   mock.restoreAll();
-  mockFetch({ "nasstatus.faa.gov": () => new Response(BUSY), "api.adsbdb.com": (url) => (routes ? json(routes) : new Response("", { status: 404 })) });
+  mockFetch({ "nasstatus.faa.gov": () => new Response(BUSY), "api.adsbdb.com": () => (routes ? json(routes) : new Response("", { status: 404 })), "vrs-standing-data.adsb.lol": () => new Response("", { status: 404 }) });
   return checkTravel(text, fresh, NOW);
 };
 
@@ -77,6 +77,18 @@ test("checks both airports of a flight, and says what it can't see", async () =>
   await assert.rejects(fly("UA123", route("LHR", "IAD")), { status: 422 });
   await assert.rejects(fly("ZZ9999", null), { status: 422 });
   assert.equal((await fly("ZZ9999 from SFO", null)).disrupted, true);
+});
+
+test("asks a second route list when the first is down, and never invents a route", async () => {
+  const status = { "nasstatus.faa.gov": () => new Response(BUSY), "api.adsbdb.com": () => new Response("", { status: 500 }) };
+  mockFetch({ ...status, "vrs-standing-data.adsb.lol": (url) => (assert.equal(url.pathname, "/routes/DA/DAL404.json"), json({ callsign: "DAL404", _airport_codes_iata: "SFO-JFK" })) });
+  assert.deepEqual((await checkTravel("DL404", fresh, NOW)).route, ["SFO", "JFK"]);
+  mock.restoreAll();
+  mockFetch({ ...status, "vrs-standing-data.adsb.lol": () => json({ callsign: "DAL1", _airport_codes_iata: "SFO-JFK" }) });
+  await assert.rejects(checkTravel("DL404", fresh, NOW), { status: 503 });
+  mock.restoreAll();
+  mockFetch({ ...status, "vrs-standing-data.adsb.lol": () => new Response("", { status: 404 }) });
+  await assert.rejects(checkTravel("DL404", fresh, NOW), { status: 503 });
 });
 
 const tube = (id, severity, words = "Good Service", modeName = "tube") => ({ id, name: id[0].toUpperCase() + id.slice(1), modeName, lineStatuses: [{ statusSeverity: severity, statusSeverityDescription: words, ...(severity === 10 ? {} : { reason: "Signal failure at Bank." }) }] });

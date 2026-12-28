@@ -5,7 +5,7 @@ import { CHAINS, parseChain } from "../miners/chain/chains.js";
 import service from "../miners/chain/index.js";
 import { keccak256, nameHash } from "../miners/chain/keccak.js";
 import { gasPrice, lookUpTransaction, readSymbol, walletBalance } from "../miners/chain/reads.js";
-import { inUnits } from "../miners/chain/rpc.js";
+import { inUnits, read } from "../miners/chain/rpc.js";
 import { call, get, json } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
@@ -64,6 +64,22 @@ test("reads a coin balance, and moves to the second node when the first fails", 
   const calls = node([FIRST, {}], [SECOND, { eth_getBalance: "0x0" }]);
   assert.equal((await wallet()).balance, 0);
   assert.deepEqual(calls, [FIRST, SECOND]);
+});
+
+test("asks the second node as well when the first is slow, in batches of three at most", async () => {
+  const sizes = [];
+  mock.method(globalThis, "fetch", async (input, init) => {
+    const sent = JSON.parse(init.body);
+    if (new URL(input).hostname === FIRST) return new Promise((resolve) => setTimeout(() => resolve(json({ error: "limited" }, 429)), 60));
+    sizes.push(sent.length);
+    return json(sent.map(({ id, params }) => ({ id, result: params[0] })));
+  });
+  const calls = ["a", "b", "c", "d"].map((name) => ["eth_call", [name]]);
+  const { got, node: from } = await read(CHAINS.ethereum, calls, (got) => ({ got }), 10);
+  assert.deepEqual([got, from, sizes], [["a", "b", "c", "d"], SECOND, [3, 1]]);
+  mock.restoreAll();
+  node([SECOND, {}]);
+  await assert.rejects(read(CHAINS.ethereum, calls, (got) => ({ got }), 10), { status: 503 });
 });
 
 test("reads a token by symbol or address, and checks the contract's own name", async () => {
