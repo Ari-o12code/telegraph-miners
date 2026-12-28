@@ -84,6 +84,26 @@ test("an oversized upstream answer is cut off", async () => {
   await assert.rejects(fetchText("https://good.test/a", { hosts: ["good.test"], name: "Source", maxBytes: 1000 }), { status: 503 });
 });
 
+test("a dropped or 5xx read is sent once more, and nothing else is", async () => {
+  const ask = async (answers, extra = {}) => {
+    let sent = 0;
+    mock.method(globalThis, "fetch", async () => {
+      const answer = answers[Math.min(sent++, answers.length - 1)];
+      if (answer === "drop") throw new TypeError("connection failed");
+      return new Response("ok", { status: answer });
+    });
+    const text = await fetchText("https://good.test/a", { hosts: ["good.test"], name: "Source", ...extra }).then((result) => result.text, (error) => error.status);
+    return [text, sent];
+  };
+  assert.deepEqual(await ask([503, 200]), ["ok", 2]);
+  assert.deepEqual(await ask(["drop", 200]), ["ok", 2]);
+  assert.deepEqual(await ask([500]), [503, 2]);
+  assert.deepEqual(await ask(["drop"]), [503, 2]);
+  assert.deepEqual(await ask([429, 200]), [503, 1]);
+  assert.deepEqual(await ask([400, 200]), [503, 1]);
+  assert.deepEqual(await ask([503, 200], { method: "POST", body: "{}" }), [503, 1]);
+});
+
 test("a slow upstream times out", async () => {
   mock.method(globalThis, "fetch", (_, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
   const alive = setTimeout(() => {}, 1000);
