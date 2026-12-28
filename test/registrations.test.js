@@ -11,12 +11,15 @@ test("every registration file matches the schema and the code", () => {
   const names = readdirSync(root);
   assert.ok(names.length >= 5);
   const slugs = new Set();
+  const tasks = [];
   for (const name of names) {
     const config = yaml.load(read(`${name}/registration.yaml`));
     assert.deepEqual(check(config, read(`${name}/index.js`)), [], name);
     slugs.add(config.slug);
+    tasks.push(...config.semantics.supported_intents);
   }
   assert.equal(slugs.size, names.length);
+  assert.equal(new Set(tasks).size, tasks.length, "two miners serve the same task");
 });
 
 test("the checker catches a wrong key, route, task and unset address", () => {

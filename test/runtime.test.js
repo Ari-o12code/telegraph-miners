@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { build } from "esbuild";
 import { Miniflare, Response as MfResponse, convertV4MiniflareOptions } from "miniflare";
+import { zip } from "./helpers.js";
 import { H15, NYFED, PMMS, nvd, nvdScore } from "./fixtures/upstreams.js";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -27,6 +28,13 @@ const answers = {
   "ethereum-rpc.publicnode.com": () => MfResponse.json([{ id: 0, result: "0x3b9aca00" }, { id: 1, result: { number: "0x10", timestamp: "0x694a0000" } }]),
   "mempool.space": (url) => (url.pathname.includes("block-height") ? new MfResponse("a".repeat(64)) : MfResponse.json({ id: "a".repeat(64), height: 840000, difficulty: 86388558925171.02, timestamp: 1713571767, extras: { reward: 4075178760 } })),
   "api.gleif.org": () => MfResponse.json({ data: [{ attributes: { lei: "TEST0000000000000001", entity: { legalName: { name: "EXAMPLE PLC" }, jurisdiction: "GB", status: "ACTIVE" }, registration: { status: "ISSUED" } } }] }),
+  "ec.europa.eu": () => MfResponse.json({ isValid: true, userError: "VALID", name: "EXEMPLE", address: "PARIS" }),
+  "api.geckoterminal.com": () => MfResponse.json({ data: { attributes: { address: `0x${"1".repeat(40)}`, name: "A / B", reserve_in_usd: "12.5" } } }),
+  "oasis.caiso.com": () => new MfResponse(zip({ "a.csv": "INTERVALSTARTTIME_GMT,NODE_ID,LMP_TYPE,MW\n2026-07-04T18:00:00-00:00,TH_NP15_GEN-APND,LMP,12.5" })),
+  "www.ndbc.noaa.gov": () => { const now = new Date(); return new MfResponse(`#YY MM DD hh mm WTMP\n#yr mo dy hr mn degC\n${[now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), now.getUTCHours(), 0, 12.5].join(" ")}\n`); },
+  "api.coinbase.com": () => MfResponse.json({ data: { currency: "USD", rates: { EUR: "0.9" } } }),
+  "cloudflare-dns.com": () => MfResponse.json({ Status: 0, Answer: [{ type: 16, data: '"1700000000 86"' }] }),
+  "ethereum-beacon-api.publicnode.com": () => MfResponse.json({ data: { index: "1000", balance: "1", status: "active_ongoing", validator: { effective_balance: "32000000000", slashed: false } } }),
   "api.osv.dev": () => MfResponse.json({ vulns: [{ id: "GHSA-a", database_specific: { severity: "HIGH" } }] }),
   "api.github.com": (url) =>
     MfResponse.json(
@@ -77,18 +85,27 @@ test("the change and review miners run in workerd", async () => {
   assert.deepEqual([(await found.json()).vulnerability_count, found.status], [1, 200]);
 });
 
-test("the economy, mining, company, airports and chain miners run in workerd", async () => {
+test("the other miners run in workerd", async () => {
   const cases = {
     economy: ["/v1/indicator?indicator=unemployment%20rate&country=Nigeria", "rate_pct", 3.014],
     mining: ["/v1/hashprice?block_height=840000", "block_height", 840000],
     company: ["/v1/company?company=Example%20plc&jurisdiction=UK", "active", true],
     airports: ["/v1/disruption?route_or_flight=ATL", "disrupted", false],
     chain: ["/v1/gas?chain=ethereum", "gas_price_gwei", 1],
+    validator: ["/v1/validator?validator_index=1000", "effective_balance", 32000000000],
+    vat: ["/v1/vat?vendor=Exemple&vat_number=FR27552032534", "valid", true],
+    pools: [`/v1/liquidity?pool=0x${"1".repeat(40)}&chain=ethereum`, "liquidity_usd", 12.5],
+    power: ["/v1/price?node_or_zone=NP15&interval_start=2026-07-04T18:00:00Z", "lmp_usd_per_mwh", 12.5],
+    sensors: ["/v1/reading?sensor=46042&metric=water%20temperature", "value", 12.5],
+    threats: [`/v1/hash?indicator=${"a".repeat(32)}`, "detection_pct", 86],
+    currency: ["/v1/fx?currency=EUR", "rate", 0.9],
   };
   for (const [name, [path, field, value]] of Object.entries(cases)) {
     const mf = await start(`miners/${name}/index.js`);
     const body = await (await mf.dispatchFetch(`https://miner.test${path}`)).json();
     assert.equal(body[field], value, JSON.stringify(body));
+    const described = await (await mf.dispatchFetch("https://miner.test/openapi.json")).json();
+    assert.ok(described.paths[path.split("?")[0]].get.parameters.length > 0);
   }
 });
 

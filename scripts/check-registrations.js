@@ -26,6 +26,17 @@ const FIELDS = {
   ONCHAIN_TX_LOOKUP_GENERAL: "status",
   GAS_PRICE_GENERAL: "gas_price_gwei",
   VALIDATOR_PERFORMANCE_VERIFY_GENERAL: "effective_balance",
+  VENDOR_VERIFY_GENERAL: "valid",
+  LIQUIDITY_DEPTH_VERIFY_GENERAL: "liquidity_usd",
+  CRYPTO_YIELD_RATE_GENERAL: "supply_apy",
+  GRID_POWER_PRICE_GENERAL: "lmp_usd_per_mwh",
+  SENSOR_TELEMETRY_VERIFY_GENERAL: "value",
+  URL_SAFE_GENERAL: "verdict",
+  THREAT_INTELLIGENCE_INDICATOR: "malicious",
+  MALWARE_DETECTION_HASH: "malicious",
+  FX_NOW_EUR: "rate",
+  FX_NOW_CAD: "rate",
+  FX_NOW_SEK: "rate",
 };
 
 export function check(config, source, { ready = false } = {}) {
