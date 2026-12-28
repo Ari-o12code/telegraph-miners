@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { choose, lookUpCompany, normalName, otherForm, parseJurisdiction, withoutForm } from "../miners/company/registry.js";
+import { normalName, otherForm, withoutForm } from "../miners/company/names.js";
+import { pick } from "../miners/company/national.js";
+import { choose, lookUpCompany, parseJurisdiction } from "../miners/company/registry.js";
 import service from "../miners/company/index.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
@@ -105,4 +107,41 @@ test("sends the name as data, never as part of the address", async () => {
   await assert.rejects(ask("x&filter[entity.status]=ACTIVE/../../"), { status: 404 });
   assert.equal(calls[0].pathname, "/api/v1/lei-records");
   assert.equal(calls[0].searchParams.get("filter[entity.status]"), null);
+});
+
+const FR = { siren: "111222333", nom_raison_sociale: "EXEMPLE", nature_juridique: "5599", etat_administratif: "A", date_creation: "1966-01-01", siege: { adresse: "1 RUE TEST 75001 PARIS" } };
+test("reads the national register first where there is one", async () => {
+  const calls = mockFetch({
+    "recherche-entreprises.api.gouv.fr": () => json({ results: [FR, { ...FR, siren: "999888777", nom_raison_sociale: "EXEMPLE JEAN", nature_juridique: "1000" }] }),
+    "data.brreg.no": (url) => (url.pathname.endsWith("/123456789") ? json({ organisasjonsnummer: "123456789", navn: "PRØVE ASA", organisasjonsform: { kode: "ASA" }, konkurs: true, underAvvikling: false, stiftelsesdato: "1972-09-18", forretningsadresse: { adresse: ["Testveien 1"], postnummer: "0001", poststed: "OSLO", landkode: "NO" } }) : json({ page: { totalElements: 0 } })),
+    "avoindata.prh.fi": () => json({ companies: [{ businessId: { value: "1234567-8" }, names: [{ name: "Malli Oyj", type: "1" }], tradeRegisterStatus: "1", registrationDate: "1896-12-19", companySituations: [], addresses: [{ type: 1, street: "Testikatu", buildingNumber: "7", postCode: "02610", postOffices: [{ city: "ESPOO", languageCode: "1" }] }] }] }),
+    "ares.gov.cz": () => json({ ekonomickeSubjekty: [{ ico: "12345678", obchodniJmeno: "Vzor, a. s.", pravniForma: "121", datumVzniku: "1992-05-06", sidlo: { textovaAdresa: "Testova 1, Praha" } }, { ico: "87654321", obchodniJmeno: "Vzor Recyklace, s.r.o.", pravniForma: "112" }] }),
+    "api.gleif.org": () => json({ data: [] }),
+  });
+  const french = await ask("Exemple SA", "France");
+  assert.deepEqual([french.active, french.registration_id, french.source, french.lei], [true, "111222333", "Annuaire des Entreprises", null]);
+  assert.match(french.answer, /^Yes\. EXEMPLE is active in France's register \(SIREN 111222333\)/);
+  const bankrupt = await ask("123 456 789", "Norway");
+  assert.deepEqual([bankrupt.active, bankrupt.incorporated], [false, "1972-09-18"]);
+  assert.match(bankrupt.answer, /^No\. PRØVE ASA is not active \(bankrupt\)/);
+  assert.equal((await ask("Malli Oyj", "Finland")).registered_address, "Testikatu 7, 02610 ESPOO");
+  assert.equal((await ask("Vzor a.s.", "Czech Republic")).registration_id, "12345678");
+  assert.ok(calls.every((url) => url.hostname !== "api.gleif.org"));
+  await assert.rejects(ask("Exemple Jean", "France"), { status: 404, message: /Neither/ });
+  await assert.rejects(ask("Ukjent AS", "Norway"), { status: 404 });
+});
+
+test("falls back to the global index when a national register is down, without claiming a miss", async () => {
+  mockFetch({ "api.gleif.org": (url) => json({ data: url.search.includes("EXEMPLE") ? [record(7, "EXEMPLE", { place: "FR" })] : [] }) });
+  assert.equal((await ask("EXEMPLE", "France")).lei, lei(7));
+  await assert.rejects(ask("Autre", "France"), { status: 503 });
+});
+
+test("picks one national record or none", () => {
+  const row = (id, name, active = true) => ({ id, name, active });
+  assert.equal(pick([row("1", "EQUINOR ASA"), row("2", "EQUINOR ENERGY AS")], "Equinor ASA").id, "1");
+  assert.equal(pick([row("1", "DANONE", false), row("2", "DANONE")], "Danone").id, "2");
+  assert.equal(pick([row("1", "NOVA AS"), row("2", "NOVA AS")], "Nova AS"), null);
+  assert.equal(pick([row("1", "NOVA HOLDING AS")], "Nova AS"), null);
+  assert.equal(pick([row("1", "NOVA SARL")], "Nova SAS"), null);
 });

@@ -1,6 +1,8 @@
-import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { PublicError, badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { countryName, findCountry, plain } from "../../lib/countries.js";
 import { fetchJson } from "../../lib/upstream.js";
+import { FORM_WORDS, normalName, otherForm, withoutForm } from "./names.js";
+import { REGISTERS, searchNational } from "./national.js";
 
 const HOST = "api.gleif.org";
 const PAGE = 50;
@@ -11,36 +13,6 @@ const STATES = {
   nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
   pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
 };
-// Legal forms people drop or shorten. Longer ones first.
-const FORMS = [
-  ["public limited company", "plc"], ["limited liability company", "llc"], ["limited liability partnership", "llp"], ["aktiengesellschaft", "ag"], ["gesellschaft mit beschrankter haftung", "gmbh"], ["societas europaea", "se"],
-  ["societe anonyme", "sa"], ["naamloze vennootschap", "nv"], ["besloten vennootschap", "bv"], ["aktiebolag", "ab"], ["private limited", "pvt ltd"], ["limited", "ltd"], ["incorporated", "inc"], ["corporation", "corp"], ["company", "co"],
-];
-const FORM_WORDS = new Set(["plc", "llc", "llp", "ag", "gmbh", "se", "sa", "nv", "bv", "ab", "pvt", "ltd", "inc", "corp", "co", "spa", "srl", "sarl", "sas", "oyj", "oy", "asa", "as", "kg", "kgaa", "lp", "pte", "pty", "bhd", "tbk", "pjsc", "ojsc", "jsc", "kk"]);
-
-export function normalName(text) {
-  let name = ` ${plain(text.replace(/&/g, " and ")).replace(/\b(?:[a-z]\.)+[a-z]\b\.?/g, (dotted) => dotted.replaceAll(".", "")).replace(/'/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  name = name.replaceAll(" s a ", " sa ");
-  for (const [long, short] of FORMS) name = name.replaceAll(` ${long} `, ` ${short} `);
-  return name.trim();
-}
-
-export function withoutForm(name) {
-  const words = name.split(" ");
-  while (words.length > 1 && FORM_WORDS.has(words.at(-1))) words.pop();
-  return words.join(" ");
-}
-
-// The same name with its legal form written the other way: "X AG" as "X Aktiengesellschaft".
-export function otherForm(text) {
-  const name = plain(text).replace(/[.,]+(?=\s|$)/g, "");
-  for (const [long, short] of FORMS) {
-    if (name.endsWith(` ${long}`)) return `${name.slice(0, -long.length)}${short}`;
-    if (name.endsWith(` ${short}`)) return `${name.slice(0, -short.length)}${long}`;
-  }
-  return null;
-}
-
 export function parseJurisdiction(text) {
   const cut = text.trim().replace(/^(?:the )?(?:state of|commonwealth of)\s+/i, "");
   const code = cut.match(/^US[-_ ]([A-Z]{2})$/i)?.[1]?.toUpperCase();
@@ -125,9 +97,40 @@ function describe({ lei, entity, registration }) {
   };
 }
 
+function describeNational({ id, idName, name, active, why, address: at, incorporated, source }, country) {
+  const lead = active === null ? "Can't tell" : active ? "Yes" : "No";
+  const state = active === null ? "listed without a status" : active ? `active${why ? `, though ${why}` : ""}` : `not active${why ? ` (${why})` : ""}`;
+  return {
+    active, legal_name: name, registration_id: id, lei: null, jurisdiction: country, registered_address: at, incorporated, lei_status: null, record_updated: null, source,
+    answer: `${lead}. ${name} is ${state} in ${countryName(country)}'s register (${idName} ${id}), from ${source}.`,
+  };
+}
+
+// The country's own register first where it is open, then the global index.
 export async function lookUpCompany({ company, jurisdiction }) {
   const place = parseJurisdiction(jurisdiction);
-  const asked = company.replace(/^(?:company|registration)?\s*(?:number|no\.?|lei)\s*[:#]?\s+(?=[A-Z0-9-]+$)/i, "").trim();
+  const asked = trimId(company);
+  if (!Object.hasOwn(REGISTERS, place.country) || LEI.test(asked.toUpperCase())) return lookUpLei({ company, place, asked });
+  let down = null;
+  const own = await searchNational(place.country, asked).catch((error) => {
+    if (!(error instanceof PublicError)) throw error;
+    down = error;
+    return null;
+  });
+  if (own) return describeNational(own, place.country);
+  try {
+    return await lookUpLei({ company, place, asked });
+  } catch (error) {
+    // With the national register down, a miss in the global index proves nothing.
+    if (error.status === 404 && down) throw down;
+    if (error.status === 404) throw notFound(`Neither ${REGISTERS[place.country].name} nor GLEIF has one clear record of ${company.slice(0, 80)} in ${place.name}. Try its registration number.`);
+    throw error;
+  }
+}
+
+const trimId = (text) => text.replace(/^(?:company|registration)?\s*(?:number|no\.?|lei)\s*[:#]?\s+(?=[A-Z0-9-]+$)/i, "").trim();
+
+async function lookUpLei({ company, place, asked }) {
   const missing = () => notFound(`GLEIF has no record of ${company.slice(0, 80)} in ${place.name}. It lists only companies that hold an LEI, so this doesn't show that the company is unregistered.`);
 
   if (LEI.test(asked.toUpperCase())) {

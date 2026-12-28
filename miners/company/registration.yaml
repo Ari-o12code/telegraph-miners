@@ -3,7 +3,7 @@ kind: miner
 slug: plain-company-record
 name: Plain Company Record
 description: >-
-  Whether a company is active, with its legal name, registration number, address and founding date, from the global LEI register. Covers companies that hold a Legal Entity Identifier, and never takes a near match.
+  Whether a company is active, with its legal name, registration number, address and founding date, from the national register in France, Norway, Finland and Czechia and from the global LEI index elsewhere. Never takes a near match.
 base_url: https://miner-company.plain-checks.workers.dev
 auth:
   type: none

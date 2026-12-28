@@ -10,8 +10,8 @@ export default createService({
   about: {
     service: "Company register records",
     paths: ["/v1/company?company=Tesco%20PLC&jurisdiction=United%20Kingdom"],
-    sources: ["GLEIF, Global LEI Index"],
-    notice: "Covers companies that hold a Legal Entity Identifier. GLEIF does not endorse this service.",
+    sources: ["GLEIF, Global LEI Index", "Annuaire des Entreprises (France)", "Brønnøysund Register Centre (Norway)", "Finnish Patent and Registration Office", "ARES (Czechia)"],
+    notice: "In France, Norway, Finland and Czechia it reads the national register. Elsewhere it covers companies that hold a Legal Entity Identifier. No register endorses this service.",
   },
   routes: {
     "/v1/company": {
