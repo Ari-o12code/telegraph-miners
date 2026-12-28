@@ -1,0 +1,48 @@
+version: "1"
+kind: miner
+slug: plain-vat-check
+name: Plain VAT Check
+description: >-
+  Whether an EU or Northern Ireland VAT number is valid, with the registered name and address, from the European Commission's VIES service. Says when the registered name doesn't look like the vendor asked about.
+base_url: https://miner-vat.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/vat
+    external_path: /v1/vat
+    method: GET
+    description: Whether a vendor's VAT number is valid.
+    intents: [VENDOR_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: vendor
+            type: string
+            intents: ["*"]
+            description: Vendor or company name, for example Danone.
+          - name: vat_number
+            type: string
+            intents: ["*"]
+            description: VAT number with its country code, for example FR27552032534.
+semantics:
+  supported_intents: [VENDOR_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  VENDOR_VERIFY_GENERAL:
+    endpoint: /v1/vat
+    input:
+      vendor: { from: vendor }
+      vat_number: { from: vat_number }
+    output:
+      valid: { path: valid }
+      registered_name: { path: registered_name }
+      registered_address: { path: registered_address }
+      vendor: { path: vendor }
+      vat_number: { path: vat_number }
