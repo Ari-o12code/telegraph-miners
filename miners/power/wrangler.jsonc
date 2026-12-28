@@ -1,0 +1,13 @@
+{
+  "name": "miner-power",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "ratelimits": [
+    { "name": "CALLER_LIMIT", "namespace_id": "4711", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TOTAL_LIMIT", "namespace_id": "4712", "simple": { "limit": 300, "period": 60 } }
+  ]
+}

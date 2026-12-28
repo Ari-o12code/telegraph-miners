@@ -1,0 +1,48 @@
+version: "1"
+kind: miner
+slug: plain-power-prices
+name: Plain Power Prices
+description: >-
+  Day-ahead power prices by hour for California nodes, New York zones and European bidding zones, in US dollars per MWh.
+base_url: https://miner-power.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/price
+    external_path: /v1/price
+    method: GET
+    description: The day-ahead price at one node or zone for one hour, in US dollars per MWh.
+    intents: [GRID_POWER_PRICE_GENERAL]
+    params:
+      query:
+        required:
+          - name: node_or_zone
+            type: string
+            intents: ["*"]
+            description: CAISO node, NYISO zone or European bidding zone, for example TH_NP15_GEN-APND, N.Y.C. or DE-LU.
+          - name: interval_start
+            type: string
+            intents: ["*"]
+            description: Start of the hour, for example 2026-12-28T18:00:00Z. A time with no zone is read as UTC.
+semantics:
+  supported_intents: [GRID_POWER_PRICE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+intent_mapping:
+  GRID_POWER_PRICE_GENERAL:
+    endpoint: /v1/price
+    input:
+      node_or_zone: { from: node_or_zone }
+      interval_start: { from: interval_start }
+    output:
+      lmp_usd_per_mwh: { path: lmp_usd_per_mwh }
+      node_or_zone: { path: node_or_zone }
+      market: { path: market }
+      interval_start: { path: interval_start }
+      currency: { path: currency }
