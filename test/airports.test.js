@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { checkTravel, closesAirport, minutesOf, parseStations, parseStatus } from "../miners/airports/status.js";
+import { findFlight } from "../miners/airports/flights.js";
+import { findLines } from "../miners/airports/london.js";
 import service from "../miners/airports/index.js";
-import { call, get, mockFetch } from "./helpers.js";
+import { call, get, json, mockFetch } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
 const NOW = Date.parse("2026-12-22T20:10:00Z");
@@ -14,7 +16,7 @@ const BUSY = feed(
   type("General Arrival/Departure Delay Info", '<Arrival_Departure_Delay_List><Delay><ARPT>BOS</ARPT><Reason>wind</Reason><Arrival_Departure Type="Departure"><Min>16 minutes</Min><Max>30 minutes</Max><Trend>Increasing</Trend></Arrival_Departure></Delay></Arrival_Departure_Delay_List>'),
   type("Airport Closures", "<Airport_Closure_List><Airport><ARPT>LAS</ARPT><Reason>!LAS 12/001 LAS AD AP CLSD TO NON SKED TRANSIENT GA ACFT EXC PPR 2612010000-2701010000</Reason></Airport><Airport><ARPT>ASE</ARPT><Reason>!ASE 12/010 ASE AD AP CLSD 2612221800-2612230200</Reason></Airport></Airport_Closure_List>"),
 );
-const fresh = (run) => run();
+const fresh = (key, run) => run();
 const ask = (text, xml = BUSY) => {
   mock.restoreAll();
   mockFetch({ "nasstatus.faa.gov": () => new Response(xml) });
@@ -24,8 +26,8 @@ const ask = (text, xml = BUSY) => {
 test("reads airports from codes, names and routes", () => {
   const cases = { ATL: "ATL", atl: "ATL", KATL: "ATL", "JFK-LAX": "JFK,LAX", "jfk to lax": "JFK,LAX", "Boston Logan": "BOS", "Chicago O'Hare": "ORD", "UA123 SFO to BOS": "SFO,BOS", "flights from Denver to Seattle": "DEN,SEA" };
   for (const [text, codes] of Object.entries(cases)) assert.equal(parseStations(text).found.join(), codes, text);
-  for (const text of ["UA123", "New York", "New York to Chicago O'Hare"]) assert.throws(() => parseStations(text), { status: 422 }, text);
-  for (const text of ["", "hello there", "the train"]) assert.throws(() => parseStations(text), { status: 400 }, text);
+  for (const text of ["New York", "New York to Chicago O'Hare"]) assert.throws(() => parseStations(text), { status: 422 }, text);
+  for (const text of ["", "hello there", "the train", "gate 12"]) assert.throws(() => parseStations(text), { status: 400 }, text);
 });
 
 test("says yes with the reason and the delay", async () => {
@@ -49,6 +51,47 @@ test("won't say no for an airport it can't see", async () => {
   const partly = await ask("SFO-LHR");
   assert.equal(partly.disrupted, true);
   assert.match(partly.answer, /can't see LHR/);
+});
+
+const route = (...codes) => ({ response: { flightroute: { origin: { iata_code: codes[0] }, destination: { iata_code: codes[1] } } } });
+const fly = (text, routes) => {
+  mock.restoreAll();
+  mockFetch({ "nasstatus.faa.gov": () => new Response(BUSY), "api.adsbdb.com": (url) => (routes ? json(routes) : new Response("", { status: 404 })) });
+  return checkTravel(text, fresh, NOW);
+};
+
+test("finds the flight number in words or codes", () => {
+  const cases = { DL404: "DL404", "Is DL 404 delayed today?": "DL404", "Delta 404": "DL404", "United Airlines flight 0123": "UA123", "B6 915 to BOS": "B6915", UAL123: "UAL123", "ATL on Dec 24": null, "JFK-LAX": null, "terminal 4 at JFK": null };
+  for (const [text, flight] of Object.entries(cases)) assert.equal(findFlight(text).flight, flight, text);
+});
+
+test("checks both airports of a flight, and says what it can't see", async () => {
+  const late = await fly("is DL404 delayed", route("SFO", "JFK"));
+  assert.deepEqual([late.disrupted, late.route_or_flight, late.route.join()], [true, "DL404", "SFO,JFK"]);
+  assert.match(late.answer, /DL404 usually flies SFO to JFK.*can't see this flight's own delay/);
+  const clear = await fly("DL1 and is there a ground stop at ATL?", route("DEN", "SEA"));
+  assert.equal(clear.disrupted, false);
+  assert.match(clear.answer, /^No airport disruption\. .*DEN.*SEA|ATL/);
+  await fly("AA1 to LAX", route("JFK", "LAX"));
+  assert.ok(globalThis.fetch.mock.calls.some(({ arguments: [url] }) => String(url).endsWith("/AAL1")));
+  await assert.rejects(fly("UA123", route("LHR", "IAD")), { status: 422 });
+  await assert.rejects(fly("ZZ9999", null), { status: 422 });
+  assert.equal((await fly("ZZ9999 from SFO", null)).disrupted, true);
+});
+
+const tube = (id, severity, words = "Good Service", modeName = "tube") => ({ id, name: id[0].toUpperCase() + id.slice(1), modeName, lineStatuses: [{ statusSeverity: severity, statusSeverityDescription: words, ...(severity === 10 ? {} : { reason: "Signal failure at Bank." }) }] });
+test("reads London lines", async () => {
+  mock.restoreAll();
+  const lines = [tube("victoria", 10), tube("northern", 9, "Minor Delays"), ...["central", "circle", "district", "jubilee", "bakerloo", "piccadilly", "metropolitan", "waterloo-city"].map((id) => tube(id, 10)), tube("dlr", 20, "Service Closed", "dlr")];
+  mockFetch({ "api.tfl.gov.uk": () => json(lines) });
+  const ask = (text) => checkTravel(text, fresh, NOW);
+  assert.equal((await ask("Victoria line")).disrupted, false);
+  const northern = await ask("Is the Northern line disrupted?");
+  assert.deepEqual([northern.disrupted, northern.status], [true, "minor delays"]);
+  assert.match(northern.answer, /^Yes\. The Northern line has minor delays.*Signal failure/);
+  assert.equal((await ask("London Underground")).disrupted, true);
+  assert.equal((await ask("DLR")).disrupted, false);
+  assert.deepEqual([findLines("central Denver"), findLines("Victoria to Vancouver")], [[], []]);
 });
 
 test("refuses a feed that is stale, cut short or not the feed", () => {

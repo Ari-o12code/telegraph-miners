@@ -3,15 +3,15 @@ import { createService } from "../../lib/service.js";
 import { checkTravel } from "./status.js";
 
 const MINUTE = 60_000;
-const cache = new TtlCache({ maxEntries: 1 });
-const cached = (load) => cache.get("status", MINUTE, load);
+const cache = new TtlCache();
+const cached = (key, load) => cache.get(key, key.startsWith("route ") ? 60 * MINUTE : MINUTE, load);
 
 export default createService({
   about: {
-    service: "US airport disruption",
-    paths: ["/v1/disruption?route_or_flight=ATL", "/v1/disruption?route_or_flight=JFK-LAX"],
-    sources: ["FAA National Airspace System status"],
-    notice: "Shows the FAA's airport-wide delays, not single flights. The FAA does not endorse this service.",
+    service: "Travel disruption",
+    paths: ["/v1/disruption?route_or_flight=ATL", "/v1/disruption?route_or_flight=DL404", "/v1/disruption?route_or_flight=Victoria%20line"],
+    sources: ["FAA National Airspace System status", "adsbdb flight routes", "Transport for London"],
+    notice: "Shows airport-wide delays in the US and line status in London, not the delay of one flight. The FAA and TfL do not endorse this service. Powered by TfL Open Data.",
   },
   routes: {
     "/v1/disruption": {

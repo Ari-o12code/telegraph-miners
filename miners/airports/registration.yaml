@@ -1,9 +1,9 @@
 version: "1"
 kind: miner
-slug: plain-airport-status
-name: Plain Airport Status
+slug: plain-travel-disruption
+name: Plain Travel Disruption
 description: >-
-  Whether a US airport or a route between US airports is disrupted right now, from the FAA. Covers ground stops, delay programs, delays and closures at the airport, and not single flights.
+  Whether a US airport, a US route or a London rail line is disrupted right now, from the FAA and Transport for London. For a flight number it finds the route and checks both airports. It doesn't show the delay of one flight.
 base_url: https://miner-airports.plain-checks.workers.dev
 auth:
   type: none
@@ -17,7 +17,7 @@ endpoints:
   - path: /v1/disruption
     external_path: /v1/disruption
     method: GET
-    description: Whether the FAA lists a delay, ground stop or closure at one or more US airports now.
+    description: Whether the FAA lists a delay, ground stop or closure at the airports asked about, or TfL lists a problem on a London line.
     intents: [TRAVEL_DISRUPTION_GENERAL]
     params:
       query:
@@ -26,8 +26,8 @@ endpoints:
             type: string
             intents: ["*"]
             description: >-
-              A US airport or a route between US airports, as codes or names, for example
-              "ATL", "JFK-LAX" or "Denver to Seattle".
+              A US airport, a route, a flight number or a London line, for example "ATL",
+              "Denver to Seattle", "DL404" or "Victoria line".
 semantics:
   supported_intents: [TRAVEL_DISRUPTION_GENERAL]
   signal_mapping:

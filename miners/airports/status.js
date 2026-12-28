@@ -1,10 +1,11 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { fetchText } from "../../lib/upstream.js";
+import { findFlight, routeOf } from "./flights.js";
+import { checkLondon, findLines, loadLondon } from "./london.js";
 import { SHARED, cityOf, namedAirports } from "./places.js";
 
 const HOST = "nasstatus.faa.gov";
 const MAX_AGE_MS = 30 * 60_000;
-const FLIGHT = /\b(?:[A-Z]{2}|[A-Z]\d|\d[A-Z]|[A-Z]{3})\s?\d{1,4}\b/;
 const NOT_CODES = new Set(["THE", "AND", "FOR", "FAA", "USA", "ANY", "ARE", "OUT", "NOW", "NAS", "GMT", "UTC", "EST", "PST", "CST", "MST", "ETA", "ETD", "WAS", "HAS", "GDP", "AIR", "ALL", "YES", "NOT"]);
 
 const clean = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -68,9 +69,8 @@ export function parseStations(text) {
   const strange = codes.filter((code) => !cityOf(code));
   if (found.length > 0 && shared && !found.some((code) => SHARED[shared].includes(code))) throw notCovered(`One of those cities has more than one airport. Say which: ${SHARED[shared]}.`);
   if (strange.length > 0) return { found, strange };
-  if (found.length === 0 && FLIGHT.test(text)) throw notCovered("I read the FAA's airport status, which doesn't list single flights. Ask about the flight's US airports, for example ATL or JFK-LAX.");
   if (found.length === 0 && shared) throw notCovered(`That city has more than one airport. Say which: ${SHARED[shared]}.`);
-  if (found.length === 0) throw badInput("Name a US airport or a route between US airports, for example ATL or JFK-LAX.");
+  if (found.length === 0) throw badInput("Name a US airport a route, a flight number or a London line, for example ATL, JFK-LAX or DL404.");
   return { found, strange };
 }
 
@@ -88,9 +88,28 @@ function tell({ code, kind, reason, minutes, direction, until, trend }) {
 const ORDER = ["closure", "stop", "program", "delay"];
 const STATUS = { closure: "closed", stop: "ground stop", program: "delayed", delay: "delayed" };
 
+// The airports in the text, plus those a flight number usually links.
+async function stationsOf(input, cached) {
+  const { flight, rest } = findFlight(input);
+  let parsed;
+  try {
+    parsed = parseStations(rest);
+  } catch (error) {
+    if (!flight) throw error;
+    parsed = { found: [], strange: [] };
+  }
+  if (!flight) return { ...parsed, flight, route: null };
+  const route = await cached(`route ${flight}`, () => routeOf(flight));
+  if (!route && parsed.found.length + parsed.strange.length === 0) throw notCovered(`I can't find the route for flight ${flight}. Send its airports, for example JFK-LAX.`);
+  const all = [...parsed.found, ...parsed.strange, ...(route ?? [])];
+  return { found: [...new Set(all.filter(cityOf))], strange: [...new Set(all.filter((code) => !cityOf(code)))], flight, route };
+}
+
 export async function checkTravel(input, cached, now = Date.now()) {
-  const { found, strange } = parseStations(input);
-  const { updated, events } = await cached(() => loadStatus(now));
+  const lines = findLines(input);
+  if (lines.length > 0) return checkLondon(lines, () => cached("london", loadLondon), now);
+  const { found, strange, flight, route } = await stationsOf(input, cached);
+  const { updated, events } = await cached("faa", () => loadStatus(now));
   const listed = strange.filter((code) => events.some((event) => event.code === code));
   const outside = strange.filter((code) => !listed.includes(code));
   const stations = [...found, ...listed];
@@ -98,22 +117,24 @@ export async function checkTravel(input, cached, now = Date.now()) {
 
   const active = events.filter(({ code }) => stations.includes(code)).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   // A US problem is enough for a yes. Without one, an airport I can't see may still have trouble.
-  if (outside.length > 0 && active.length === 0) throw notCovered(`I cover US airports only, so I can't tell for ${outside.join(" or ")}. Send codes such as ATL or JFK-LAX.`);
+  if (outside.length > 0 && active.length === 0) throw notCovered(`${stations.length ? `The FAA lists no problem at ${stations.join(" or ")}, but ` : ""}I cover US airports only, so I can't tell for ${outside.join(" or ")}.`);
   const minutes = active.map((event) => event.minutes).filter((value) => value !== null);
   const disrupted = active.length > 0;
   const at = `${new Date(updated).toISOString().slice(0, 16).replace("T", " ")} UTC`;
   const summary = disrupted
     ? `Yes. ${active.slice(0, 4).map(tell).join(". ")}.`
-    : `No. The FAA lists no ground stop, delay program, delay of 15 minutes or more, or closure at ${stations.map(place).join(" or ")}.`;
+    : `${flight ? "No airport disruption" : "No"}. The FAA lists no ground stop, delay program, delay of 15 minutes or more, or closure at ${stations.map(place).join(" or ")}.`;
+  const path = route ? ` ${flight} usually flies ${route.join(" to ")}, from adsbdb.` : "";
   return {
-    route_or_flight: stations.join("-"),
+    route_or_flight: flight ?? stations.join("-"),
+    route,
     disrupted,
-    status: disrupted ? STATUS[active[0].kind] : "on time",
+    status: disrupted ? STATUS[active[0].kind] : "no airport delays",
     delay_minutes: disrupted ? (minutes.length > 0 ? Math.max(...minutes) : null) : 0,
     reason: disrupted ? active[0].reason : null,
     events: active.map(({ code, kind, reason, minutes: delay }) => ({ airport: code, kind, reason, delay_minutes: delay })),
     as_of: new Date(updated).toISOString(),
     source: "FAA National Airspace System status",
-    answer: `${summary} From the FAA at ${at}. Single flights can still differ.${outside.length > 0 ? ` I can't see ${outside.join(" or ")}.` : ""}`,
+    answer: `${summary} From the FAA at ${at}.${path} ${flight ? "I can't see this flight's own delay." : "Single flights can still differ."}${outside.length > 0 ? ` I can't see ${outside.join(" or ")}.` : ""}`,
   };
 }
