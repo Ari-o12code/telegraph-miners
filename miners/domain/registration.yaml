@@ -3,7 +3,7 @@ kind: miner
 slug: plain-domain-trust
 name: Plain Domain Trust
 description: >-
-  DNS records, mail authentication and TLS certificates for a public domain. DNS answers are checked with two independent resolvers, and certificates by a direct TLS connection.
+  DNS records and mail authentication for a public domain, checked with two independent resolvers.
 base_url: https://miner-domain.plain-checks.workers.dev
 auth:
   type: none
@@ -46,20 +46,8 @@ endpoints:
             type: string
             intents: ["*"]
             description: DNS record type, for example MX or TXT. SPF and DMARC also work.
-  - path: /v1/certificate
-    external_path: /v1/certificate
-    method: GET
-    description: Whether a host's TLS certificate is currently valid and trusted.
-    intents: [SSL_VERIFICATION_CERT]
-    params:
-      query:
-        required:
-          - name: host
-            type: string
-            intents: ["*"]
-            description: Public host name, for example github.com. Port 443 is used.
 semantics:
-  supported_intents: [DNS_RECORD_LOOKUP_GENERAL, EMAIL_SECURITY_GENERAL, SSL_VERIFICATION_CERT]
+  supported_intents: [DNS_RECORD_LOOKUP_GENERAL, EMAIL_SECURITY_GENERAL]
   signal_mapping:
     reason_field: answer
 intent_mapping:
@@ -77,9 +65,3 @@ intent_mapping:
       record_type: { from: record_type }
     output:
       lookup_ok: { path: lookup_ok }
-  SSL_VERIFICATION_CERT:
-    endpoint: /v1/certificate
-    input:
-      host: { from: host }
-    output:
-      certificate_valid: { path: certificate_valid }
