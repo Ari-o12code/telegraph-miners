@@ -3,7 +3,7 @@ kind: miner
 slug: plain-chain-reads
 name: Plain Chain Reads
 description: >-
-  Live reads from public blockchain nodes: wallet balances, transaction status, gas prices and Ethereum validator balances. Covers Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Avalanche and Gnosis.
+  Live reads from public blockchain nodes: wallet balances, transaction status and gas prices. Covers Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Avalanche and Gnosis.
 base_url: https://miner-chain.plain-checks.workers.dev
 auth:
   type: none
@@ -73,21 +73,8 @@ endpoints:
             description: >-
               Chain name, for example "ethereum", "base", "arbitrum", "optimism", "polygon",
               "bsc" or "avalanche".
-  - path: /v1/validator
-    external_path: /v1/validator
-    method: GET
-    description: The effective balance of one Ethereum validator, in gwei, at the latest finalized state.
-    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
-    params:
-      query:
-        required:
-          - name: validator_index
-            type: integer
-            intents: ["*"]
-            description: >-
-              Validator index as a whole number, for example 1000.
 semantics:
-  supported_intents: [WALLET_BALANCE_CHECK_GENERAL, ONCHAIN_TX_LOOKUP_GENERAL, GAS_PRICE_GENERAL, VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+  supported_intents: [WALLET_BALANCE_CHECK_GENERAL, ONCHAIN_TX_LOOKUP_GENERAL, GAS_PRICE_GENERAL]
   signal_mapping:
     reason_field: answer
 intent_mapping:
@@ -123,9 +110,3 @@ intent_mapping:
       gas_price_gwei: { path: gas_price_gwei, unit: gwei }
       as_of: { path: as_of }
       chain: { path: chain }
-  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
-    endpoint: /v1/validator
-    input:
-      validator_index: { from: validator_index }
-    output:
-      effective_balance: { path: effective_balance, unit: gwei }

@@ -4,7 +4,7 @@ import { hasGoodChecksum } from "../miners/chain/address.js";
 import { CHAINS, parseChain } from "../miners/chain/chains.js";
 import service from "../miners/chain/index.js";
 import { keccak256, nameHash } from "../miners/chain/keccak.js";
-import { gasPrice, lookUpTransaction, readSymbol, validatorBalance, walletBalance } from "../miners/chain/reads.js";
+import { gasPrice, lookUpTransaction, readSymbol, walletBalance } from "../miners/chain/reads.js";
 import { inUnits } from "../miners/chain/rpc.js";
 import { call, get, json } from "./helpers.js";
 
@@ -135,17 +135,6 @@ test("reads the gas price in gwei", async () => {
   node([FIRST, { eth_gasPrice: "0x59682f00" }]);
   const { gas_price_gwei, base_fee_gwei, transfer_fee } = await gasPrice({ chain: "ethereum" });
   assert.deepEqual([gas_price_gwei, base_fee_gwei, transfer_fee], [1.5, 1, 0.0000315]);
-});
-
-test("reads a validator's effective balance in gwei", async () => {
-  const beacon = "ethereum-beacon-api.publicnode.com";
-  const answer = (index) => json({ data: { index, balance: "32001234567", status: "active_ongoing", validator: { effective_balance: "32000000000", slashed: false } } });
-  node([beacon, (path) => (path.endsWith("/1000") ? answer("1000") : path.endsWith("/1001") ? answer("7") : new Response("", { status: 404 }))]);
-  const found = await validatorBalance({ validator_index: "1,000" });
-  assert.deepEqual([found.effective_balance, found.effective_balance_eth, found.unit], [32000000000, 32, "gwei"]);
-  await assert.rejects(validatorBalance({ validator_index: "1001" }), { status: 503 });
-  await assert.rejects(validatorBalance({ validator_index: "9999999999" }), { status: 404 });
-  for (const text of ["-1", "head", "1/../2", "1.5"]) await assert.rejects(validatorBalance({ validator_index: text }), { status: 400 }, text);
 });
 
 test("answers over HTTP without passing on a node's words", async () => {

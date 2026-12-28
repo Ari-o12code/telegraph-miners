@@ -1,6 +1,6 @@
 import { TtlCache } from "../../lib/cache.js";
 import { createService } from "../../lib/service.js";
-import { gasPrice, lookUpTransaction, validatorBalance, walletBalance } from "./reads.js";
+import { gasPrice, lookUpTransaction, walletBalance } from "./reads.js";
 
 const SECOND = 1000;
 const cache = new TtlCache();
@@ -10,7 +10,7 @@ const keepTransaction = ({ status }) => (status === "confirmed" || status === "r
 export default createService({
   about: {
     service: "Blockchain reads",
-    paths: ["/v1/balance?address=vitalik.eth&chain=ethereum", "/v1/transaction?tx_hash=0x...&chain=base", "/v1/gas?chain=ethereum", "/v1/validator?validator_index=1000"],
+    paths: ["/v1/balance?address=vitalik.eth&chain=ethereum", "/v1/transaction?tx_hash=0x...&chain=base", "/v1/gas?chain=ethereum"],
     sources: ["PublicNode", "dRPC"],
   },
   routes: {
@@ -25,10 +25,6 @@ export default createService({
     "/v1/gas": {
       params: { chain: { required: true, max: 60 } },
       handle: kept("gas", 10 * SECOND, gasPrice),
-    },
-    "/v1/validator": {
-      params: { validator_index: { required: true, max: 40 } },
-      handle: kept("validator", 300 * SECOND, validatorBalance),
     },
   },
 });

@@ -1,10 +1,8 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
 import { findWallet, parseAddress } from "./address.js";
 import { parseChain } from "./chains.js";
 import { LATEST, inUnits, read, readBlock, toBig } from "./rpc.js";
 
-const BEACON = "ethereum-beacon-api.publicnode.com";
 const NATIVE = /^(?:native(?: coin| token)?|coin|gas token)$/i;
 
 // ERC-20 symbols come back as an ABI string, or as 32 raw bytes from a few old tokens.
@@ -18,7 +16,7 @@ export function readSymbol(word) {
   const text = new TextDecoder().decode(Uint8Array.from(bytes, (byte) => parseInt(byte, 16))).replace(/\0+$/, "");
   return !text.includes("\ufffd") && /^[\p{L}\p{N}\p{S}\p{P} ]{1,32}$/u.test(text) ? text : null;
 }
-const sameSymbol = (found, wanted) => found !== null && found.toUpperCase().replace("₮", "T").replace(/(?:\.E|0)$/, "") === wanted;
+export const sameSymbol = (found, wanted) => found !== null && found.toUpperCase().replace("₮", "T").replace(/(?:\.E|0)$/, "") === wanted;
 
 function parseToken(text, chain) {
   if (!text || NATIVE.test(text) || text.toUpperCase() === chain.coin.toUpperCase() || (chain.id === 137 && /^matic$/i.test(text))) return null;
@@ -113,24 +111,5 @@ export async function gasPrice({ chain: rawChain }) {
     chain: chain.name, gas_price_gwei: Number(gwei), base_fee_gwei: block.baseFee === null ? null : Number(inUnits(block.baseFee, 9)), transfer_fee: Number(fee), transfer_fee_coin: chain.coin,
     block_number: block.number, as_of: block.time, source: node,
     answer: `${gwei} gwei. That is the gas price on ${chain.name} at block ${block.number}, ${block.time.slice(0, 16).replace("T", " ")} UTC. A plain transfer costs about ${fee} ${chain.coin}.${rollup}`,
-  };
-}
-
-const GWEI = 9;
-export async function validatorBalance({ validator_index: raw }) {
-  const text = raw.replace(/^(?:validator )?(?:index )?#?/i, "").replace(/(?<=\d),(?=\d{3})/g, "");
-  if (!/^\d{1,10}$/.test(text)) throw badInput("validator_index must be a whole number, for example 1000.");
-  const index = String(Number(text));
-  const { status, data } = await fetchJson(`https://${BEACON}/eth/v1/beacon/states/finalized/validators/${index}`, { name: "The Ethereum beacon node", hosts: [BEACON] });
-  if (status === 404) throw notFound(`Ethereum has no validator with index ${index}.`);
-  const found = data?.data;
-  const validator = found?.validator;
-  if (found?.index !== index || !/^\d+$/.test(validator?.effective_balance ?? "") || typeof found.status !== "string") throw unavailable("The Ethereum beacon node's answer has changed, so I can't read it safely.");
-  const eth = inUnits(BigInt(validator.effective_balance), GWEI);
-  const state = found.status.replaceAll("_", " ");
-  return {
-    validator_index: Number(index), effective_balance: Number(validator.effective_balance), unit: "gwei", effective_balance_eth: Number(eth), balance: Number(found.balance), status: found.status, slashed: validator.slashed === true,
-    source: BEACON,
-    answer: `${validator.effective_balance} gwei. Ethereum validator ${index} has an effective balance of ${eth} ETH. Its status is ${state} and it has ${validator.slashed ? "" : "not "}been slashed, at the latest finalized state.`,
   };
 }
