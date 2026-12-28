@@ -1,5 +1,5 @@
 import { unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HOST = "api.tfl.gov.uk";
 const LINES = {
@@ -18,7 +18,8 @@ export function findLines(text) {
 }
 
 export async function loadLondon() {
-  const { data } = await fetchJson(`https://${HOST}/Line/Mode/tube,elizabeth-line,dlr,overground/Status`, { name: "Transport for London", hosts: [HOST], maxBytes: 300_000 });
+  const url = `https://${HOST}/Line/Mode/tube,elizabeth-line,dlr,overground/Status`;
+  const { data } = await whenFree(() => fetchJson(url, { name: "Transport for London", hosts: [HOST], maxBytes: 300_000, cf: edgeCache(60) }));
   if (!Array.isArray(data) || data.length < 10) throw unavailable("Transport for London sent an unreadable answer. Try again shortly.");
   return data.map(({ id, name, modeName, lineStatuses }) => ({ id, name, tube: modeName === "tube", trouble: (lineStatuses ?? []).filter(({ statusSeverity }) => !NORMAL.has(statusSeverity)).map(({ statusSeverityDescription, reason }) => ({ kind: String(statusSeverityDescription), reason: String(reason ?? "").replace(/\s+/g, " ").trim().slice(0, 200) })) }));
 }

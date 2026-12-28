@@ -1,5 +1,5 @@
 import { badInput, notFound, unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 import { inUnits } from "../chain/rpc.js";
 
 const BEACON = "ethereum-beacon-api.publicnode.com";
@@ -9,7 +9,7 @@ export async function validatorBalance({ validator_index: raw }) {
   const text = raw.replace(/^(?:validator )?(?:index )?#?/i, "").replace(/(?<=\d),(?=\d{3})/g, "");
   if (!/^\d{1,10}$/.test(text)) throw badInput("validator_index must be a whole number, for example 1000.");
   const index = String(Number(text));
-  const { status, data } = await fetchJson(`https://${BEACON}/eth/v1/beacon/states/finalized/validators/${index}`, { name: "The Ethereum beacon node", hosts: [BEACON] });
+  const { status, data } = await whenFree(() => fetchJson(`https://${BEACON}/eth/v1/beacon/states/finalized/validators/${index}`, { name: "The Ethereum beacon node", hosts: [BEACON], cf: edgeCache(300) }));
   if (status === 404) throw notFound(`Ethereum has no validator with index ${index}.`);
   const found = data?.data;
   const validator = found?.validator;

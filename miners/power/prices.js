@@ -1,5 +1,5 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchBytes, fetchJson, fetchText } from "../../lib/upstream.js";
+import { edgeCache, fetchBytes, fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
 import { unzip } from "../../lib/zip.js";
 import { findPlace } from "./places.js";
 
@@ -74,7 +74,7 @@ export async function caisoDay(node, hour, wait = 5500) {
 async function europe(zone, hour) {
   const query = new URLSearchParams({ bzn: zone, start: iso(hour).slice(0, 16) + "Z", end: iso(hour + HOUR - 60_000).slice(0, 16) + "Z" });
   const [{ status, data }, fx] = await Promise.all([
-    fetchJson(`https://api.energy-charts.info/price?${query}`, { name: "energy-charts", hosts: ["api.energy-charts.info"], maxBytes: 100_000 }),
+    whenFree(() => fetchJson(`https://api.energy-charts.info/price?${query}`, { name: "energy-charts", hosts: ["api.energy-charts.info"], maxBytes: 100_000, cf: edgeCache(3600) })),
     fetchJson(`https://api.frankfurter.dev/v1/${iso(Math.min(hour, Date.now())).slice(0, 10)}?base=EUR&symbols=USD`, { name: "Frankfurter", hosts: ["api.frankfurter.dev"], maxBytes: 10_000 }),
   ]);
   const inHour = (data?.unix_seconds ?? []).flatMap((second, i) => (second * 1000 >= hour && second * 1000 < hour + HOUR && typeof data.price?.[i] === "number" ? [data.price[i]] : []));

@@ -1,6 +1,6 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { countryName, findCountry, plain } from "../../lib/countries.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { edgeCache, fetchJson } from "../../lib/upstream.js";
 
 const HOST = "api.worldbank.org";
 const FIRST_YEAR = 1960;
@@ -45,7 +45,7 @@ export function parseYear(text, now) {
 
 async function loadSeries(indicator, place) {
   const { data } = await fetchJson(`https://${HOST}/v2/country/${place.code}/indicator/${indicator.id}?format=json&per_page=200`, {
-    name: "The World Bank", hosts: [HOST], timeoutMs: 9000, cf: { cacheEverything: true, cacheTtl: 86_400 },
+    name: "The World Bank", hosts: [HOST], timeoutMs: 9000, cf: edgeCache(86_400),
   });
   const rows = data?.[1];
   if (!Array.isArray(rows)) {

@@ -1,5 +1,5 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { CHAINS } from "../chain/chains.js";
 
 const GECKO = "api.geckoterminal.com";
@@ -61,6 +61,7 @@ function tell(network, { address, title, venue, usd, source, chosen }) {
 
 // Both sources count calls by address, so when one says it is busy, wait a moment and ask again.
 const PAUSE_MS = 1200;
+const PAUSES = [3000, 6000];
 const patient = (url, options) => fetchJson(url, options).catch(async (error) => {
   if (!/limiting calls/.test(error.message)) throw error;
   await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
@@ -149,7 +150,7 @@ async function namedPools(network, text, asked) {
 export async function readPool({ pool, chain }) {
   const network = parseNetwork(chain);
   const address = pool.match(/0x[0-9a-f]{40,64}\b/i)?.[0] ?? pool.trim();
-  if (network.gecko === "solana" ? BASE58.test(address) : EVM.test(address)) return byAddress(network, address);
+  if (network.gecko === "solana" ? BASE58.test(address) : EVM.test(address)) return whenFree(() => byAddress(network, address), PAUSES);
   if (/^0x/i.test(address)) throw badInput("pool must be a 0x address with 40 hex digits, or 64 for a Uniswap v4 pool.");
-  return byName(network, pool);
+  return whenFree(() => byName(network, pool), PAUSES);
 }
