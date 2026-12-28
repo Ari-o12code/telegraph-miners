@@ -1,0 +1,111 @@
+import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { fetchJson } from "../../lib/upstream.js";
+import { CHAINS } from "../chain/chains.js";
+
+const GECKO = "api.geckoterminal.com";
+const DEX = "api.dexscreener.com";
+const net = (name, gecko, dex, known, ...names) => ({ name, gecko, dex, tokens: CHAINS[known]?.tokens ?? {}, names });
+const NETWORKS = [
+  net("Ethereum", "eth", "ethereum", "ethereum", "ethereum", "eth", "mainnet", "ethereum mainnet"),
+  net("Base", "base", "base", "base", "base", "base mainnet"),
+  net("Arbitrum One", "arbitrum", "arbitrum", "arbitrum", "arbitrum", "arbitrum one", "arb"),
+  net("OP Mainnet", "optimism", "optimism", "optimism", "optimism", "op mainnet", "op"),
+  net("Polygon", "polygon_pos", "polygon", "polygon", "polygon", "polygon pos", "matic", "pol"),
+  net("BNB Smart Chain", "bsc", "bsc", "bsc", "bsc", "bnb", "bnb chain", "bnb smart chain", "binance smart chain"),
+  net("Avalanche", "avax", "avalanche", "avalanche", "avalanche", "avax", "avalanche c-chain"),
+  net("Gnosis Chain", "xdai", "gnosischain", "gnosis", "gnosis", "gnosis chain", "xdai"),
+  { ...net("Solana", "solana", "solana", null, "solana", "sol", "solana mainnet"), tokens: { SOL: "So11111111111111111111111111111111111111112", USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" } },
+];
+const EVM = /^0x(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const VENUES = ["uniswap", "sushiswap", "pancakeswap", "curve", "balancer", "aerodrome", "velodrome", "camelot", "quickswap", "raydium", "orca", "meteora", "traderjoe", "maverick", "fluid"];
+const SAME = { WSOL: "SOL", ETH: "WETH", BTC: "WBTC", BNB: "WBNB", POL: "WPOL", MATIC: "WPOL", WMATIC: "WPOL", AVAX: "WAVAX" };
+
+export function parseNetwork(text) {
+  const name = text.toLowerCase().replace(/ (?:network|blockchain|chain)$/, (word) => (text.toLowerCase().startsWith("bnb") || text.toLowerCase().startsWith("gnosis") ? word : "")).trim();
+  const found = NETWORKS.find(({ names }) => names.includes(name));
+  if (!found) throw notCovered(`I read pools on ${NETWORKS.map((item) => item.name).join(", ")}, not ${text.slice(0, 40)}.`);
+  return found;
+}
+
+const symbol = (text) => {
+  const plain = text.toUpperCase().replace(/^\$/, "").replace(/₮/g, "T").replace(/^USDT0$/, "USDT");
+  return Object.hasOwn(SAME, plain) ? SAME[plain] : plain;
+};
+
+// A pool in words: "USDC/WETH 0.05% on Uniswap v3".
+export function parsePair(text) {
+  const pair = text.match(/([A-Za-z0-9$.₮]{2,15})\s*(?:\/|-|–|\band\b)\s*([A-Za-z0-9$.₮]{2,15})/i);
+  if (!pair) throw badInput("Send a pool address, or two tokens such as USDC/WETH 0.05%.");
+  const lower = text.toLowerCase().replace(/sushi\b/, "sushiswap").replace(/pancake\b/, "pancakeswap").replace(/trader joe/, "traderjoe");
+  const fee = lower.match(/(\d+(?:\.\d+)?)\s*%/)?.[1] ?? null;
+  const bps = fee === null ? lower.match(/(\d+)\s*bps?\b/)?.[1] : null;
+  return { tokens: [symbol(pair[1]), symbol(pair[2])], fee: fee !== null ? Number(fee) : bps ? Number(bps) / 100 : null, venue: VENUES.find((name) => lower.includes(name)) ?? null, version: lower.match(/\bv([1-4])\b/)?.[1] ?? null };
+}
+
+const money = (value) => `$${Math.round(value).toLocaleString("en-US")}`;
+const amount = (value) => {
+  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  if (!Number.isFinite(number) || number < 0) throw unavailable("The pool data has no readable liquidity figure, so I can't tell.");
+  return number;
+};
+const name = (text) => (typeof text === "string" ? text.replace(/[^\p{L}\p{N}\p{S}\p{P} ]/gu, "").slice(0, 60) : null);
+
+function tell(network, { address, title, venue, usd, source, chosen }) {
+  const at = new Date().toISOString();
+  return {
+    pool: address, name: title, chain: network.name, venue, liquidity_usd: Number(usd.toFixed(2)), source, as_of: at,
+    answer: `${money(usd)}. The ${title ?? "pool"} pool${venue ? ` on ${venue}` : ""} (${address}) on ${network.name} holds that much liquidity, from ${source} at ${at.slice(0, 16).replace("T", " ")} UTC.${chosen ?? ""}`,
+  };
+}
+
+const gecko = async (path) => (await fetchJson(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
+const venueOf = (pool) => name(pool.relationships?.dex?.data?.id)?.replaceAll("_", " ") ?? null;
+
+async function byAddress(network, address) {
+  let down = null;
+  try {
+    const pool = (await gecko(`networks/${network.gecko}/pools/${address}`))?.data;
+    if (pool?.attributes?.address?.toLowerCase() === address.toLowerCase()) return tell(network, { address: pool.attributes.address, title: name(pool.attributes.name), venue: venueOf(pool), usd: amount(pool.attributes.reserve_in_usd), source: "GeckoTerminal" });
+  } catch (error) {
+    down = error;
+  }
+  const { data } = await fetchJson(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
+  const pair = data?.pairs?.find?.((item) => item?.pairAddress?.toLowerCase() === address.toLowerCase());
+  if (pair) return tell(network, { address: pair.pairAddress, title: name(`${pair.baseToken?.symbol} / ${pair.quoteToken?.symbol}`), venue: name(pair.dexId), usd: amount(pair.liquidity?.usd), source: "DexScreener" });
+  if (down) throw down;
+  throw notFound(`Neither GeckoTerminal nor DexScreener lists a pool at ${address} on ${network.name}.`);
+}
+
+const idOf = (pool, side) => pool.relationships?.[side]?.data?.id?.split("_").at(-1)?.toLowerCase();
+
+async function byName(network, text) {
+  const asked = parsePair(text);
+  const query = new URLSearchParams({ query: asked.tokens.join(" "), network: network.gecko, page: "1" });
+  const pools = (await gecko(`search/pools?${query}`))?.data;
+  if (!Array.isArray(pools)) throw unavailable("GeckoTerminal's answer has changed, so I can't read it safely.");
+  const fits = pools.filter((pool) => {
+    const [pair, fee] = String(pool.attributes?.name ?? "").split(/\s+(?=[\d.]+%$)/);
+    const sides = pair.split(" / ").map(symbol);
+    if (sides.length !== 2 || ![0, 1].some((i) => sides[0] === asked.tokens[i] && sides[1] === asked.tokens[1 - i])) return false;
+    // Anyone can name a token USDC, so a known symbol must sit at its known address.
+    if (["base_token", "quote_token"].some((side, i) => Object.hasOwn(network.tokens, sides[i]) && idOf(pool, side) !== network.tokens[sides[i]].toLowerCase())) return false;
+    if (asked.fee !== null && Number(fee?.slice(0, -1)) !== asked.fee) return false;
+    const venue = pool.relationships?.dex?.data?.id ?? "";
+    return (!asked.venue || venue.replaceAll("-", "").includes(asked.venue)) && (!asked.version || !/v\d/.test(venue) || venue.includes(`v${asked.version}`));
+  });
+  if (fits.length === 0) throw notFound(`I found no ${text.slice(0, 60)} pool on ${network.name}. Send the pool's address.`);
+  // For a symbol I don't know, several tokens sharing it means I can't tell which is meant.
+  const unknown = fits.flatMap((pool) => ["base_token", "quote_token"].map((side) => idOf(pool, side))).filter((id) => !Object.values(network.tokens).some((known) => known.toLowerCase() === id));
+  if (new Set(unknown).size > asked.tokens.filter((token) => !Object.hasOwn(network.tokens, token)).length) throw notCovered(`More than one token on ${network.name} uses that name. Send the pool's address.`);
+  const [best] = fits.sort((a, b) => Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd));
+  return tell(network, { address: best.attributes.address, title: name(best.attributes.name), venue: venueOf(best), usd: amount(best.attributes.reserve_in_usd), source: "GeckoTerminal", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
+}
+
+export async function readPool({ pool, chain }) {
+  const network = parseNetwork(chain);
+  const address = pool.match(/0x[0-9a-f]{40,64}\b/i)?.[0] ?? pool.trim();
+  if (network.gecko === "solana" ? BASE58.test(address) : EVM.test(address)) return byAddress(network, address);
+  if (/^0x/i.test(address)) throw badInput("pool must be a 0x address with 40 hex digits, or 64 for a Uniswap v4 pool.");
+  return byName(network, pool);
+}

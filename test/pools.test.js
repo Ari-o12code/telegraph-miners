@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import service from "../miners/pools/index.js";
+import { parseNetwork, parsePair, readPool } from "../miners/pools/pools.js";
+import { call, get, json, mockFetch } from "./helpers.js";
+
+afterEach(() => mock.restoreAll());
+const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const FAKE = `0x${"99".repeat(20)}`;
+const at = (n) => `0x${String(n).repeat(40)}`;
+const pool = (n, name, reserve, { base = USDC, quote = WETH, dex = "uniswap_v3" } = {}) => ({ attributes: { address: at(n), name, reserve_in_usd: reserve }, relationships: { base_token: { data: { id: `eth_${base}` } }, quote_token: { data: { id: `eth_${quote}` } }, dex: { data: { id: dex } } } });
+
+test("reads chains and pairs", () => {
+  assert.deepEqual(["Ethereum", "BNB Chain", "arbitrum one", "Base network", "solana"].map((text) => parseNetwork(text).gecko), ["eth", "bsc", "arbitrum", "base", "solana"]);
+  assert.throws(() => parseNetwork("Bitcoin"), { status: 422 });
+  assert.deepEqual(parsePair("ETH/USDC 0.05% on Uniswap v3"), { tokens: ["WETH", "USDC"], fee: 0.05, venue: "uniswap", version: "3" });
+  assert.deepEqual(parsePair("Uniswap v3 USDC-WETH 30 bps").tokens, ["USDC", "WETH"]);
+  assert.throws(() => parsePair("liquidity"), { status: 400 });
+});
+
+test("reads a pool by address", async () => {
+  mockFetch({ "api.geckoterminal.com": () => json({ data: pool(1, "WETH / USDC 0.05%", "58043845.3812") }) });
+  const found = await readPool({ pool: at(1), chain: "Ethereum" });
+  assert.equal(found.liquidity_usd, 58043845.38);
+  assert.match(found.answer, /^\$58,043,845\. The WETH \/ USDC 0\.05% pool on uniswap v3/);
+});
+
+test("moves to the second source, and only says missing when both do", async () => {
+  mockFetch({ "api.geckoterminal.com": () => json({}, 429), "api.dexscreener.com": () => json({ pairs: [{ pairAddress: at(1), dexId: "uniswap", baseToken: { symbol: "WETH" }, quoteToken: { symbol: "USDC" }, liquidity: { usd: 5 } }] }) });
+  assert.equal((await readPool({ pool: at(1), chain: "eth" })).source, "DexScreener");
+  await assert.rejects(readPool({ pool: at(2), chain: "eth" }), { status: 503 });
+  mock.restoreAll();
+  mockFetch({ "api.geckoterminal.com": () => json({}, 404), "api.dexscreener.com": () => json({ pairs: null }) });
+  await assert.rejects(readPool({ pool: at(1), chain: "eth" }), { status: 404 });
+});
+
+test("finds the deepest pool by name, and passes over look-alike tokens", async () => {
+  mockFetch({ "api.geckoterminal.com": () => json({ data: [pool(2, "USDC / WETH 0.05%", "999999999", { base: FAKE }), pool(3, "WETH / USDC 0.3%", "400", { base: WETH, quote: USDC }), pool(4, "USDC / WETH 0.05%", "900"), pool(5, "USDC / WETH 0.05%", "100"), pool(6, "USDC / WETH 0.05%", "5000", { dex: "sushiswap-v3-ethereum" })] }) });
+  const best = await readPool({ pool: "USDC/WETH 0.05% Uniswap v3", chain: "Ethereum" });
+  assert.deepEqual([best.pool, best.liquidity_usd], [at(4), 900]);
+  assert.match(best.answer, /2 pools fit that name/);
+  assert.equal((await readPool({ pool: "ETH-USDC 0.3%", chain: "Ethereum" })).pool, at(3));
+  await assert.rejects(readPool({ pool: "USDC/WETH 1%", chain: "Ethereum" }), { status: 404 });
+});
+
+test("won't choose between two tokens with one name", async () => {
+  mockFetch({ "api.geckoterminal.com": () => json({ data: [pool(1, "NOVA / WETH 1%", "900", { base: FAKE }), pool(2, "NOVA / WETH 1%", "5", { base: `0x${"88".repeat(20)}` })] }) });
+  await assert.rejects(readPool({ pool: "NOVA/WETH", chain: "Ethereum" }), { status: 422, message: /More than one token/ });
+});
+
+test("refuses unreadable figures and bad addresses", async () => {
+  mockFetch({ "api.geckoterminal.com": () => json({ data: pool(1, "A / B", null) }), "api.dexscreener.com": () => json({ pairs: null }) });
+  await assert.rejects(readPool({ pool: at(1), chain: "eth" }), { status: 503 });
+  await assert.rejects(readPool({ pool: "0x1234", chain: "eth" }), { status: 400 });
+  const { status } = await call(service, get(`/v1/liquidity?pool=${at(1)}&chain=nowhere`));
+  assert.equal(status, 422);
+});
