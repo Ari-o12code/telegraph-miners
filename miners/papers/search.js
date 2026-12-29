@@ -7,7 +7,7 @@ const OPENALEX = "api.openalex.org";
 const DATACITE = "api.datacite.org";
 const KINDS = "filter=type:journal-article,type:proceedings-article,type:posted-content";
 const FIELDS = "select=title,DOI,issued,type,score,is-referenced-by-count,author,container-title";
-export const waits = { pauses: [2000, 5000], help: [1500], enough: 30_000 };
+export const waits = { pauses: [2000, 5000], help: [1500], soon: 7000, enough: 20_000 };
 const RECENT_YEARS = 2;
 
 // Words that ask for papers but say nothing about the topic.
@@ -95,13 +95,16 @@ async function dataCite({ topic, from, to }) {
   }));
 }
 
-// Wait for every source, but once some have answered don't hold them up for a slow one.
+// Wait for every source, but once the main one and two others have answered don't hold them up for a slow one.
 async function settleSoon(calls, late) {
   const done = calls.map(() => null);
   const each = calls.map((call, i) => call.then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })).then((result) => { done[i] = result; }));
-  let timer;
-  await Promise.race([Promise.all(each), new Promise((resolve) => { timer = setTimeout(resolve, waits.enough); })]);
-  clearTimeout(timer);
+  const timers = [];
+  const after = (ms) => new Promise((resolve) => { timers.push(setTimeout(resolve, ms)); });
+  const held = () => done[0]?.status === "fulfilled" && done.filter((result) => result?.status === "fulfilled").length >= 3;
+  const early = after(waits.soon).then(async () => { while (!held() && done.includes(null)) await Promise.race(each.filter((_, i) => !done[i])); });
+  await Promise.race([Promise.all(each), early, after(waits.enough)]);
+  timers.forEach(clearTimeout);
   while (!done.some((result) => result?.status === "fulfilled") && done.includes(null)) await Promise.race(each.filter((_, i) => !done[i]));
   return done.map((result) => result ?? late());
 }
