@@ -2,7 +2,7 @@
   "name": "miner-asx",
   "main": "index.js",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "send_metrics": false,
   "preview_urls": false,
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },

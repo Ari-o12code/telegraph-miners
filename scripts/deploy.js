@@ -29,6 +29,11 @@ async function main() {
   const failed = [];
   for (const name of choose(readdirSync(new URL("miners/", root)), process.argv.slice(2))) {
     const config = `miners/${name}/wrangler.jsonc`;
+    if (/"workers_dev": false/.test(readFileSync(new URL(config, root), "utf8"))) {
+      wrangler("deploy", "-c", config);
+      console.log(`${name} is switched off`);
+      continue;
+    }
     const before = await answers(addressOf(name), { tries: 1 });
     try {
       wrangler("deploy", "-c", config);

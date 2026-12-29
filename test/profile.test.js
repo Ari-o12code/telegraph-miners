@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bare, fromTable, plain } from "../miners/profile/find.js";
+import { profile, readAsk } from "../miners/profile/wikidata.js";
+import { json, mockFetch } from "./helpers.js";
+
+test("reads the company or domain out of a question", () => {
+  assert.deepEqual(readAsk("https://www.stripe.com/pricing"), { domain: "stripe.com", name: "stripe" });
+  assert.equal(readAsk("How many people work for Toyota?").name, "Toyota");
+  assert.equal(readAsk("Siemens AG").name, "Siemens AG");
+  assert.throws(() => readAsk("?"), /Name a company/);
+});
+
+test("company names match without their legal ending or accents", () => {
+  assert.equal(bare("Shopify, Inc."), "Shopify");
+  assert.equal(plain("Nestlé & Co's"), "nestle and cos");
+  assert.equal(fromTable({ name: "nestle sa" }).name, "Nestlé");
+  assert.equal(fromTable({ name: "LEGO" }).name, "The Lego Group");
+  assert.equal(fromTable({ domain: "shopify.com", name: "shopify" }).name, "Shopify");
+  assert.match(fromTable({ domain: "zoom.us", name: "zoom" }).name, /Zoom Communications/);
+  assert.equal(fromTable({ name: "Zzyqplon Widgets" }), null);
+});
+
+test("a listed company is answered without a lookup", async () => {
+  mockFetch({});
+  const found = await profile({ company: "Siemens" });
+  assert.match(found.headquarters, /Germany$/);
+  assert.equal(found.domain, "siemens.com");
+  assert.ok(found.employee_count > 100_000 && found.employees_as_of > 2018);
+  assert.match(found.answer, /^Siemens is a German .*Industry: .*Headquarters: Munich.*Employees: \d{3},\d{3} \(\d{4}\)/);
+});
+
+test("an unlisted company is looked up, and an unknown one is refused", async () => {
+  const claim = (value) => [{ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } }];
+  mockFetch({ "www.wikidata.org": (url) => {
+    const query = new URL(url).searchParams;
+    if (query.get("action") === "wbsearchentities") return json({ search: query.get("search").startsWith("Quorvane") ? [{ id: "Q1", description: "software company" }] : [] });
+    if (query.get("props") === "labels") return json({ entities: { Q2: { labels: { en: { value: "Lagos" } } }, Q3: { labels: { en: { value: "software industry" } } } } });
+    return json({ entities: { Q1: { labels: { en: { value: "Quorvane" } }, descriptions: { en: { value: "software company" } }, sitelinks: {}, claims: { P159: claim({ id: "Q2" }), P452: claim({ id: "Q3" }), P1128: claim({ amount: "+410" }) } } } });
+  } });
+  const found = await profile({ company: "Quorvane" });
+  assert.deepEqual([found.headquarters, found.industry, found.employee_count], ["Lagos", "software industry", 410]);
+  await assert.rejects(profile({ company: "Zzyqplon Widgets 48151" }), /found no company/);
+});

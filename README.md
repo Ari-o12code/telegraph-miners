@@ -47,10 +47,9 @@ Small services that answer single, checkable questions for the Telegraph network
 | `health` | `/v1/health?api=` | Whether an API is healthy, degraded or down, with its status code and latency | The API itself, Cloudflare DNS, Globalping, companies' status pages |
 | `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, country.is, DB-IP, MaxMind GeoLite |
 | `filings` | `/v1/filings?entity=&period=` | Regulatory filings of a company, or on a topic, in a period | SEC EDGAR, US Federal Register, openFDA recalls |
-| `news` | `/v1/headlines?topic=` | The current headlines on a topic, with their links | Google News, Bing News, and the front pages of BBC News, The Guardian and NPR |
-| `asx` | `/v1/asx?ticker=` | The price of an Australian share or fund | ASX, checked against Yahoo Finance |
 | `holders` | `/v1/holders?token=&chain=` | How many addresses hold a token | Ethplorer, Binplorer, GeckoTerminal and Tronscan |
 | `triage` | `/v1/triage?cve_id=` | How urgent a CVE is, with its score and whether it is used in attacks | NVD, the CVE Program, CISA and FIRST |
+| `profile` | `/v1/profile?company=` | A company's industry, headquarters, website and staff | Wikidata, and Wikipedia for staff counts |
 | `ledger` | `/v1/reconcile?invoice=&ledger=` | Whether an invoice matches the ledger, and by how much it is out | The records sent, read by a language model and added up in code |
 | `orders` | `/v1/order?po_number=&vendor=` | Whether a purchase order is verified, with its status, amount and vendor | USAspending, a language model |
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |

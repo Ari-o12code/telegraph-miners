@@ -1,0 +1,78 @@
+version: "1"
+kind: miner
+slug: plain-company-profile
+protocol: generic
+name: Plain Company Profile
+description: >-
+  The basic profile of a company from its name or web domain. Gives the industry, headquarters, website and number of employees with the year of the count, plus the founding year and chief executive where they are known. Reads Wikidata.
+base_url: https://miner-profile.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/profile
+    external_path: /v1/profile
+    method: GET
+    description: The profile of one company, found by name or web domain.
+    intents: [B2B_IDENTITY_ENRICHMENT_GENERAL]
+    params:
+      query:
+        required:
+          - name: company
+            type: string
+            intents: ["*"]
+            description: The company name or web domain, such as Siemens or stripe.com.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [B2B_IDENTITY_ENRICHMENT_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [company]
+  properties:
+    company:
+      type: string
+      description: The company name or web domain, such as Siemens or stripe.com.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    company: { type: [string, "null"] }
+    domain: { type: [string, "null"] }
+    employee_count: { type: [number, "null"] }
+    employees_as_of: { type: [integer, "null"] }
+    industry: { type: [string, "null"] }
+    headquarters: { type: [string, "null"] }
+    founded: { type: [integer, "null"] }
+    chief_executive: { type: [string, "null"] }
+    parent: { type: [string, "null"] }
+    description: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  B2B_IDENTITY_ENRICHMENT_GENERAL:
+    endpoint: /v1/profile
+    input:
+      company: { from: company }
+      question: { from: question }
+    output:
+      company: { path: company }
+      domain: { path: domain }
+      employee_count: { path: employee_count }
+      industry: { path: industry }
+      headquarters: { path: headquarters }
