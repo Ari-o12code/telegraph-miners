@@ -91,7 +91,7 @@ test("takes the newest share price, and allows for a closed exchange but not a d
   feeds({ arbitrum: [34_000_000_000, 20], bsc: [34_412_345_678, 2] });
   const found = await share({ ticker: "AAPL" });
   assert.deepEqual([found.price_usd, found.network, found.ticker], [344.12, "BNB Smart Chain", "AAPL"]);
-  assert.match(found.answer, /^Apple \(AAPL\) is \$344\.12 a share\. That is Chainlink's AAPL\/USD price on BNB Smart Chain, last updated .* UTC\.$/);
+  assert.match(found.answer, /^Apple \(AAPL\) is \$344\.12 a share\. That is Chainlink's AAPL\/USD price on BNB Smart Chain, last updated .* UTC, .* ago\.$/);
   mock.restoreAll();
   feeds({ bsc: [34_412_345_678, 90] });
   assert.equal((await share({ ticker: "AAPL" })).price_usd, 344.12);

@@ -93,7 +93,7 @@ const checkName = (name, keep, url) => gather({
   OpenPhish: phishing(keep, (item) => (url ? bare(item) === bare(url) : item.hostname === name)),
 });
 
-const list = (items) => items.map(({ name }) => name).join(", ");
+const list = (items) => items.map(({ name }) => name).join(", ").replace(/, ([^,]*)$/, " and $1");
 const stamp = () => new Date().toISOString();
 const CLEAN = "That is not proof it is safe.";
 
@@ -141,7 +141,7 @@ export async function checkIndicator({ indicator }, keep, now = Date.now()) {
   const notes = answers.flatMap((answer) => answer.notes ?? []);
   return {
     indicator: value, type: target.kind, malicious: hits.length > 0, listed_by: hits.map(({ name }) => name), checked: answers.map(({ name }) => name), checked_at: stamp(),
-    answer: hits.length > 0 ? `Yes. ${value.slice(0, 120)} is listed as malicious by ${list(hits)}.` : `No. ${value.slice(0, 120)} is not on ${list(answers)}. ${notes.length ? `It is listed as ${notes[0]}, which is not abuse by itself. ` : ""}${CLEAN}`,
+    answer: hits.length > 0 ? `Yes. ${value.slice(0, 120)} is listed as malicious by ${list(hits)}.` : `No. ${value.slice(0, 120)} is not listed as malicious. I checked ${list(answers)}. ${notes.length ? `It is listed as ${notes[0]}, which is not abuse by itself. ` : ""}${CLEAN}`,
   };
 }
 
@@ -158,7 +158,7 @@ export async function checkUrl({ url: raw }, keep, now = Date.now()) {
     Malicious: `Listed by ${list(hits)}.`,
     Suspicious: "OpenPhish lists another page on the same host as phishing.",
     Unknown: "The host name does not exist in DNS, so there is no site to judge.",
-    Safe: `Not on ${list(answers)}. ${CLEAN}`,
+    Safe: `I checked ${list(answers)}. ${CLEAN}`,
   }[verdict];
   return { url: url.href, verdict, detections: hits.length, listed_by: hits.map(({ name }) => name), checked: answers.map(({ name }) => name), summary, checked_at: stamp(), answer: `${verdict}. ${hits.length} of ${answers.length} threat lists flag ${url.href.slice(0, 120)}. ${summary}` };
 }

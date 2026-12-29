@@ -2,7 +2,7 @@ import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js
 import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { findWallet } from "../chain/address.js";
 import { CHAINS, parseChain } from "../chain/chains.js";
-import { inUnits, patience, race, readBlock, toBig } from "../chain/rpc.js";
+import { LATEST, inUnits, patience, race, readBlock, toBig } from "../chain/rpc.js";
 
 // Free nodes that keep old state. Others only know the last few hours.
 const ARCHIVES = {
@@ -91,6 +91,11 @@ async function readState(chain, place, address, height) {
   const hosts = ARCHIVES[place] ?? chain.hosts;
   const single = SINGLE[place];
   const last = async (error) => {
+    // Nodes often fail on a block that isn't there yet, which looks like being busy.
+    if (error?.status === 503 && height.startsWith("0x")) {
+      const latest = await race({ ...chain, hosts: chain.hosts }, [LATEST], ([block]) => readBlock(block, chain.name)).catch(() => null);
+      if (latest && Number(height) > latest.number) throw notFound(`${chain.name} has no block ${Number(height)} yet. The latest is ${latest.number}.`);
+    }
     if (!single || error?.status !== 503) throw error;
     return { ...usable(await oneByOne(chain, single, calls)), node: single };
   };
@@ -122,6 +127,6 @@ export async function accountAt({ address: rawAddress, block, chain: rawChain, m
   if (!Number.isFinite(Number(gwei))) throw unavailable(`${chain.name} sent an unreadable number. Try again shortly.`);
   return {
     address, chain: place, block: String(at.number), balance_gwei: Number(gwei), balance_gwei_exact: gwei, balance_wei: wei.toString(), balance_coins: coins, coin: chain.coin, tx_count: count, metric, block_time: at.time, source: node.split("/")[0],
-    answer: metric === "tx_count" ? `${lead}${who} had sent ${count} transactions ${when}. That is its nonce. Its balance was ${coins} ${chain.coin}.` : `${lead}${who} held ${gwei} Gwei, which is ${coins} ${chain.coin}, ${when}. It had sent ${count} transactions.`,
+    answer: metric === "tx_count" ? `${lead}${who} had a transaction count (nonce) of ${count} ${when}. Its balance was ${coins} ${chain.coin}.` : `${lead}${who} held ${gwei} Gwei, which is ${coins} ${chain.coin}, ${when}. Its transaction count (nonce) was ${count}.`,
   };
 }

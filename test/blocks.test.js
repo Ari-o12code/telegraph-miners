@@ -31,7 +31,7 @@ test("gives the balance in Gwei and the nonce at that block", async () => {
   assert.deepEqual([found.balance_gwei, found.tx_count, found.block, found.chain, found.balance_gwei_exact], [1146641417679.0667, 1405, "21000000", "ethereum", "1146641417679.066653164"]);
   assert.match(found.answer, /^0xd8da.* held 1146641417679\.066653164 Gwei, which is 1146\.641417679066653164 ETH, at Ethereum block 21000000 /);
   const counted = await accountAt({ address: "the wallet", block: "21000000", question: `How many transactions had ${WHO} sent by block 21000000?` });
-  assert.match(counted.answer, /had sent 1405 transactions/);
+  assert.match(counted.answer, /had a transaction count \(nonce\) of 1405/);
 });
 
 test("asks another node before saying zero, and a single-call node when the rest are busy", async () => {
@@ -63,4 +63,10 @@ test("answers over HTTP", async () => {
   mockFetch({ "gateway.tenderly.co": node(answer(10n ** 18n, 3)) });
   const { status, body } = await call(service, get(`/v1/account?address=${WHO}&block=21000000&metric=tx_count`));
   assert.deepEqual([status, body.tx_count, body.balance_gwei], [200, 3, 1e9]);
+});
+
+test("says a block isn't there yet when the archive nodes only fail", async () => {
+  const latest = async (url, init) => json(JSON.parse(init.body).map(({ id }) => ({ jsonrpc: "2.0", id, result: { number: "0x197fa00", timestamp: "0x67174337" } })));
+  mockFetch({ "ethereum-rpc.publicnode.com": latest });
+  await assert.rejects(accountAt({ address: WHO, block: "99999999" }), { status: 404, message: /has no block 99999999 yet/ });
 });

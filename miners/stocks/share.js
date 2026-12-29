@@ -47,6 +47,12 @@ export function parseTicker(text) {
   throw notCovered(`I have no on-chain price feed for ${asked.slice(0, 40)}. I read ${[...FEEDS.keys()].join(", ")}.`);
 }
 
+function ago(ms) {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  const [size, unit] = minutes < 90 ? [minutes, "minute"] : minutes < 2880 ? [Math.round(minutes / 60), "hour"] : [Math.round(minutes / 1440), "day"];
+  return size === 0 ? "moments ago" : `${size} ${unit}${size === 1 ? "" : "s"} ago`;
+}
+
 async function readShare({ chain, proxy, decimals }, now) {
   const on = CHAINS[chain];
   const call = (data) => ["eth_call", [{ to: proxy, data }, "latest"]];
@@ -69,6 +75,6 @@ export async function share({ ticker: text }, now = Date.now()) {
   const at = new Date(updated).toISOString();
   return {
     ticker, company: COMPANY[ticker], price_usd: amount, currency: "USD", updated_at: at, network, feed, block, source: `Chainlink ${ticker}/USD feed on ${network}`,
-    answer: `${COMPANY[ticker]} (${ticker}) is $${amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} a share. That is Chainlink's ${ticker}/USD price on ${network}, last updated ${minute(at)}.`,
+    answer: `${COMPANY[ticker]} (${ticker}) is $${amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} a share. That is Chainlink's ${ticker}/USD price on ${network}, last updated ${minute(at)}, ${ago(now - updated)}.`,
   };
 }
