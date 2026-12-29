@@ -5,7 +5,9 @@ import { pause } from "../lib/outside.js";
 import { findTarget, patience, refusal } from "../lib/probe.js";
 import { pageFor, pageNamed } from "../lib/statuspages.js";
 import { judgeFigures } from "../miners/health/figures.js";
+import { wanted } from "../miners/health/check.js";
 import health from "../miners/health/index.js";
+import { judgeWords } from "../miners/health/words.js";
 import uptime from "../miners/uptime/index.js";
 import { workOut } from "../miners/uptime/sums.js";
 import { call, get, json, mockFetch } from "./helpers.js";
@@ -100,4 +102,23 @@ test("judges an API from figures alone", () => {
   assert.equal(judgeFigures("error rate of 0.02% and p95 latency of 180 ms").status, "healthy");
   assert.equal(judgeFigures("it answers in 8 seconds with status 200").status, "degraded");
   assert.equal(judgeFigures("Is the weather API any good?"), null);
+});
+
+test("judges an API from a result put into words", () => {
+  const status = (text) => judgeWords(text)?.status;
+  assert.deepEqual([
+    "curl: (7) Failed to connect: Connection refused", "The nightly probe says: could not resolve host", 'Our endpoint returned {"status":"UP"}', "Result: status is degraded", "db status: ok, cache status: down, reported at noon", "It returned 204 with no errors", "Is it healthy?",
+  ].map(status), ["down", "down", "healthy", "degraded", "degraded", undefined, undefined]);
+});
+
+test("says a private name can't be confirmed, without calling it", async () => {
+  const calls = mockFetch({});
+  const { body } = await call(health, get("/v1/health?api=https://billing.example.corp/live"));
+  assert.deepEqual([body.healthy, body.status, calls.length], [null, "unknown", 0]);
+  assert.match(body.answer, /^It can't be confirmed as healthy\. billing\.example\.corp is not a public name/);
+});
+
+test("opens with the one figure that was asked for", () => {
+  const seen = { code: 204, ms: 88, json: false };
+  assert.deepEqual(["Which status code does it send?", "How fast does it answer?", "Does it return valid JSON?", "Is it healthy?", "What is the status code, and is it healthy?"].map((question) => wanted(question, seen)), ["HTTP 204 No Content.", "88 ms.", "No, it does not return valid JSON.", "", ""]);
 });

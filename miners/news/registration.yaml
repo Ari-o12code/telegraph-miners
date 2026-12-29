@@ -1,0 +1,75 @@
+version: "1"
+kind: miner
+slug: plain-news-headlines
+protocol: generic
+name: Plain News Headlines
+description: >-
+  The current headlines on a topic, company, place or person, with the publisher, date and link of each, and the top one first. Reads Google News and Bing News, keeps to the period asked for, and drops repeats of one story.
+base_url: https://miner-news.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/headlines
+    external_path: /v1/headlines
+    method: GET
+    description: The headlines on one topic in a period, with their links.
+    intents: [NEWS_HEADLINES_GENERAL]
+    params:
+      query:
+        required:
+          - name: topic
+            type: string
+            intents: ["*"]
+            description: The topic, company, place or person to find headlines on, with the period if there is one.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [NEWS_HEADLINES_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [topic]
+  properties:
+    topic:
+      type: string
+      description: The topic, company, place or person to find headlines on, with the period if there is one.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    topic: { type: [string, "null"] }
+    headlines: { type: [array, "null"], items: { type: string } }
+    urls: { type: [array, "null"], items: { type: string } }
+    window: { type: [string, "null"] }
+    top_headline: { type: [string, "null"] }
+    published: { type: [array, "null"], items: { type: string } }
+    as_of: { type: [string, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  NEWS_HEADLINES_GENERAL:
+    endpoint: /v1/headlines
+    input:
+      topic: { from: topic }
+      question: { from: question }
+    output:
+      topic: { path: topic }
+      headlines: { path: headlines }
+      urls: { path: urls }
+      window: { path: window }
+      top_headline: { path: top_headline }

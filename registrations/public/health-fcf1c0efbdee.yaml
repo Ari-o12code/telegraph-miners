@@ -1,0 +1,80 @@
+version: "1"
+kind: miner
+slug: plain-api-health
+protocol: generic
+name: Plain API Health
+description: >-
+  Whether an API is healthy, degraded or down, with its status code, response time and whether the body is valid JSON. Reads the owner's status page and open incidents for about 50 companies, and judges error rates and latency given in the question.
+base_url: https://miner-health.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/health
+    external_path: /v1/health
+    method: GET
+    description: The health of one API, from a live call and its owner's status page.
+    intents: [API_HEALTH_CHECK_GENERAL]
+    params:
+      query:
+        required:
+          - name: api
+            type: string
+            intents: ["*"]
+            description: The address or the name of the API to check, such as https://api.github.com or Stripe API, or the figures or the result of a check to judge.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [API_HEALTH_CHECK_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [api]
+  properties:
+    api:
+      type: string
+      description: The address or the name of the API to check, such as https://api.github.com or Stripe API, or the figures or the result of a check to judge.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    healthy: { type: [boolean, "null"] }
+    status: { type: [string, "null"] }
+    api: { type: [string, "null"] }
+    status_code: { type: [integer, "null"] }
+    latency_ms: { type: [number, "null"] }
+    valid_json: { type: [boolean, "null"] }
+    error_rate_pct: { type: [number, "null"] }
+    content_type: { type: [string, "null"] }
+    status_page: { type: [string, "null"] }
+    incidents: { type: [array, "null"], items: { type: string } }
+    checked_at: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  API_HEALTH_CHECK_GENERAL:
+    endpoint: /v1/health
+    input:
+      api: { from: api }
+      question: { from: question }
+    output:
+      healthy: { path: healthy }
+      status: { path: status }
+      api: { path: api }
+      status_code: { path: status_code }
+      latency_ms: { path: latency_ms }
+      valid_json: { path: valid_json }
+      checked_at: { path: checked_at }
