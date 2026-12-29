@@ -33,7 +33,7 @@ const pad = (value) => value.toString(16).padStart(64, "0");
 export const yearly = (perSecond) => Math.expm1(YEAR * Math.log1p(perSecond));
 
 function checkAsset(result, wanted, chain) {
-  if (!sameSymbol(readSymbol(result), wanted)) throw unavailable(`The ${wanted} contract I know on ${chain.name} no longer answers to that name, so I won't use it.`);
+  if (!sameSymbol(readSymbol(result), wanted.replace(/\.E$/, ""))) throw unavailable(`The ${wanted} contract I know on ${chain.name} no longer answers to that name, so I won't use it.`);
 }
 
 async function aave(project, key, chain, asset) {
