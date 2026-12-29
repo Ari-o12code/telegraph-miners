@@ -386,4 +386,13 @@ export const FRESH = [
     ["https://api.github.com", "Is the GitHub API down?", /^No, api\.github\.com is healthy\. It answered HTTP 200 OK in \d+ ms.*valid JSON.*GitHub's status page/], ["https://api.openai.com/v1/models", "", /HTTP 401 Unauthorized.*wants a key/],
     ["checkout", "12 of 1,000 calls to the checkout API failed. Is that healthy?", /^No, it is degraded.*1\.2% of calls failed/],
   ].map(([api, question, pattern]) => ["health", "/v1/health", { api, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["8.8.8.8", "", "United States"], ["1.1.1.1", "Where is 1.1.1.1 located?", ""], ["102.89.23.4", "Which country is 102.89.23.4 in?", "Nigeria"], ["185.220.101.1", "What city and ISP does 185.220.101.1 belong to?", "Germany"], ["2606:4700:4700::1111", "Locate 2606:4700:4700::1111", ""], ["2001:4860:4860::8888", "", "United States"],
+    ["81.2.69.142", "Geolocate the IP 81.2.69.142", "United Kingdom"], ["133.130.96.1", "", "Japan"], ["200.147.3.157", "Country of 200.147.3.157?", "Brazil"], ["41.184.0.1", "", "Nigeria"], ["139.130.4.5", "Which country hosts 139.130.4.5?", "Australia"], ["196.25.1.1", "", "South Africa"], ["91.198.174.192", "Where is the server at 91.198.174.192?", "Netherlands"],
+    ["212.58.244.70", "", "United Kingdom"], ["103.21.244.0", "", ""], ["58.27.130.1", "", "Pakistan"], ["the DNS server", "What country is 77.88.8.8 in?", "Russia"], ["193.0.6.139", "", "Netherlands"], ["115.240.90.163", "", "India"], ["213.186.33.5", "", "France"],
+  ].map(([ip, question, wanted]) => ["addresses", "/v1/locate", { ip, ...(question ? { question } : {}) }, "country", (value) => typeof value === "string" && value.includes(wanted)]),
+  ...[
+    ["8.8.8.8", "Is 8.8.8.8 in Germany?", /^No, 8\.8\.8\.8 is in the United States, near Mountain View, California\. The network is Google LLC \(AS15169\)/], ["102.89.23.4", "Is 102.89.23.4 a Nigerian address, located in Nigeria?", /^Yes, .*Nigeria, near Lagos/], ["192.168.1.20", "Where is 192.168.1.20?", /no location: it is a private address/],
+    ["999.1.2.3", "Locate 999.1.2.3", /not a valid IP address/], ["9.9.9.9 and 8.8.8.8", "Are 9.9.9.9 and 8.8.8.8 in the same country?", /^(?:Yes|No)\. 9\.9\.9\.9 is in .*; 8\.8\.8\.8 is in /], ["wikipedia.org", "Where is wikipedia.org hosted?", /^wikipedia\.org resolves to [\d.]+\. /], ["203.0.113.7", "", /set aside for examples/],
+  ].map(([ip, question, pattern]) => ["addresses", "/v1/locate", { ip, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
 ];
