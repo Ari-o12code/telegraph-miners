@@ -22135,7 +22135,7 @@ Italian Space Agency|200:||Rome, Metropolitan City of Rome, Italy|1988|national 
 Micro-Star International|18000:|electronics industry|Zhonghe District, Taiwan|1986|Taiwanese electronics company
 European Food Safety Authority|435:2019||Parma, Province of Parma, Italy|2002|agency of the European Union
 China National Petroleum Corporation|985155:2025|petroleum industry|Dongcheng District, Beijing, China|1988|Chinese state-owned oil and gas corporation
-Church of Norway|1863:2026|Activities of religious organisations|Oslo Municipality, Norway|1537|Evangelical-Lutheran denomination in Norway
+Church of Norway|1863:2026|Activities of religious organisations|Oslo, Norway|1537|Evangelical-Lutheran denomination in Norway
 Tissot||horology|Le Locle, Canton of Neuchâtel, Switzerland|1853|Swiss watch manufacturer
 BHP Group|40863:2026|mining, mining industry, metal industry|Melbourne, Victoria, Australia|2001|Australian multinational mining and metals company
 Electronic Frontier Foundation|79:2017||San Francisco, California, United States|1990|Electronic Frontier Foundation Inc
@@ -22160,7 +22160,7 @@ Rakuten Group, Inc.|9885:2024|Internet industry|Tamagawa, Setagaya, Japan|1997|J
 SAIC Motor|215999:2022|automotive industry|Shanghai, China|1984|Chinese state-owned automotive company
 United Aircraft Corporation||aircraft industry, aviation|Moscow, Russia|2006|public joint-stock company uniting the largest aircraft building enterprises of Russia
 Dongfeng Motor Corporation|161377:2012|automotive industry|Wuhan, Hubei, China|1969|Chinese state-owned automobile manufacturer
-Stockholm International Peace Research Institute|55:||Solna Municipality, Sweden|1966|Swedish research institute
+Stockholm International Peace Research Institute|55:||Solna, Sweden|1966|Swedish research institute
 Hard Rock Cafe||hospitality industry, gambling industry|Davie, Florida, United States|1971|American chain of restaurants
 Sky Group||media industry|Isleworth, London Borough of Hounslow, United Kingdom|1990|British media and telecommunications conglomerate
 Kyoto Animation|180:2022|anime, video game industry, anime industry|Uji, Kyoto Prefecture, Japan|1981|Japanese animation studio
@@ -22261,7 +22261,7 @@ Boucheron||manufacturing of jewelry and costume jew|Paris, Grand Paris, France|1
 Searchlight Pictures||film industry|Los Angeles, California, United States|1994|American film distribution company
 Bic|14934:2025|wholesale trade (business-to-business) o|Clichy, Hauts-de-Seine, France|1945|French manufacturing company
 Häagen-Dazs||food industry|Oakland, California, United States|1961|American ice cream company
-European Centre for Disease Prevention and Control|57000000:2020||Solna Municipality, Sweden|2004|agency of the European Union
+European Centre for Disease Prevention and Control|57000000:2020||Solna, Sweden|2004|agency of the European Union
 Riot Games|4200:2024|video game industry, software development, International Standard Industrial Classi|California, United States|2006|American video game developer
 Singer Corporation||industrial manufacturing, electronics industry|Singer Building, Broadway, United States|1851|American manufacturer of sewing machines and Consumer Electronics
 Penguin Books||book publishing|London, Greater London, United Kingdom|1935|imprint of Penguine Random House
@@ -23409,13 +23409,13 @@ Nabisco||food processing|East Hanover, New Jersey, United States|1898|American s
 Sodexo|443536:2026||Issy-les-Moulineaux, Hauts-de-Seine, France|1966|French food services and facilities management company
 Russian Post|351753:2014|mail|Moscow, Russia|2003|national postal operator of Russia
 YouGov||opinion poll, market research|London, Greater London, United Kingdom|2000|international internet-based market research firm
-Statistics Sweden||research|Örebro Municipality, Sweden|1858|Swedish stats office and registration authority
+Statistics Sweden||research|Örebro, Sweden|1858|Swedish stats office and registration authority
 United International Pictures||film industry|London, Greater London, United Kingdom|1981|film distribution company
 Kobe Steel|38614:2026|iron and steel industry|Kōbe-shi, Hyōgo Prefecture, Japan|1905|Japanese steelmaker
 Winchester Repeating Arms Company||arms industry|New Haven, Connecticut, United States|1866|American maker of repeating firearms
 The Elders|21:2025||London, Greater London, United Kingdom|2007|association of outstanding former statesmen and women, peace activists, human rights activ
 Harman International Industries|39000:2025|electronics|Stamford, Connecticut, United States|1980|American electronics company
-Skanska|25900:2025|construction|Solna kommun, Sweden|1887|Swedish multinational construction and development company
+Skanska|25900:2025|construction|Solna, Sweden|1887|Swedish multinational construction and development company
 Royal Society for the Protection of Birds|2452:2026||The Lodge RSPB reserve, Bedfordshire, United Kingdom|1890|wildlife conservation organisation in the United Kingdom
 4A Games|200:2025|video game industry|Sliema, Malta|2006|video game development company
 Working Title Films||film production|London, Greater London, United Kingdom|1983|British film and television production company
@@ -23432,7 +23432,7 @@ Skechers|20100:2024|clothing industry|Manhattan Beach, California, United States
 Aéro-Club de France||sports club activities|Paris, Grand Paris, France|1898|oldest French associations of aviators
 Shutterstock|1274:2023|stock photography, production music, stock footage|New York City, New York, United States|2003|American stock photography, stock footage, stock music, and editing tools provider
 HiSilicon||electronics industry|Shanghai, China|1991|Chinese fabless semiconductor manufacturing company, fully owned by Huawei
-Nando's||fast food|Johannesburg, City of Johannesburg Metropolitan Munici, South Africa|1987|international casual dining restaurant chain originating in South Africa
+Nando's||fast food|Johannesburg, South Africa|1987|international casual dining restaurant chain originating in South Africa
 PEGATRON|48507:|computer industry, electronics industry|Taipei, Taiwan|2007|Taiwanese computers and electronics company
 Fairphone|129:2025|mobile phone, electronics industry|Amsterdam, Netherlands|2013|Dutch smartphone manufacturer
 Wanda Group|130000:|conglomerate|Beijing, China|1988|Chinese conglomerate
@@ -23563,7 +23563,7 @@ GAC Group||automotive industry|Guangzhou, Guangdong, China|1997|Chinese automake
 Kazan Helicopters||mechanical engineering|Kazan, Tatarstan, Russia|1933|helicopter manufacturer, located in Kazan
 Toto Ltd.||industrial manufacturing|Kokurakita-ku, Fukuoka Prefecture, Japan|1917|Japanese toilet and plumbing fixtures company
 Royal Canin||food industry|Aimargues, Gard, France|1968|dog and cat feed manufacturer
-MTN Group|14970:2025|telecommunications industry, mobile phone industry|Johannesburg, City of Johannesburg Metropolitan Munici, South Africa|1994|multinational telecommunications company based in South Africa
+MTN Group|14970:2025|telecommunications industry, mobile phone industry|Johannesburg, South Africa|1994|multinational telecommunications company based in South Africa
 Oversea-Chinese Banking Corporation|33000:2023|financial sector, financial services|OCBC Centre, Downtown Core, Singapore|1932|Singapore company
 Textron|34000:2024|automotive industry|Rhode Island, United States|1923|American industrial conglomerate
 Westpac|35236:2025|financial sector, economics of banking, financial services|Westpac Place, City of Sydney, Australia|1982|Australian bank and financial-services provider
@@ -23876,7 +23876,7 @@ Council of Economic Advisers||public sector|Eisenhower Executive Office Building
 Japan Post Bank|12800:2019|economics of banking|Chiyoda, Tokyo, Japan|2006|Japanese bank
 Key||video game industry|Osaka, Osaka Prefecture, Japan|1998|Japanese visual novel studio
 New York Academy of Sciences||higher education|New York City, New York, United States|1817|academy of sciences
-MySQL AB||software industry|Solna kommun, Sweden|2001|Swedish company
+MySQL AB||software industry|Solna, Sweden|2001|Swedish company
 MOS Burger||food service|ThinkPark Tower, Ōsaki, Japan|1972|company
 ibis Hotels||hotel industry|Issy-les-Moulineaux, Hauts-de-Seine, France|1974|hotel chain operated by Accor
 Cemex||construction materials industry|San Pedro Garza García, Mexico|1906|Mexican multinational company that manufactures and distributes cement, concrete and aggre
@@ -23927,7 +23927,7 @@ Sanoma Corporation|5017:2023|mass media|Sanomatalo, Helsinki, Finland|1999|media
 Kesko|14755:2025|retail|Kalasatama, Helsinki, Finland|1940|Finnish retailing conglomerate
 Naspers||e-commerce|Cape Town, City of Cape Town, South Africa|1915|South African multinational internet, technology and multimedia holding company
 The Vegan Society|72:2025||Birmingham, United Kingdom|1944|registered charity
-Vodacom|7746:2019|telecommunications industry|Midrand, City of Johannesburg Metropolitan Munici, South Africa|1994|South African telecommunications company
+Vodacom|7746:2019|telecommunications industry|Midrand, South Africa|1994|South African telecommunications company
 Sandvik|41447:2024|iron and steel industry|Stockholm, Sweden|1897|Swedish business enterprise
 National Fire Protection Association|626:||Quincy, Massachusetts, United States|1896|organization
 Latvijas Radio|293:2023|other telecommunications activities, advertising, sound recording and music publishing act|Rīga, Latvia|1925|public radio broadcaster in Latvia
@@ -24030,7 +24030,7 @@ Lanxess|13200:2021|chemical industry|Cologne, Cologne Government Region, Germany
 SodaStream||beverage industry|Kfar Saba, Petah Tikva (sub-district), Israel|1903|maker of a consumer home carbonation products
 GlobalFoundries|14000:2025|semiconductor industry|Malta, United States|2008|multinational semiconductor company
 SIG Group|9700:2025|industrial manufacturing|Neuhausen am Rheinfall, Switzerland|1853|Swiss packaging company made firearms until 2000
-Alfa Laval|17883:2021|industrial manufacturing|Lund Municipality, Sweden|1883|Swedish manufacturing company
+Alfa Laval|17883:2021|industrial manufacturing|Lund, Sweden|1883|Swedish manufacturing company
 C. Bechstein Pianofortefabrik|360:|industry, manufacture of musical instruments|Berlin, Germany|1853|company
 Petrof|161:2023|musical instrument manufacturing company|Hradec Králové, Kingdom of Bohemia, Czech Republic|1864|Czech piano manufacturer
 Erdinger|530:|brewing industry|Erding, Germany|1886|German brewery
@@ -24125,7 +24125,7 @@ Wicked Pictures||film production, pornography industry|Canoga Park, Los Angeles,
 Valero Energy|9811:2025|petroleum industry|San Antonio, Texas, United States|1980|American petroleum company
 Tamiya Corporation||industrial manufacturing, game industry|Shizuoka, Shizuoka Prefecture, Japan|1946|Japanese manufacturing company
 Harman Kardon||electronics|Stamford, Connecticut, United States|1953|US audio equipment manufacturer and retail chain
-ICA AB|24000:|retail|Solna kommun, Sweden|1938|Swedish food retailer
+ICA AB|24000:|retail|Solna, Sweden|1938|Swedish food retailer
 ENEOS|13290:2007|petroleum industry|JX Building, Ōtemachi, Japan|1888|oil companies of Japan
 P.A. Works|98:2017|anime industry, video game industry|Nanto, Toyama Prefecture, Japan|2000|Japanese animation studio
 Viasna Human Rights Centre||international activities|Minsk, Belarus|1996|Belarusian human rights organization
@@ -24365,7 +24365,7 @@ ECCO|21712:2021|retail, wholesale, footwear industry|Bredebro, Denmark|1963|shoe
 Westvleteren Brewery||brewing industry|Vleteren, Arrondissement of Ypres, Belgium|1838|brewery in Vleteren, Belgium
 The Trevor Project|718:2024||West Hollywood, United States|1998|American LGBTQ support organisation
 Mendeley||information technology|London, Greater London, United Kingdom|2007|reference management software product of Elsevier
-Pipistrel|250:2020|aerospace industry|Ajdovščina Municipality, Socialist Republic of Slovenia, Slovenia|1987|Slovenian aircraft manufacturer
+Pipistrel|250:2020|aerospace industry|Ajdovščina, Socialist Republic of Slovenia, Slovenia|1987|Slovenian aircraft manufacturer
 Nasdaq Riga|9:2022|administration of financial markets, security and commodity contracts brokera|Rīga, Latvia|1993|Latvian stock exchange and regulated market operator
 Paradores de Turismo|5261:2025|tourism industry|Madrid, Community of Madrid, Spain|1928|Spanish hotel chain
 TEAC Corporation|1046:2015|electronics|Tokyo, Japan|1953|company
@@ -24471,7 +24471,7 @@ Krka|12810:2024||Novo Mesto, Slovenia|1954|pharmaceutical company from Slovenia
 Grünenthal GmbH|4400:2023|pharmaceutical industry|Aachen, Aachen cities region, Germany|1946|German pharmaceutical company
 Rogers Communications|25000:2025|telecommunications industry, mobile phone industry|Toronto, Ontario, Canada|1960|Canadian telecommunications company
 Repco||automotive industry|Rowville, Victoria, Australia|1920|Australian automotive engineering/retailer company
-Zentropa||film production|Hvidovre Municipality, Capital Region of Denmark, Denmark|1992|Danish film company
+Zentropa||film production|Hvidovre, Capital Region of Denmark, Denmark|1992|Danish film company
 2015, Inc.||video game industry|Tulsa, Oklahoma, United States|1997|American video game developer
 Timocom||transport, freight exchange|Erkrath, Germany|1997|German IT and freight technology company
 Zott||food industry|Mertingen, Donau-Ries, Germany|1926|German dairy company
@@ -24940,7 +24940,7 @@ Hindustan Petroleum|8154:2024|petroleum industry|Mumbai, Mumbai City district, I
 Alps Alpine|42053:2017|electronics|Ota, Tokyo, Japan|1948|company
 Hess Corporation|1797:2024|petroleum industry, manufacture of refined petroleum product|New York City, New York, United States|1919|American global energy company
 Evil Angel||film production, pornography industry|Van Nuys, California, United States|1989|American pornographic film studio
-Eskom|42030:2026|energy industry|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1923|electricity utility in South Africa
+Eskom|42030:2026|energy industry|Sandton, South Africa|1923|electricity utility in South Africa
 Gerdau|27371:2023|metal industry, iron and steel industry|Porto Alegre, Rio Grande do Sul, Brazil|1901|company
 Sumitomo Rubber Industries|36650:2018|automotive industry|Chūō-ku, Kobe, Japan|1909|Japanese rubber company
 Statkraft AS|7000:2025|renewable energy, energy industry|Oslo, Norway|1895|Norwegian renewable energy company
@@ -25189,7 +25189,7 @@ Lamy|353:2018||Heidelberg, Karlsruhe Government Region, Germany|1930|German manu
 Silicon Power||electronics, information technology|Taipei, Taiwan|2003|international brand and a Taiwan-based manufacturer of flash memory products
 Arena||textile industry|Tolentino, Province of Macerata, Italy|1973|Italian Swimwear and sports goods company
 Thermo Fisher Scientific|125000:2025|biotechnology industry|Waltham, Massachusetts, United States|2006|multinational company providing scientific instrumentation
-Norwegian International Film Festival||support activities to performing arts|Haugesund Municipality, Rogaland, Norway|1973|annual film festival held in Haugesund, Norway
+Norwegian International Film Festival||support activities to performing arts|Haugesund, Rogaland, Norway|1973|annual film festival held in Haugesund, Norway
 Fiji Water||bottling company|Los Angeles, California, United States|1996|brand of bottled water derived, bottled, and shipped from Fiji
 Orient Overseas Container Line||water transport|Harbour Centre, China|1947|company
 Reliance Communications||telecommunications industry, mobile phone industry|Navi Mumbai, Thane district, India|2004|Indian telecommunications company
@@ -25318,7 +25318,7 @@ PIMCO|3195:|financial services|Newport Beach, California, United States|1971|inv
 Alpha TV||journalism, media industry, broadcasting|Kifisia, Greece|1996|Greek free-to-air channel
 Academic Press||publishing|New York City, New York, United States|1941|American academic publisher (1942-)
 Phillips 66|12600:|petroleum industry, downstream|Westchase, Florida, United States|1927|American energy and logistics company
-Kverneland Group||agricultural machinery industry|Klepp Municipality, Rogaland, Norway|1879|international company
+Kverneland Group||agricultural machinery industry|Klepp, Rogaland, Norway|1879|international company
 Ninja Theory|120:2020|video game industry|Cambridge, United Kingdom|2000|video game development studio based in Cambridge, England, United Kingdom
 Marantz||electronics|Kawasaki, Kanagawa Prefecture, Japan|1952|Japanese audio company
 Klasky Csupo|81:2023|film industry|Los Angeles, California, United States|1982|animation studio
@@ -25474,7 +25474,7 @@ M-1 Global||mixed martial arts, promoter|Saint Petersburg, Russia|1997|company
 TVNorge|96:2026||Oslo, Norway|1988|Norwegian television station
 Zotac||microelectronics, computer hardware industry|Hong Kong, China|2006|Chinese computer hardware company
 Enoshima Electric Railway||tram, transit bus|Katasekaigan, Fujisawa, Japan|1926|railway company in Kanagawa Prefecture, Japan
-Ávvir|27:2026|publishing of newspapers|Karasjok Municipality, Finnmark, Norway|2008|Northern Sámi-language newspaper
+Ávvir|27:2026|publishing of newspapers|Karasjok, Finnmark, Norway|2008|Northern Sámi-language newspaper
 Producers Guild of America|42:2017|business and professional associations, |Los Angeles, California, United States|1962|trade association in the United States
 Les Éditions de Minuit||publishing, book publishing|Paris, Grand Paris, France|1941|French publishing company based in Paris
 Evoke plc|10617:2025|gambling industry|Gibraltar, United Kingdom|1997|international sports betting and gambling company
@@ -25729,7 +25729,7 @@ Metropolitan Bank and Trust Company|13150:2019|economics of banking, financial s
 Minarelli||automotive industry|Calderara di Reno, Metropolitan City of Bologna, Italy|1956|Italian motorcycle engine manufacturer which was founded by Vittorio Minarelli
 Éditions Albin Michel||book publishing|14th arrondissement of Paris, Paris, France|1900|French book publisher, founded in 1900
 Vallourec|17000:2022|activities of head offices|Meudon, Hauts-de-Seine, France|1957|multinational manufacturing company headquartered in Boulogne-Billancourt, Paris, France
-Tula Arms Plant|3634:2023|arms industry|Тула, Municipal Formation of the City of Tula, Russia|1712|Russian weapons manufacturer.
+Tula Arms Plant|3634:2023|arms industry|Тула, Russia|1712|Russian weapons manufacturer.
 Amanita Design|30:2024|video game industry|Brno, Czech Republic|2003|video game developer
 Soltam Systems||arms industry, kitchenware|Yokneam Illit, Jezreel Subdistrict, Israel|1950|arms manufacturing company based in Israel
 Lebara Group||telecommunications, telecommunications industry|London, Greater London, United Kingdom|2001|British telecommunications company
@@ -25737,7 +25737,7 @@ NVPI||music industry|Amsterdam, Netherlands|1973|Netherlands recording industry 
 Kharkiv Tractor Plant|1000:1930|manufacture of machinery and equipment|Heroes of Kharkiv Avenue, Kharkiv, Ukraine|1931|Factory in Ukraine
 The Canadian Press||news media|Toronto, Ontario, Canada|1917|Canadian private news agency established in 1917
 Valio|4288:2025|dairy|Pitäjänmäki industrial area, Helsinki, Finland|1905|Finnish dairy business
-Sevmash|30000:2020|shipbuilding|Severodvinsk, Municipal Formation of the City of Sever, Russia|1939|shipbuilding company in Severodvinsk, Russia
+Sevmash|30000:2020|shipbuilding|Severodvinsk, Russia|1939|shipbuilding company in Severodvinsk, Russia
 DoubleTree by Hilton||hospitality industry|McLean, Virginia, United States|1969|hotel brand by Hilton Worldwide
 Telesat||telecommunications industry|Ottawa, Ontario, Canada|1969|Canadian satellite communications company
 Consumers International|16:2025||London, Greater London, United Kingdom|1960|United Nations body for consumer protection
@@ -26453,7 +26453,7 @@ Element Skateboards||retail|Atlanta, Georgia, United States|1992|company
 Cold Stone Creamery||ice cream parlor|Scottsdale, Arizona, United States|1988|Restaurant
 FTSE Group||finance|London, Greater London, United Kingdom|1995|British provider of stock market indices
 Ryukyu Air Commuter||aviation|Naha Bus Terminal, Izumizaki, Japan|1985|Japanese Airline
-DStv||subscription television|Randburg, City of Johannesburg Metropolitan Munici, South Africa|1986|Satellite television service in Africa
+DStv||subscription television|Randburg, South Africa|1986|Satellite television service in Africa
 DTAC||telecommunications industry, mobile phone industry|Bangkok, Thailand, Rattanakosin Kingdom|1989|Thai telecommunications company
 BharatBenz|1400:|automotive industry|Chennai, Chennai district, India|2011|Daimler Truck's subsidiary under Daimler India Commercial Vehicles
 Coles Supermarkets||retail|Melbourne, Victoria, Australia|1914|Australian supermarket chain
@@ -26537,7 +26537,7 @@ Birra Ichnusa||brewery|Assemini, Metropolitan City of Cagliari, Italy|1912|brand
 Powell's Books|500:2010|retail|Portland, Oregon, United States|1971|bookstore selling new and used books
 Landmark Worldwide|500:||San Francisco, California, United States|1991|company offering personal development programs
 National Laboratory of the Rockies|3675:||Golden, Colorado, United States|1977|United States national renewable energy laboratory
-KBP Instrument Design Bureau|8600:2015|arms industry|Tula, Municipal Formation of the City of Tula, Russia|1927|Russian defense company
+KBP Instrument Design Bureau|8600:2015|arms industry|Tula, Russia|1927|Russian defense company
 Focal-JMLab|300:|manufacture of consumer electronics|La Talaudière, Loire, France|1988|French manufacturer of high-end audio products
 Île-de-France Mobilités||public administration (supervision) of e|Paris, Grand Paris, France|2000|organization
 M5 Industries||research and development|San Francisco, California, United States|1997|special effects and movie prop company (until 2017), research and development company (201
@@ -26605,7 +26605,7 @@ World Steel Association||business and professional associations, |Brussels, Arro
 Signify|30819:2024|lighting|Eindhoven, North Brabant, Netherlands|2016|division of Philips manufacturing lights and related products
 IFC Films||cinematography|New York City, New York, United States|1999|American film distribution company
 The Jim Henson Company||film industry, entertainment industry|Hollywood, California, United States|1958|American entertainment company
-National Opera and Ballet||creative industries|Stolichna Municipality, Sofia City Province, Bulgaria|1908|Sofia, Bulgaria
+National Opera and Ballet||creative industries|Stolichna, Sofia City Province, Bulgaria|1908|Sofia, Bulgaria
 Birthright Israel|72:2025||Jerusalem, Palestine|1994|organization
 United Hatzalah|555:2025|emergency medical services|Jerusalem, Palestine|2006|free, volunteer-based emergency medical services (EMS) organization in Israel
 Tajikfilm||film industry|Dushanbe, Tajikistan|1930|Soviet and Tajik film studio
@@ -26623,7 +26623,7 @@ King of the Cage||mixed martial arts|Rancho Cucamonga, California, United States
 Liberty||retail|London, Greater London, United Kingdom|1875|department store in London, UK
 Mitsumi|36417:2015|electronics|Tokyo, Japan|1954|Japanese manufacturer of consumer electronic components
 La Presse||journalism|Montreal, Greater Montreal, Canada|1884|Canadian newspaper
-Select Sport|53:2024|textile industry, wholesale, sports industry|Glostrup Municipality, Capital Region of Denmark, Denmark|1947|Danish sports equipment manufacturer
+Select Sport|53:2024|textile industry, wholesale, sports industry|Glostrup, Capital Region of Denmark, Denmark|1947|Danish sports equipment manufacturer
 Europa Press||news media|Madrid, Community of Madrid, Spain|1953|Spanish news agency
 Atresmedia|2527:2019|media industry|San Sebastián de los Reyes, Community of Madrid, Spain|1989|Spanish media group
 Dangote Group|30000:|conglomerate, cement industry|Lagos, Lagos State, Nigeria|1981|Nigerian industrial conglomerate
@@ -26909,7 +26909,7 @@ Campaign for Real Ale|49:2024|brewing industry|St Albans, United Kingdom|1971|Br
 Ford of Britain|8500:|automotive industry|Brentwood, United Kingdom|1909|automotive manufacturing subsidiary of Ford Motor Company
 AVEVA|6500:2022|software industry|Cambridge, United Kingdom|1967|British software company
 Balfour Beatty|26000:2026|construction|London, Greater London, United Kingdom|1909|company
-Green Cargo|1900:|logistics|Solna Municipality, Sweden|2001|Swedish government-owned rail cargo company
+Green Cargo|1900:|logistics|Solna, Sweden|2001|Swedish government-owned rail cargo company
 Companhia Paulista de Trens Metropolitanos||public transport|São Paulo, Brazil|1992|Brazilian rail transport operator
 Pro Wrestling Noah||professional wrestling|Kanda-Misakichō, Chiyoda, Japan|2000|Japanese professional wrestling promotion
 Institut Henri Poincaré||research, Research and development in humanities a|5th arrondissement of Paris, Paris, France|1928|Institute in Mathematics and Theoretical Physics
@@ -26980,7 +26980,7 @@ DFDS|14121:2024|shipping line|Copenhagen, Capital Region of Denmark, Denmark|186
 Choice Hotels|1700:2024|hospitality industry|Rockville, Maryland, United States|1939|American hotel chain
 Stardust Promotion||entertainment industry|Shibuya, Tokyo, Japan|1979|Japanese talent agency
 Great Orchestra of Christmas Charity|51:2025|health|Warsaw, Masovian Voivodeship, Poland|1993|nonprofit organisation from Poland
-Denel||information technology, aerospace engineering|Centurion, City of Tshwane Metropolitan Municipalit, South Africa|1991|armaments manufacturer from South Africa
+Denel||information technology, aerospace engineering|Centurion, South Africa|1991|armaments manufacturer from South Africa
 Folli Follie||retail|Athens, Achaea, Greece|1982|Greek jewelry company
 FEMSA||brewing industry|Monterrey, Mexico|1890|Mexican multinational beverage and retail company
 Vicat|7369:2010|manufacture of cement, lime and plaster|L'Isle-d'Abeau, Isère, France|1900|French manufacturer of cement and ready-mix concrete
@@ -27017,7 +27017,7 @@ Subsea 7|14000:|energy industry, water transport|London Borough of Sutton, Great
 TAV Airports Holding||fixed-base operator|İstanbul, Istanbul Province, Turkey|1997|airport Operator
 Sahara India Pariwar||conglomerate|Samastipur, Samastipur district, India|1978|Indian conglomerate
 Lulu Press, Inc.||self-publishing|Raleigh, North Carolina, United States|2002|company offering self-publishing, printing, and distribution services
-Fritz Hansen|310:|furniture industry|Allerød Municipality, Capital Region of Denmark, Denmark|1872|Danish furniture design company
+Fritz Hansen|310:|furniture industry|Allerød, Capital Region of Denmark, Denmark|1872|Danish furniture design company
 Harbin Brewery||brewing industry|Harbin, Heilongjiang, China|1900|trademark
 Reach plc||publishing|One Canada Square, Isle of Dogs, United Kingdom|1903|British newspaper, magazine and digital publisher headquartered in Canary Wharf, London
 Philippine National Railways||rail transport|Manila, Metro Manila, Philippines|1946|government-owned rail transport company in the Philippines
@@ -27147,7 +27147,7 @@ Cyta|2287:2022|telecommunications industry, mobile phone industry|Nicosia, Cypru
 Air Force Research Laboratory|12500:2026||Wright-Patterson Air Force Base, Ohio, United States|1997|scientific research organization operated by the United States Air Force
 IDBI Bank|19108:2026|economics of banking, financial services, financial sector|Mumbai, Mumbai City district, India|1964|Indian private sector bank
 Coutts|2296:2024|private banking|Strand, City of Westminster, United Kingdom|1692|private bank and a wealth manager
-Preus Museum|28:2026|museums activities|Horten Municipality, Vestfold, Norway|1995|heritage institution
+Preus Museum|28:2026|museums activities|Horten, Vestfold, Norway|1995|heritage institution
 Eurosam||aerospace industry, engineering, technical studies|Paris, Grand Paris, France|1989|European manufacturer of anti-air missiles
 Pomellato||jewelry|Milan, Metropolitan City of Milan, Italy|1967|Italian jewelry company
 Belneftekhim|1997:1997|chemical industry|Minsk, Belarus|1997|Belarusian state association of petrochemical companies
@@ -27392,7 +27392,7 @@ Lian Li Industrial|153:|computer industry|基隆市, Taiwan|1983|Taiwanese compu
 Xella|4351:2024|building materials trade|Duisburg, Düsseldorf Government Region, Germany|2002|company
 Portuguese Investment Bank|4354:2025|economics of banking|Porto, Portugal|1981|Portugal banking institution
 DPD||logistics, transport industry|Aschaffenburg, Lower Franconia, Germany|2015|former international package delivery company
-AngloGold Ashanti|70000:2020|mining|Johannesburg, City of Johannesburg Metropolitan Munici, South Africa|2004|company
+AngloGold Ashanti|70000:2020|mining|Johannesburg, South Africa|2004|company
 G Data CyberDefense|500:2021|software industry, computer security|Bochum, Arnsberg Government Region, Germany|1985|German multinational cybersecurity and anti-virus provider
 Ubisoft Kyiv||video game industry|Kyiv, Ukraine|2008|Ukrainian video game development company
 Franziskaner-Brauerei||brewing industry|Munich, Upper Bavaria, Germany||Munich brewery
@@ -27418,7 +27418,7 @@ Chugai Pharmaceutical Co.|6872:||Tokyo, Japan|1925|Switzerland company in Japan
 The Hong Kong and China Gas Company Limited|2495:2020|petroleum industry|Hong Kong, China|1862|company in Hong Kong
 DB Schenker|75800:2019|logistics|Frankfurt, Darmstadt Government Region, Germany|2007|a subsidiary of the Danish logistics company DSV
 Heraeus|15115:2025|chemical industry, metal industry|Hanau, Darmstadt Government Region, Germany|1851|company in Hanau, Germany
-NCC|11800:2024|construction company|Solna Municipality, Sweden|1988|Swedish construction company
+NCC|11800:2024|construction company|Solna, Sweden|1988|Swedish construction company
 Swedish National Heritage Board|220:2016||Visby, Region Gotland, Sweden|1630|Swedish government agency for cultural heritage
 Futaba Corporation|5007:2019|electronics|Mobara, Chiba Prefecture, Japan|1948|company
 WEG Industries|40000:2026|industrial engineering|Jaraguá do Sul, Santa Catarina, Brazil|1961|company
@@ -27426,7 +27426,7 @@ Hanwha Aerospace|3704:2024|arms industry, aerospace industry|Changwon, South Gye
 Proximus Group|12560:2025|telecommunications industry, mobile phone industry|Brussels metropolitan area, Belgium|1930|Belgian telecommunication company
 Bentley Systems|5800:2025|software industry|Exton, West Whiteland Township, United States|1984|software company for CAD-Design
 MinebeaMitsumi|54768:||Tokyo, Japan|1951|Japanese public company
-Brunstad Christian Church|11:2026|Activities of religious organisations|Moss Municipality, Østfold, Norway|1898|Norwegian Christian denomination (1898-)
+Brunstad Christian Church|11:2026|Activities of religious organisations|Moss, Østfold, Norway|1898|Norwegian Christian denomination (1898-)
 Radeberger Brewery||brewery, brewing industry|Radeberg, Germany|1872|brewery
 Anshan Iron & Steel Group Corporation||iron and steel industry|Anshan, Liaoning, China|1948|company
 SolarWorld Industries|3034:2016|photovoltaics|Bonn, Cologne Government Region, Germany|1998|Photovoltaic Company
@@ -27653,7 +27653,7 @@ CVS Pharmacy||retail|Woonsocket, Rhode Island, United States|1963|U.S. pharmacy 
 Industrial Union of Donbas||mechanical engineering, iron and steel industry|Donetsk, Donetsk urban hromada, Ukraine|1995|Ukrainian corporation
 De Bijenkorf||retail|Amsterdam, Netherlands|1870|chain of department stores in the Netherlands
 SBM Offshore|6200:|petroleum industry, vehicle construction|Schiedam, South Holland, Netherlands|1965|global group of companies selling systems and services to the offshore oil and gas industr
-Polar Park|20:2026|botanical and zoological gardens and nat|Bardu Municipality, Troms, Norway|1994|zoo in Norway
+Polar Park|20:2026|botanical and zoological gardens and nat|Bardu, Troms, Norway|1994|zoo in Norway
 Transport for Athens||public transport|Athens, Greece|1993|public transit network in the Athens Urban Area and the Athens Metropolitan Area
 National Youth Theatre|48:2026||Camden Town, London Borough of Camden, United Kingdom|1956|registered charity organization in London
 Ogilvy|17500:2022|marketing, advertising, public relations|New York City, New York, United States|1948|advertising agency
@@ -28319,7 +28319,7 @@ Remote Control Productions||music industry|Santa Monica, California, United Stat
 Tempo Beverages Ltd||brewing industry|Netanya, Sub-district Hasharon, Israel|1952|Israeli brewer
 Shoprite|175280:2026|retail|Brackenfell, City of Cape Town, South Africa|1979|Africa's largest food retailer
 Vyrus||automotive industry|Coriano, Province of Rimini, Italy|2001|Italian motorcycle manufacturer
-Danish Audiophile Loudspeaker Industries||consumer electronics industry|Nørager Municipality, Denmark|1983|Danish loudspeaker manufacturer
+Danish Audiophile Loudspeaker Industries||consumer electronics industry|Nørager, Denmark|1983|Danish loudspeaker manufacturer
 Plant-for-the-Planet|47:2025||Bavaria, Germany|2007|organization
 Wavin||industrial manufacturing|Zwolle, Overijssel, Netherlands|1955|company in Zwolle, Netherlands
 Riso Kagaku Corporation||electronics|Tokyo, Japan|1946|Japanese corporation
@@ -28339,7 +28339,7 @@ Moscow Mathematical Society||higher education|Moscow, Russia|1864|mathematical s
 Bollinger||fabrication of effervescent wines|Aÿ-Champagne, Marne, France|1829|winery in Ay, France
 Patrick||textile industry|Oudenaarde, Arrondissement of Oudenaarde, Belgium|1892|sportswear company
 UNStudio||architecture|Amsterdam, Netherlands|1988|Dutch architectural firm
-Ulstein Group|14:2026|shipbuilding|Ulstein Municipality, Møre og Romsdal, Norway|1917|group of companies that focus on various marine-related industries
+Ulstein Group|14:2026|shipbuilding|Ulstein, Møre og Romsdal, Norway|1917|group of companies that focus on various marine-related industries
 Naviera Armas||water transport|Las Palmas, Spain|1941|shipping company of Canarian origin
 Eagle Rock Entertainment||phonographic industry|London, Greater London, United Kingdom|1997|UK media company London-based producer and distributor of music films and programming for 
 Marzocchi||motorcycle industry|Zola Predosa, Metropolitan City of Bologna, Italy|1949|Italian firm
@@ -28351,7 +28351,7 @@ Paramount Networks EMEAA||television|Madrid, Community of Madrid, Spain|1987|Eur
 Taylor Guitars||Musical Instrument Manufacturing|El Cajon, California, United States|1974|American guitar manufacturer
 On2 Technologies||software industry|New York City, New York, United States|1992|American video technology company
 Société de transport de Montréal||public transport|Place Bonaventure, Montreal, Canada|1861|public transportation organization in Montreal
-Telkom|9877:2024|telecommunications industry|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa|1991|telecommunications provider in South Africa
+Telkom|9877:2024|telecommunications industry|Pretoria, South Africa|1991|telecommunications provider in South Africa
 Tata Teleservices||telecommunications industry|Mumbai, Mumbai City district, India|1996|Indian telecommunications company
 Ellesse||sportswear|Perugia, province of Perugia, Italy|1959|Italian sports apparel company
 FactSet|12800:2025|software industry|Norwalk, California, United States|1978|American financial data company
@@ -28374,7 +28374,7 @@ Smiths Group|16000:2026|aerospace industry, vehicle construction, Precision engi
 Sanyo Electric Railway||rail transport|Nagata-ku, Kobe, Japan|1933|Japanese railway company
 IB3||television|Santa Ponça, Calvià, Spain|2005|publicly funded Balearic television station
 Lord & Taylor||retail|New York City, New York, United States|1826|American luxury department store
-Nedbank||economics of banking, financial services, financial sector|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1888|financial services group located in Africa
+Nedbank||economics of banking, financial services, financial sector|Sandton, South Africa|1888|financial services group located in Africa
 Syco Entertainment||phonographic industry, entertainment industry|London, Greater London, United Kingdom|2002|British entertainment company
 Orange Morocco|1280:|internet service provider, telecommunications industry, mobile phone industry|Casablanca, Casablanca Prefecture, Morocco|1999|Internet provider and mobile network
 Meteorological Service of New Zealand|216:||Wellington, New Zealand|1992|meteorological service of New Zealand
@@ -28382,7 +28382,7 @@ Walla! Communications Ltd||telecommunications industry, media industry|Walla! Ho
 Napapijri||retail|Stabio, Stabio Subdistrict, Switzerland|1987|Italian clothing brand
 Ubisoft Milan||video game industry|Milan, Metropolitan City of Milan, Italy|1998|Italian video game development company
 Royal Aeronautical Society|60:2025||4 Hamilton Place, City of Westminster, United Kingdom|1866|British-founded multidisciplinary professional institution dedicated to the global aerospa
-Demant A/S|22000:2024|health care, audioprothesist|Egedal Municipality, Capital Region of Denmark, Denmark|1904|medical equipment production company
+Demant A/S|22000:2024|health care, audioprothesist|Egedal, Capital Region of Denmark, Denmark|1904|medical equipment production company
 Grado Labs||audio electronics|Brooklyn, New York, United States|1953|Headphone and audio equipment manufacturer
 SOR Libchavy|739:2020|bus manufacturing|Libchavy, Czech Republic|1991|Czech manufacturer of buses for urban, intercity and tourist uses, and trolleybuses
 Thomas Built Buses||automotive industry|High Point, North Carolina, United States|1972|American bus manufacturer
@@ -28457,7 +28457,7 @@ Public Company Accounting Oversight Board||accounting|Washington, D.C., United S
 Post of North Macedonia||mail|Central Skopje Post Office, Skopje, North Macedonia|1992|national postal operator of North Macedonia
 Makedonski Telekom||telecommunications|Skopje, City of Skopje, North Macedonia|1997|Macedonian telecommunications company
 Bial||pharmaceutical industry|Trofa, Portugal|1924|pharmaceutical company
-Holmenkollen Ski Festival|5:2026|support activities to performing arts|Oslo Municipality, Norway|1892|annual Nordic skiing competitions in Holmenkollen outside Oslo, Norway
+Holmenkollen Ski Festival|5:2026|support activities to performing arts|Oslo, Norway|1892|annual Nordic skiing competitions in Holmenkollen outside Oslo, Norway
 M&T Bank|21839:2025|financial services, economics of banking, financial sector|Buffalo, New York, United States|1856|American bank holding company
 United States Rubber Company||industrial manufacturing|Naugatuck, Connecticut, United States|1892|American manufacturer of tires and other synthetic rubber-related products
 National-Report||music industry|Colombia|2009|Colombian music chart publisher
@@ -28784,7 +28784,7 @@ Actelion||pharmaceutical industry|Allschwil, Switzerland|1997|Subsidiary of John
 Cryptic Studios||video game industry|Los Gatos, California, United States|2000|video game developing company
 Amica S.A.|3020:2018|manufacture of machinery and equipment|Wronki, gmina Wronki, Poland|1945|public company
 Steelcase||industrial manufacturing|Grand Rapids, Michigan, United States|1912|company
-Sappi||pulp and paper industry|Johannesburg, City of Johannesburg Metropolitan Munici, South Africa|1936|global pulp and paper company
+Sappi||pulp and paper industry|Johannesburg, South Africa|1936|global pulp and paper company
 Amati Kraslice|100:|musical instrument manufacturing company|Kraslice, Czech Republic|1945|Czech musical instrument manufacturer
 Fielmann|23412:2023|retail, online shop, optometry|Hamburg, Germany|1972|German multinational optician and eyewear retail chain
 Ambu|4500:2022|health care|Ballerup, Denmark|1937|company
@@ -29047,7 +29047,7 @@ Hellenic Statistical Authority|625:||Piraeus, Greece|2010|Greece's principal gov
 Yesh Din|16:2024||Tel Aviv, Israel|2005|Israeli human rights organization
 Doğuş Holding||conglomerate|Istanbul, Istanbul Province, Turkey|1951|Turkish stock company based in Istanbul
 Gerber Legendary Blades||industrial manufacturing|Tigard, Oregon, United States|1939|maker of consumer knives, multi tools and other tools headquartered in Tigard, Oregon
-Fædrelandsvennen|95:2024||Kristiansand Municipality, Agder, Norway|1875|newspaper
+Fædrelandsvennen|95:2024||Kristiansand, Agder, Norway|1875|newspaper
 National Railway Company of the Congo||rail transport|Lubumbashi, Haut-Katanga Province, Democratic Republic of the Congo|1889|National railway company for the inland railways of the Democratic Republic of the Congo
 Grand Central Railway||public transport|Sunderland, United Kingdom|2000|open-access train operating company in the United Kingdom
 Inchcape plc|16000:2026|automotive industry|London, Greater London, United Kingdom|1847|company
@@ -29088,7 +29088,7 @@ Korn Ferry|8198:2020|professional service, employment services industry|Frankfur
 System 3||video game industry|London, Greater London, United Kingdom|1981|British video game developer and publisher
 Spanish Episcopal Conference||religious congregations and associations|Spanish Episcopal Conference headquarter, Madrid, Spain|1966|A permanent body that brings together all the bishops of Spain (both Latin and Eastern Rit
 Basque Studies Society||Prospection|Basque Studies Society, San Sebastián, Spain|1918|scientific-cultural institution created in 1918
-Gustavsberg porcelain|600:||Värmdö Municipality, Sweden|1825|porcelain factory in Sweden
+Gustavsberg porcelain|600:||Värmdö, Sweden|1825|porcelain factory in Sweden
 Marcegaglia|6500:|iron and steel industry|Gazoldo degli Ippoliti, Province of Mantua, Italy|1959|Italian company
 Pelephone||telecommunications industry, mobile phone industry|Petah Tikva, Gush Dan, Israel|1986|mobile network operator in Israel
 Helibras|452:|aerospace industry|Itajubá, Minas Gerais, Brazil|1978|helicopter manufacturer in Brazil
@@ -29134,7 +29134,7 @@ Naza||conglomerate|Kuala Lumpur, Malaysia|1974|Malaysian business conglomerate
 Picsearch||search engine|Stockholm, Sweden|2000|Swedish image search company
 Haifa Group||chemical industry|Haifa, Haifa Subdistrict, Israel|1967|multi-national corporation specializing in plant nutrition
 Metal Storm||arms industry|Brisbane, Queensland, Australia|1994|research and development company based in Australia
-Bergen International Film Festival|18:2026|support activities to performing arts|Bergen Municipality, Vestland, Norway|2000|annual film festival held in Bergen, Norway
+Bergen International Film Festival|18:2026|support activities to performing arts|Bergen, Vestland, Norway|2000|annual film festival held in Bergen, Norway
 NTV Plus|1000:||Moscow, Russia|1996|Russian satellite television service
 Scottish Power|5500:2020|energy supply, energy company|Edinburgh, City of Edinburgh, United Kingdom|1910|British energy company
 Poșta Moldovei|3210:2024|mail|Chișinău, Moldova|1993|postal service company in Moldova
@@ -29459,7 +29459,7 @@ Commercial International Bank|5983:2023|financial sector|القاهرة, Cairo G
 Engro Corporation|3510:2023|conglomerate|Karachi, Sindh, Pakistan|1957|publicly listed conglomerate in Pakistan
 Hellenic Bank||financial sector|Strovolos, Cyprus|1976|Cypriot bank
 Hansol||papermaking|Jung-gu, Seoul, South Korea|1965|South Korean conglomerate
-Cinépolis||film industry|Morelia Municipality, Michoacán, Mexico|1971|Mexican chain of movie theaters
+Cinépolis||film industry|Morelia, Michoacán, Mexico|1971|Mexican chain of movie theaters
 Sener||consulting company|Ramón de Sotaren etxea, Neguri, Spain|1956|Spanish business construction and engineering company
 Grupo Aeroportuario del Pacífico||aviation|Guadalajara, Mexico|1998|airport operator holding group in Mexico
 Hustler Video||pornography industry|United States|1998|American pornographic film studio
@@ -29566,7 +29566,7 @@ WH Group||agriculture, meatpacking industry|Hong Kong, China|1958|publicly-trade
 Froiz|6750:2025|retail|Poio, Pontevedra Province, Spain|1970|Spanish supermarket chain
 Chatime||beverage industry|Zhubei City, Taiwan|2005|Taiwanese global franchise teahouse chain based in Taiwan
 ANNA||news media|Moscow, Russia|2011|Russian pro-government news agency
-Public Health Agency of Sweden|540:2019||Solna Municipality, Sweden|2014|Swedish government agency
+Public Health Agency of Sweden|540:2019||Solna, Sweden|2014|Swedish government agency
 Anime Limited||multimedia|Glasgow, United Kingdom|2012|British anime distribution company
 Nightdive Studios|40:2022|video game industry|Vancouver, Washington, United States|2013|American video game developer and publisher
 Meitu||software industry, software development, electrical appliance|Xiamen, Fujian, China|2008|Chinese technology company
@@ -29595,7 +29595,7 @@ Airtable||software as a service|San Francisco, California, United States|2012|cl
 Flutter Entertainment|27345:2024|bookmaker|Dublin, Ireland|2016|gambling business formed from Paddy Power and Betfair
 funk||public broadcasting|Mainz, Rhineland-Palatinate, Germany|2016|German VOD platform jointly operated by ARD & ZDF
 Chan Zuckerberg Initiative||philanthropy|Redwood City, California, United States|2015|company founded by Marc Zuckerberg and Priscilla Chan
-Bonava||real estate industry|Stockholm Municipality, Sweden|2016|Swedish real estate company
+Bonava||real estate industry|Stockholm, Sweden|2016|Swedish real estate company
 Modoka||video game industry|Zwolle, Overijssel, Netherlands|2012|Dutch video game developer and publisher
 Blockstream||cryptocurrency|Victoria, British Columbia, Canada|2014|blockchain technology company
 Rewilding Europe||environment|Nijmegen, Gelderland, Netherlands|2011|European rewilding organisation
@@ -29857,7 +29857,7 @@ Tyan Business Unit, MiTAC Computing Technology||computer hardware industry|Taipe
 Universal Genève||watchmaker|Geneva, Canton of Geneva, Switzerland|1894|Swiss luxury watch company
 Dux Factory||mechanical engineering|Moscow, Russia|1900|Aircraft plant in Moscow, also produced motorcycles, cars, airships
 The Oriental Land Company||tourism|Maihama, Urayasu, Japan|1960|company
-Findus||food industry|Bjuv Municipality, Sweden|1962|Swedish frozen food company
+Findus||food industry|Bjuv, Sweden|1962|Swedish frozen food company
 Umarex||industrial manufacturing|Neheim-Hüsten, Hochsauerlandkreis, Germany|1972|manufacturer of air guns, tear-gas and signal pistols, paintball markers and airsoft guns
 Umbria Volley||sporting activities|San Giustino, province of Perugia, Italy|2001|volleyball team
 Hellas Sat||telecommunications industry|Kofinou, Cyprus|2001|Greek/Cypriot satellite telecommunications provider
@@ -29888,7 +29888,7 @@ Rabbis for Human Rights|14:2024|international activities|Jerusalem, Palestine|19
 Chiyoda Corporation|6097:2015|construction|Minato Mirai Grand Central Tower, Minatomirai, Japan|1948|Japanese engineering company
 Red Wing Shoes||footwear industry|Red Wing, Minnesota, United States|1905|American footwear company based in Red Wing, Minnesota
 Monaco Telecom||telecommunications industry, mobile phone industry|Commune of Monaco, Monaco|1997|telecommunication company in Monaco
-Svenska Kraftnät|1899:2025|electric power industry|Sundbyberg Municipality, Sweden|1992|Swedish transmission system operator
+Svenska Kraftnät|1899:2025|electric power industry|Sundbyberg, Sweden|1992|Swedish transmission system operator
 Shanghai Electric||conglomerate|Shanghai, China|2004|company
 Brüel & Kjær||engineering|Nærum, Denmark|1942|Danish multinational engineering and electronics company, produces equipment for acoustic 
 Mentholatum||pharmaceutical industry|Orchard Park, United States|1889|company
@@ -29951,7 +29951,7 @@ HEMA||retail|IJsselstein, Utrecht, Netherlands|1926|Dutch discount retail chain
 Salim Group||conglomerate|Jakarta, Indonesia|1972|Indonesian company
 D'Ieteren Group|50464:2025|Sale of motor vehicles, activities of holding companies|Brussels metropolitan area, Belgium|1805|Belgian investment company founded in 1805
 Incat||shipbuilding|Hobart, Tasmania, Australia|1977|manufacturer of large high-speed craft (HSC) catamarans
-Barony Rosendal|26:2026|operation of historical sites and buildi|Kvinnherad Municipality, Vestland, Norway|2007|cultural property
+Barony Rosendal|26:2026|operation of historical sites and buildi|Kvinnherad, Vestland, Norway|2007|cultural property
 BayWa||retail, cooperative movement, agricultural and food trade|Munich, Upper Bavaria, Germany|1923|German multinational conglomerate trading in the agriculture, building materials and energ
 Cruzcampo||brewing industry|Seville, Province of Seville, Spain|1904|Spanish beer brand
 Crystal Cruises||transport|Los Angeles, California, United States|1988|cruise line
@@ -30194,7 +30194,7 @@ Am Oved||publishing|Tel Aviv, Israel|1942|Israeli publishing house
 Paprec Group|16000:2024|recycling, waste management|Paris, Grand Paris, France|1994|French waste management company
 Embassy of France, Washington, D.C.||foreign affairs|Washington, D.C., United States||diplomatic mission to the United States
 Sport-Saller||sports industry|Weikersheim, Main-Tauber-Kreis, Germany|1972|German sportswear company
-Novorossiysk Commercial Sea Port||water transport|Novorossiysk, Municipal Formation of the City of Novor, Russia|1957|Russia's largest commercial sea port operator
+Novorossiysk Commercial Sea Port||water transport|Novorossiysk, Russia|1957|Russia's largest commercial sea port operator
 Cicaré Helicópteros||aerospace industry|Saladillo, Saladillo Partido, Argentina|1972|Argentine helicopter manufacturer
 Egypt Post||mail|Smart Village Egypt, Giza Governorate, Egypt|1865|governmental agency responsible for postal service in Egypt
 Colruyt||mass-market retailing, alcohol industry|Halle, Arrondissement of Halle-Vilvoorde, Belgium|1925|Belgian supermarket chain
@@ -30283,7 +30283,7 @@ Maxwell Technologies||electronics|San Diego, California, United States|1965|Amer
 Mercialys||rental of land and other real estate|Paris, Grand Paris, France|2005|French company that operates in real estate, owning and managing properties
 NATS Holdings|4227:2021|air travel|Whiteley, Winchester, United Kingdom|1962|the main Air Navigation Service Provider in the United Kingdom
 Orbia (Mexichem)||petroleum industry|Tlalnepantla, Mexico|1998|American Company
-Norsk Tipping AS|440:2022|gambling, lottery|Hamar Municipality, Innlandet, Norway|1948|Norway's national lottery corporation
+Norsk Tipping AS|440:2022|gambling, lottery|Hamar, Innlandet, Norway|1948|Norway's national lottery corporation
 Filmin|53:2020|film industry|Barcelona, Barcelonès, Spain|2007|Spanish video on demand service
 People in Need||humanitarian aid|Prague, Czech Republic|1992|Czech nonprofit, non-governmental organization
 Halifax||financial services, economics of banking, financial service activities, except ins|Halifax, Calderdale, United Kingdom|1853|British bank
@@ -30364,7 +30364,7 @@ Ufimsky refinery plant||petroleum industry|Ufa, Ufa Urban Okrug, Russia|1937|Oil
 Federal Penitentiary Service|225284:||Moscow, Russia|1822|Russian federal prison authority
 United Society Partners in the Gospel||religious congregations and associations|London, Greater London, United Kingdom|1965|United Kingdom-based charitable organization
 Omsk refinery||oil refining|Omsk, Russian Soviet Federative Socialist Repu, Russia|1955|oil refinery in Omsk, Russia
-Chicken Licken||fast food|Johannesburg, City of Johannesburg Metropolitan Munici, South Africa|1981|South African fast-food restaurant chain featuring chicken
+Chicken Licken||fast food|Johannesburg, South Africa|1981|South African fast-food restaurant chain featuring chicken
 Abu Dhabi Media|1960:|mass media, publishing|Abu Dhabi, Emirate of Abu Dhabi, United Arab Emirates|2007|media company based in UAE
 Andrew Christian||fashion|Hollywood, California, United States|2001|American men's underwear, swimwear, and sportswear manufacturer
 En+ Group|90000:2022|asset management, energy industry, non-ferrous metallurgy|Saint Helier, Jersey|2002|aluminium and power producer
@@ -30392,7 +30392,7 @@ Rusagro||agriculture|Kommunarka, Russia|1995|major producer of pork, fats and su
 TOA Corporation||electronics|Hyōgo Prefecture, Japan|1949|Japanese electronics company
 Hytera||telecommunications|Shenzhen, Guangdong, China|1993|Chinese radio manufacturer
 Pan Pacific Hotels and Resorts||hospitality industry|Singapore|1976|hotel chain
-Terma A/S||aircraft industry|Aarhus Municipality, Central Denmark, Denmark|1949|Danish company
+Terma A/S||aircraft industry|Aarhus, Central Denmark, Denmark|1949|Danish company
 Shufersal Ltd.||retail|Rishon LeZion, Rehovot sub-district, Israel|1958|Israeli supermarket chain
 American Antiquarian Society||higher education|Worcester, Massachusetts, United States|1812|learned society and national research library
 Adam & Eve||pornography industry, online shop|Hillsborough, North Carolina, United States|1971|American marketer of sex toys and other adult products
@@ -30737,7 +30737,7 @@ Belgian Red Cross|3910:2023|emergency and relief|Brussels, Arrondissement of Bru
 His Majesty's Armed Forces|500:||Nukuʻalofa, Tonga|1946|military of Tonga
 Katyn Commission|12:||Berlin, Germany|1943|1943 commission to investigate the Katyn massacre
 Oil and Gas Development Company|9864:2026|petroleum industry|Islamabad, Islamabad Capital Territory, Pakistan|1961|Pakistani oil and gas company
-Central Jamaat-e Ahl-e Sunnat|7:2024|Activities of religious organisations|Oslo Municipality, Norway|1976|mosque in Oslo, Norway
+Central Jamaat-e Ahl-e Sunnat|7:2024|Activities of religious organisations|Oslo, Norway|1976|mosque in Oslo, Norway
 ZAP||electric vehicle|Santa Rosa, California, United States|1994|American automobile company
 Q-Games||video game industry|Kyōto-shi, Kyoto Prefecture, Japan|2001|video game developer based in Kyoto, Japan
 Ilévia||public transport, urban and suburban passenger transport|Marcq-en-Barœul, Nord, France|1989|operator of public transportations in Lille Metropolis, France
@@ -30948,7 +30948,7 @@ Federation of European Biochemical Societies|26:2025|higher education|Cambridge,
 Hankyu Hanshin Holdings||land transport|Kita-ku, Osaka, Japan|1907|Japanese holding company
 Natural Resources Defense Council||environment|New York City, New York, United States|1970|non-profit international environmental advocacy group, with its headquarters in New York C
 Hurtigruten||cruise line|Oslo, Norway|1866|Norwegian shipping company
-Nuorttanaste||periodicals publishing|Karasjok Municipality, Finnmark, Norway|1898|periodical literature
+Nuorttanaste||periodicals publishing|Karasjok, Finnmark, Norway|1898|periodical literature
 Blue and Blues||retail|Kolkata, Kolkata district, India||luxury leather handbags
 PAREXEL|24000:2025|pharmaceutical industry|Waltham, Massachusetts, United States|1982|American biopharmaceutical company
 Club 3D||computer hardware industry|Hoofddorp, Haarlemmermeer, Netherlands|1997|Dutch company
@@ -31091,7 +31091,7 @@ H. P. Bulmer||beverage industry|London, Greater London, United Kingdom|1887|Engl
 Viega||building material|Attendorn, Kreis Olpe, Germany|1899|company
 Taiheiyo Cement|13087:2014|cement industry, construction materials industry|Minato, Tokyo, Japan|1881|company
 Perforce IMSL||software industry|Minneapolis, Minnesota, United States||commercial collection of software libraries of numerical analysis functionality
-Norwegian Bridge Federation|22:2026||Oslo Municipality, Norway|1932|national body for bridge in Norway
+Norwegian Bridge Federation|22:2026||Oslo, Norway|1932|national body for bridge in Norway
 European Atomic Forum||business and professional associations, |Brussels, Arrondissement of Brussels-Capital, Belgium|1960|trade association for the nuclear energy industry in Europe
 Fazoli's||gastronomy|Lexington, Kentucky, United States|1988|American-Italian fast food company
 Federal Cartridge|1400:2016|arms industry|Anoka, Minnesota, United States|1916|company
@@ -31137,7 +31137,7 @@ Gambero Rosso||publishing|Rome, Metropolitan City of Rome, Italy|1987|Italian pu
 Gazprom Export||export|Санкт-Петербург, Russia|1973|subsidiary of Gazprom
 FleishmanHillard||public relations, marketing|St. Louis, Missouri, United States|1946|public relations and marketing agency
 Alamo Rent a Car||car rental company|Clayton, North Carolina, United States|1974|American car rental company
-Rovos Rail||rail transport|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa|1989|luxury train company in africa
+Rovos Rail||rail transport|Pretoria, South Africa|1989|luxury train company in africa
 Yacht Club de France||sporting activities, sports club activities|Paris, Grand Paris, France|1867|sailing club in France
 Metsä Board|2351:2019|forestry|Espoo, Uusimaa, Finland|1986|Finnish forestry industry business part of Metsä Group
 Vulcan Materials Company|12000:2023|list of building materials|Birmingham, Alabama, United States|1909|American construction materials company
@@ -31186,7 +31186,7 @@ Operation Day's Work||activities of other membership organisat|Oslo, Norway|1964
 Norwegian Defence Research Establishment|800:2021|defence activities|Kjeller, Norway|1946|Norwegian military R&D institute
 PORR||construction, underground construction, building construction|Vienna, Austria|1869|Austrian construction company
 Norwegian Authors' Union|6:2026|activities of professional membership or|Oslo, Norway|1893|association of Norwegian authors
-Hector Rail||rail transport|Danderyds kommun, Sweden|2004|Swedish rail operator
+Hector Rail||rail transport|Danderyds, Sweden|2004|Swedish rail operator
 Migros Bank|1366:2016|bank|Zurich, Switzerland|1958|Swiss bank
 NPO Molniya||aerospace industry, aircraft industry|Moscow, Russia|1976|Russian scientific and production enterprise
 Meindl|250:||Kirchanschöring, Germany|1928|german manufacturer of hiking and work boots
@@ -31203,15 +31203,15 @@ Bostik|6000:||Colombes, Hauts-de-Seine, France|1889|French industrial company
 Compagnie Tunisienne de Navigation||freight transport|Tunis, Tunis Governorate, Tunisia|1959|Tunisian public company
 Universo Online||online service provider|São Paulo, Brazil|1996|Brazilian web content, products and services firm
 Bæjarins Beztu Pylsur||street food|Reykjavík, Reykjavíkurborg, Iceland|1937|Hot dog stand chain in Reykjavík, Iceland
-Macks Ølbryggeri|122:2026|brewing industry|Balsfjord Municipality, Troms, Norway|1877|Norwegian brewery
+Macks Ølbryggeri|122:2026|brewing industry|Balsfjord, Troms, Norway|1877|Norwegian brewery
 Synergy Group||conglomerate|São Paulo, Brazil|2003|Brazilian-headquartered conglomerate
 MakerBot Industries||consumer electronics industry, manufacture of machinery and equipment|New York City, New York, United States|2009|3d Printer Manufacturing Company
 Kirkland & Ellis||legal services|Chicago, Illinois, United States|1909|law firm in the United States, based in Chicago, Illinois
 Skydance Animation Madrid||computer animation|Las Rozas de Madrid, Community of Madrid, Spain|2002|Spanish animation studio
-Agderposten|34:2026|publishing of newspapers|Arendal Municipality, Agder, Norway|1874|newspaper
+Agderposten|34:2026|publishing of newspapers|Arendal, Agder, Norway|1874|newspaper
 Luzerner Kantonalbank||financial services, financial service activities, except ins|Lucerne, City of Lucerne Constituency, Switzerland|1850|Swiss bank
 Schmidt Hammer Lassen||architectural firm|Copenhagen, Capital Region of Denmark, Denmark|1986|archiectural firm founded in Denmark
-Nordlys|54:2026|publishing of newspapers|Tromsø Municipality, Troms, Norway|1902|newspaper
+Nordlys|54:2026|publishing of newspapers|Tromsø, Troms, Norway|1902|newspaper
 LCH Ltd||stock market, financial services|London, Greater London, United Kingdom|1888|financial market infrastructure company
 Legambiente||environment|Rome, Metropolitan City of Rome, Italy|1980|Italian environmentalist association
 Stainless Games|50:|video game industry|Newport, Newport and Carisbrooke, United Kingdom|1993|British video game developer
@@ -31341,7 +31341,7 @@ Hapoel Rishon LeZion||sporting activities|Rishon LeZion, Rehovot sub-district, I
 Delta Galil Industries Ltd.|25000:2024|textile industry|תל אביב-יפו, Israel|1985|Israeli textile firm
 Forex|334:2022|financial services|Stockholm, Sweden|1927|Swedish financial services company
 TNW||journalism, mass media, real estate rental industry|Amsterdam, Netherlands|2006|tech and media company
-Armscor||arms industry|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa|1968|South African arms acquisition and sales agency
+Armscor||arms industry|Pretoria, South Africa|1968|South African arms acquisition and sales agency
 Rising Star Games||video game industry|Hitchin, North Hertfordshire, United Kingdom|2004|British video game publisher
 Embassy of France, Kyiv||foreign affairs|Kyiv, Ukraine|1992|diplomatic mission of France in Ukraine
 Casa de Velázquez||higher education|Casa de Velázquez building, Madrid, Spain|1920|French cultural institution in Madrid, Spain
@@ -31471,7 +31471,7 @@ Diplom-Is||ice cream manufacturer|Oslo, Norway|1930|Norwegian ice cream manufact
 Cultural Heritage Organization of Iran||tourism|Tehrān, Qajar Iran, Iran|1985|former Iranian government org and tourism agency (1985-2011)
 Scottish Widows||insurance, financial services|Edinburgh, City of Edinburgh, United Kingdom|1815|life insurance and pensions company located in Edinburgh
 Bónus||retail|Reykjavík, Reykjavíkurborg, Iceland|1989|Icelandic supermarket chain
-AFRY||development service provider|Solna Municipality, Sweden|1895|Swedish design and consulting company
+AFRY||development service provider|Solna, Sweden|1895|Swedish design and consulting company
 TV4 AB||media industry|Stockholm, Sweden|1984|Swedish media company
 Studio Misr||film industry|Cairo, Cairo Governorate, Egypt|1935|Egyptian motion picture studio
 TotalTV||mass media|Belgrade, City of Belgrade, Serbia|2006|Serbian satellite television company
@@ -31500,7 +31500,7 @@ Image Space Incorporated||video game industry|Ann Arbor, Michigan, United States
 Smart Bazaar||retail|Mumbai, Mumbai City district, India|2001|Indian retail chain
 Balocco||food|Fossano, Province of Cuneo, Italy|1927|Italian food company
 Banca Agricola Popolare di Sicilia||financial services|Ragusa, Free Municipal Consortium of Ragusa, Italy|1889|Italian cooperative bank
-MultiChoice||broadcasting|Ferndale, City of Johannesburg Metropolitan Munici, South Africa||South African based satellite TV service in Sub-Saharan Africa
+MultiChoice||broadcasting|Ferndale, South Africa||South African based satellite TV service in Sub-Saharan Africa
 Brown Brothers Harriman & Co.||financial services|140 Broadway, Manhattan, United States|1818|private investment bank
 L'Âge d'Homme||publishing|Paris, Grand Paris, France|1966|Swiss publisher
 Carrera Sunglasses||sunglasses|Padua, Province of Padua, Italy|1956|company that designs and produces sunglasses and sports eyewear
@@ -31602,7 +31602,7 @@ British Sugar||sugar industry, food and tobacco industry|Peterborough, City of P
 Bengal Chemicals and Pharmaceuticals||chemical industry|Kolkata, Kolkata district, India|1901|Indian chemical industry
 Association of Research Libraries|19:2025||Washington, D.C., United States|1932|organization
 Milko||dairy farming|Östersund, Sweden|1991|Sweden's largest native producer of dairy products
-Kosta Glassworks||glass production|Lessebo Municipality, Sweden|1742|Swedish glassmaking company and museum
+Kosta Glassworks||glass production|Lessebo, Sweden|1742|Swedish glassmaking company and museum
 Bulgarian Red Cross|543:2023|emergency and relief|Sofia, Bulgaria|1885|National Red Cross Society in Bulgaria
 BioMarin Pharmaceutical||biotechnology|Novato, California, United States|1997|American company
 CSB Bank Limited||financial sector|Thrissur, Thrissur district, India|1920|Indian bank
@@ -32102,7 +32102,7 @@ Varengold Wertpapierhandelsbank|66:2019|finance|Hamburg, Germany|1995|German inv
 Hyundai Hysco||iron and steel industry|Ulsan, South Gyeongsang, South Korea|1964|company
 50Hertz Transmission|893:|electric power industry|Berlin, Germany|2002|German transmission system operator
 Fox Factory|4300:2023|automotive industry, sports industry, bicycle industry|Duluth, Minnesota, United States|1980|suspension company
-Evangelical Lutheran Free Church of Norway|41:2026|religious congregations and associations|Oslo Municipality, Norway|1877|Frikirken
+Evangelical Lutheran Free Church of Norway|41:2026|religious congregations and associations|Oslo, Norway|1877|Frikirken
 E. W. Scripps Company|5000:2024|broadcast television system, printed press|Cincinnati, Ohio, United States|1878|American media company
 Goliath Artists||Category:Talent and literary agencies|New York City, New York, United States|1998|American management company and record label
 Bogner Amplification||amplifier|Los Angeles, California, United States|1989|guitar amplifier manufacturing company
@@ -32342,7 +32342,7 @@ Stiegl Brewery||beverage industry|Salzburg, Austria||brewery in Salzburg, Austri
 Eichbaum||food and tobacco industry, brewing industry|Mannheim, Karlsruhe Government Region, Germany|1679|trademark
 König Ludwig Schlossbrauerei||brewing industry|Fürstenfeldbruck, Germany|1871|brewery in bavaria
 FRISK Software International||software industry|Reykjavík, Reykjavíkurborg, Iceland|1993|company
-Axfood|9903:2017|retail|Solna kommun, Sweden|2000|company
+Axfood|9903:2017|retail|Solna, Sweden|2000|company
 Danubius Hotels Group||hospitality industry|Budapest, Hungary|1972|company
 Power Machines|20000:||Санкт-Петербург, Russia|2000|company
 Føroya Banki||financial services|Tórshavn, Faroe Islands|1906|financial services company
@@ -32429,7 +32429,7 @@ New Economics Foundation|43:2025||London, Greater London, United Kingdom|1986|Br
 BPL Group||electronics|Bengaluru, Bengaluru Urban district, India|1963|company
 dtv Verlagsgesellschaft|125:2015|book publisher|Munich, Upper Bavaria, Germany|1960|German publishing house
 GFZ Helmholtz Centre for Geosciences||research|Telegrafenberg, Potsdam, Germany|1992|Scientific research center for Earth sciences
-Development Bank of Southern Africa||finance|Midrand, City of Johannesburg Metropolitan Munici, South Africa|1983|Government finance company
+Development Bank of Southern Africa||finance|Midrand, South Africa|1983|Government finance company
 Oceaneering International||aerospace industry|Houston, Texas, United States|1964|company
 Cosmos Music Group||phonographic industry|Stockholm, Sweden|2009|Swedish independent record company
 Bookeen||ebook, IT systems and software consulting|Paris, Grand Paris, France|2003|company
@@ -32556,7 +32556,7 @@ Eurospin||mass-market retailing|San Martino Buon Albergo, Province of Verona, It
 Wanxiang||automotive industry|Hangzhou, Zhejiang, China|1969|company
 Hurtan||automotive industry|Santa Fe, Province of Granada, Spain|1991|automobile manufacturer
 Mozal||aluminium industry|Maputo, Mozambique|1998|company
-Nei til EU||activities of other membership organisat|Oslo Municipality, Norway|1990|Norwegian interest group opposing Norwegian accession to the European Union
+Nei til EU||activities of other membership organisat|Oslo, Norway|1990|Norwegian interest group opposing Norwegian accession to the European Union
 Meggle AG|2467:2021|dairy|Wasserburg am Inn, Germany|1882|company
 Loterías y Apuestas del Estado||lottery|Madrid, Community of Madrid, Spain|2010|company
 Paul Ehrlich Institute|793:||Langen, Offenbach, Germany|1896|federal public research facility in Germany
@@ -32599,7 +32599,7 @@ Giannini Automobili||automotive industry|Rome, Metropolitan City of Rome, Italy|
 Naviair|647:2024|aircraft industry|Copenhagen, Capital Region of Denmark, Denmark|2001|company in Denmark
 Vodafone Turkey|3300:|telecommunications industry, mobile phone industry|İstanbul, Istanbul Province, Turkey|1994|Turkish telecommunications company
 Leggett & Platt|2023:2023|bedding|Carthage, Missouri, United States|1883|American manufacturing company
-Bergen International Festival|37:2026|support activities to performing arts|Bergen Municipality, Vestland, Norway|1952|festival in Bergen, Norway
+Bergen International Festival|37:2026|support activities to performing arts|Bergen, Vestland, Norway|1952|festival in Bergen, Norway
 Metsä Tissue|2500:2019||Espoo, Uusimaa, Finland|1868|Finnish paper company
 Wham-O||game industry|Carson, California, United States|1948|American toy company
 Forcepoint||computer security|San Diego, California, United States|1994|multinational corporation software company
@@ -32653,7 +32653,7 @@ Napster||online music store|Los Angeles, California, United States|1999|defunct 
 Neman||automotive industry|Lida, Lida district, Belarus|1984|bus manufacturer in Belarus
 Sunsundegui buses|341:2024||Altsasu - Alsasua, Navarre, Spain|1944|Spanish manufacturer of buses and coaches
 East Dawning||restaurant|Shanghai, China|2004|restaurant chain under Yum! China
-Tidens Krav|25:2026|publishing of newspapers|Kristiansund Municipality, Møre og Romsdal, Norway|1906|newspaper in Norway
+Tidens Krav|25:2026|publishing of newspapers|Kristiansund, Møre og Romsdal, Norway|1906|newspaper in Norway
 Bergensavisen|87:2026|publishing of newspapers|Bergen, Norway|1927|Norwegian newspaper
 Altaposten|36:2026|publishing of newspapers|Alta, Finnmark, Norway|1969|newspaper
 Reinsurance Group of America|4300:2026|insurance industry|St. Louis, Missouri, United States|1973|American insurance company
@@ -32783,7 +32783,7 @@ Aerospace Industries Association||aerospace engineering, business and profession
 NanaOn-Sha||video game industry|Tokyo, Japan|1993|Japanese video game developer
 International Association for the Study of Pain||higher education|Washington, D.C., United States|1973|organization
 Atac||retail|Croix, Nord, France|1982|French supermarket chain
-Swedish Election Authority|17:||Solna kommun, Sweden|2001|Swedish administrative authority
+Swedish Election Authority|17:||Solna, Sweden|2001|Swedish administrative authority
 Chuvashcinema||film industry|Chuvashia, Russia|1926|chuvash and Russian cinema company
 Carver||automotive industry|Leeuwarden, Netherlands|2003|Dutch vehicle manufacturer
 Centro de Investigaciones Sociológicas||research|Calle de Montalbán, Madrid, Madrid, Spain|1963|academic publisher in Spain
@@ -32943,7 +32943,7 @@ Oman LNG||energy industry|Muscat, Muscat Governorate, Oman|1994|liquefied natura
 S&S Worldwide||manufacturing industry|Logan, Utah, United States|1994|American amusement ride manufacturer
 Wasa Line||water transport|Vaasa, Ostrobothnia, Finland|1948|former Finnish shipping company
 Brouwerij 't IJ||brewing industry|Amsterdam, Netherlands|1985|brewery in the Netherlands
-Massmart||retail|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1990|South African firm
+Massmart||retail|Sandton, South Africa|1990|South African firm
 Rainmaker Entertainment|650:2021|computer animation|Vancouver, Canada|1991|Canadian computer animation company
 Transener||public utility|Buenos Aires, Argentina|1993|Argentinian electrical transmission network operator
 Vinci Airports||activities of head offices|France|1996|French airport operator
@@ -33040,12 +33040,12 @@ Yandex Market||retail, e-commerce, electronic trading|Moscow, Russia|2000|Russia
 Wellpark Brewery||brewing industry|Glasgow, United Kingdom|1740|Scottish brewery
 Billion||industrial manufacturing|Taiwan|1973|provider of network equipment and power supply products
 Bnei Baruch|73:2022|Kabbalah, religious congregations and associations|פתח תקווה, Gush Dan, Israel|1991|universalist Kabbalah association
-Kongsberg Satellite Services|358:2023|space industry|Tromsø Municipality, Troms, Norway|2001|Norwegian satellite ground station services company
+Kongsberg Satellite Services|358:2023|space industry|Tromsø, Troms, Norway|2001|Norwegian satellite ground station services company
 Toho Bank||bank|Fukushima, Fukushima Prefecture, Japan|1941|Bank of Japan
 Mediacom||telecommunications industry|Blooming Grove, United States|1995|American cable TV company
 Sporveien|1066:2026|public transport|Oslo, Norway|1924|provider of public transport infrastructure in Oslo
 Braccialini||fashion|Scandicci, Metropolitan City of Florence, Italy|1954|leather accessories company in Florence, Italy
-Shosholoza Meyl||rail transport|Braamfontein, City of Johannesburg Metropolitan Munici, South Africa||division of the Passenger Rail Agency of South Africa (PRASA)
+Shosholoza Meyl||rail transport|Braamfontein, South Africa||division of the Passenger Rail Agency of South Africa (PRASA)
 AZIMUT Hotels Company|5300:2022|hospitality industry, construction|Moscow, Russia|2004|travel and holiday companies of Russia
 Abu Dhabi Investment Council||investment funds and similar financial e|Abu Dhabi, Emirate of Abu Dhabi, United Arab Emirates|2007|Investment arm of the government of Abu Dhabi
 Abukuma Express||rail transport|Date, Fukushima Prefecture, Japan|1984|railway Company in Fukushima, Japan
@@ -33065,7 +33065,7 @@ Navoi Mining and Metallurgy Combinat||mining, mining industry|Navoiy, Navoiy Reg
 Our Future|17:2013||Moscow, Russia|2007|Russian nonprofit organization
 Laerdal|601:2026||Stavanger, Rogaland, Norway|1940|multinational healthcare technology company
 Bashneft - Novoil||petroleum industry|Ufa, Ufa Urban Okrug, Russia|1951|Russian oil company
-Oktava||electrical engineering|Тула, Municipal Formation of the City of Tula, Russia|1927|Russian microphone manufacturer
+Oktava||electrical engineering|Тула, Russia|1927|Russian microphone manufacturer
 Alaxala Networks||networking hardware|Tokyo, Japan|2004|Networking hardware company
 GE Honda Aero Engines||aerospace industry|Cincinnati, Ohio, United States|2004|joint venture
 Omsktransmash||arms industry, automotive industry|Omsk, Omsk Oblast, Russia|1896|Russian vehicle manufacturer
@@ -33265,7 +33265,7 @@ F. Lorée||woodwind instrument maker|Paris, Grand Paris, France|1881|musical ins
 FAS Sanos||automotive industry|Skopje, City of Skopje, North Macedonia|1946|North Macedonian company manufacturing buses and coaches
 Entra|177:2019|real estate industry|Oslo, Norway|2000|Norwegian real estate company
 Entrust|3000:2025|computer security|Shakopee, Minnesota, United States||business in the USA
-Gamesa||food industry|Coquimatlán Municipality, Colima, Mexico|1921|Mexican company
+Gamesa||food industry|Coquimatlán, Colima, Mexico|1921|Mexican company
 Gammon Construction||construction|Victoria, Hong Kong, British Hong Kong|1919|Hong Kong construction company
 Gates Corporation||automotive supplier|Denver, Colorado, United States|1911|company in Denver, United States
 Smoothie King||food service|New Orleans, Louisiana, United States|1973|American fast food chain
@@ -33300,10 +33300,10 @@ Hitachi-LG Data Storage||recording medium|Tokyo, Japan|2000|joint venture betwee
 Istrobanka||financial services|Bratislava, Bratislava Region, Slovakia|1992|Slovakian universal commercial bank
 Ports of the State||port|Madrid, Community of Madrid, Spain|1992|Spanish government agency
 Illovo Sugar||agriculture|Durban, South Africa|1891|sugar producer based in Durban, South Africa
-Norwegian Coastal Administration|1155:2026|regulation of and contribution to more e|Ålesund Municipality, Møre og Romsdal, Norway|1974|Norwegian agency for maritime administation
+Norwegian Coastal Administration|1155:2026|regulation of and contribution to more e|Ålesund, Møre og Romsdal, Norway|1974|Norwegian agency for maritime administation
 National Communications Commission|561:||Zhongzheng District, Taipei, Taiwan|2006|independent statutory agency of Taiwan
 Lee's Sandwiches||fast food|San Jose, California, United States|1983|Vietnamese-American fast food restaurant chain
-Statskog|130:2025|forestry, property management|Namsos Municipality, Trøndelag, Norway|1860|State-owned forestry enterprise of Norway
+Statskog|130:2025|forestry, property management|Namsos, Trøndelag, Norway|1860|State-owned forestry enterprise of Norway
 Braastad||Wine & Spirits|Cognac, Charente, France|1875|brand of Cognac
 Havells||electrical device|Noida, Gautam Buddh Nagar district, India|1958|Electronics Company in India
 Ricardo Bofill Taller de Arquitectura||architecture|Ricardo Bofill Taller de Arquitectura he, Sant Just Desvern, Spain|1963|Spanish architecture firm
@@ -33428,7 +33428,7 @@ Sonoco||product packaging industry|Hartsville, United States|1899|United States-
 Ratos||private equity firm|Stockholm, Sweden|1933|Swedish investment company
 Sunlong Bus||automotive industry|Shanghai, China|2004|Chinese bus manufacturer
 Slaughter and May|1135:2016||London, Greater London, United Kingdom|1889|London headquartered multinational law firm
-SalMar|1500:|aquaculture|Frøya Municipality, Trøndelag, Norway|1991|Norwegian stock company, specialized in fish farming of salmon
+SalMar|1500:|aquaculture|Frøya, Trøndelag, Norway|1991|Norwegian stock company, specialized in fish farming of salmon
 Seatrium Limited||shipbuilding|Singapore|1963|Singapore-headquartered global offshore, marine, and energy engineering company
 Dovetail Games||video game industry|Chatham, Medway, United Kingdom|2008|British video game developer
 Renault do Brasil||automotive industry|São José dos Pinhais, Paraná, Brazil|1997|automobile manufacturer
@@ -33611,7 +33611,7 @@ Silgan Holdings|12515:2017|product packaging industry|Stamford, Connecticut, Uni
 Vail Resorts|6800:2025|ski industry|Broomfield, Colorado, United States|1962|American ski resort operator
 Military Technical Institute Belgrade||aerospace industry|Belgrade, City of Belgrade, Serbia|1948|military technical institute in Belgrade
 Algolia||artificial intelligence, wholesale (business-to-business) of comp|Paris, Grand Paris, France|2012|privately held software company
-Novo Holdings||holding company, conglomerate|Gentofte Municipality, Capital Region of Denmark, Denmark|1999|Danish company
+Novo Holdings||holding company, conglomerate|Gentofte, Capital Region of Denmark, Denmark|1999|Danish company
 Smartisan||consumer electronics industry|Beijing, China|2012|Chinese technology company
 Vodafone Netherlands|2800:|telecommunications industry|Maastricht, Limburg, Netherlands|1995|Dutch telecommunications company
 Shandong Weiqiao Pioneering Group||textile industry, aluminium industry, energy industry|Zouping, Binzhou, China|1998|Chinese textile company
@@ -33642,7 +33642,7 @@ Blossom Entertainment||Category:Talent and literary agencies|Seoul, South Korea|
 Two Sigma||hedge fund|SoHo, Manhattan, United States|2001|investment firm
 MobiKwik||digital wallet|Gurgaon, Gurugram district, India|2009|fully Indian payment app
 Murphy USA||petroleum industry|El Dorado, Arkansas, United States|1996|American corporation operating a chain of retail gas stations
-Sola HK|27:2025||Sola Municipality, Rogaland, Norway|1934|handball club in Sola, Rogaland, Norway
+Sola HK|27:2025||Sola, Rogaland, Norway|1934|handball club in Sola, Rogaland, Norway
 Chemours|5700:2025|chemical industry|Wilmington, North Carolina, United States|2015|American chemical company
 Myprotein||e-commerce|Northwich, Cheshire West and Chester, United Kingdom|2004|British online sports goods retailer
 Unicorns of Love||sporting activities|Hamburg, Germany|2013|Esports organisation based in Germany
@@ -33970,7 +33970,7 @@ American Water Works|7000:2025|public utility|Camden, New Jersey, United States|
 Maspex|9200:2021|food industry|Wadowice, Gmina Wadowice, Poland|1990|Polish food company
 Arovell Verlag||book publisher|Gosau, Austria|1991|publisher
 Botswana Red Cross Society||emergency and relief|Gaborone, Botswana|1968|organization
-Agder Flekkefjords Tidende|7:2025|periodicals publishing|Flekkefjord Municipality, Agder, Norway|1877|newspaper
+Agder Flekkefjords Tidende|7:2025|periodicals publishing|Flekkefjord, Agder, Norway|1877|newspaper
 Río Santiago Shipyard|3600:2014|shipbuilding|Ensenada, Ensenada Partido, Argentina|1934|Argentine shipyard
 Agence nationale de la sécurité des systèmes d'information||administration publique générale|Paris, Grand Paris, France|2009|French national agency for computer and network security
 Jumbo Games||game industry, manufacture of games and toys, publishing|Zaandam, Zaanstad, Netherlands|1853|company for board games
@@ -34184,7 +34184,7 @@ iYogi||information technology|Gurgaon, Gurugram district, India|2007|technical s
 Isover||mineral wool|Courbevoie, Hauts-de-Seine, France|1878|business
 Grenoble-Alpes Métropole||administration publique générale|Grenoble, Isère, France|2014|French intercommunality
 Sogo Hong Kong||retail|Hong Kong, China|1985|company
-Norwegian Baptist Union|11:2026|religious congregations and associations|Oslo Municipality, Norway|1877|Baptist Christian denomination in Norway
+Norwegian Baptist Union|11:2026|religious congregations and associations|Oslo, Norway|1877|Baptist Christian denomination in Norway
 Lamit Company||telecommunications|Bucharest, Romania||company
 Allen & Heath||music|Penryn, Cornwall, United Kingdom|1969|company
 National Commission on Informatics and Liberty||administration publique générale|7th arrondissement of Paris, Paris, France|1978|national French data protection authority
@@ -34382,12 +34382,12 @@ GCB Bank||financial services, financial sector, economics of banking|Accra, Ghan
 Giant Eagle||retail|Pittsburgh, Pennsylvania, United States|1931|supermarket chain in the eastern US
 idealo||e-commerce|Berlin, Germany|2000|price comparison service
 Oldendorff Carriers|4000:|shipping line|Lübeck, Schleswig-Holstein, Germany|1921|ship-owner based in Lübeck, Germany
-Romsdals Budstikke|32:2026|publishing of newspapers|Molde Municipality, Møre og Romsdal, Norway|1843|Norwegian newspaper
-Strandbuen|9:2026|publishing of newspapers|Strand Municipality, Rogaland, Norway|1964|newspaper
+Romsdals Budstikke|32:2026|publishing of newspapers|Molde, Møre og Romsdal, Norway|1843|Norwegian newspaper
+Strandbuen|9:2026|publishing of newspapers|Strand, Rogaland, Norway|1964|newspaper
 RiksTV|57:2026|television broadcasting|Oslo, Norway|2005|company
 Matchroom Sport||sports marketing|Brentwood, United Kingdom|1982|Sporting event promotions company
 Volejbal Brno||sporting activities|Brno, Czech Republic|1999|Czech volleyball club
-Kleven Verft||shipbuilding|Ulstein Municipality, Møre og Romsdal, Norway|1939|shipyard
+Kleven Verft||shipbuilding|Ulstein, Møre og Romsdal, Norway|1939|shipyard
 Codan A/S|3000:|insurance company|Copenhagen, Capital Region of Denmark, Denmark|1916|Danish insurance company
 Leifheit||industrial manufacturing|Nassau, Bad Ems-Nassau, Germany|1959|German manufacturing company
 CIMIC Group||construction, civil engineering|Sydney, New South Wales, Australia|1949|Australian project development and contracting company until 2015 known as Leighton Holdin
@@ -34430,7 +34430,7 @@ AEG Hausgeräte||home appliance industry|Nuremberg, Middle Franconia, Germany|18
 Canfranc Underground Laboratory||astrophysics, particle physics|Somport Rail Tunnel, Pyrénées-Atlantiques, France|2006|scientific facility in Canfranc, Spain
 Electrocompaniet|5:2026|electronics industry|Tau, Norway|1973|Norwegian audio hardware company
 M. A. Kharafi & Sons||conglomerate|Kuwait City, Kuwait|1956|private company based in Kuwait
-Meda AB|5200:2014|pharmaceutical industry|Solna Municipality, Sweden|1995|Swedish company
+Meda AB|5200:2014|pharmaceutical industry|Solna, Sweden|1995|Swedish company
 VK Slávia UK Bratislava||sporting activities|Bratislava, Bratislava Region, Slovakia|1999|Slovakian volleyball club from Bratislava
 WE|3000:|retail|Utrecht, Netherlands|1917|Dutch fashion store
 Torghatten|150:2026|transport, public transport, water transport|Brønnøysund, Norway|1878|Norwegian transport corporation
@@ -34438,14 +34438,14 @@ Normisjon|49:2026|Activities of religious organisations|Oslo, Norway|2001|
 Kristiansand Cannon Museum||museums activities|Kristiansand, Agder, Norway|1944|building in Kristiansand, Southern Norway
 Innovation Norway|650:2026|national development bank|Akersgata, Norway|2003|Norwegian government agency
 Geological Survey of Norway|202:2016||Trondheim, Trøndelag, Norway||Norwegian government agence
-Norwegian Lutheran Mission|599:2026|Activities of religious organisations|Oslo Municipality, Norway|1891|Christian missionary organization
+Norwegian Lutheran Mission|599:2026|Activities of religious organisations|Oslo, Norway|1891|Christian missionary organization
 International Livestock Research Institute|700:||Nairobi, Kenya|1994|an international agricultural research institute within the CGIAR, formerly the Consultat
 Millipore Corporation||life sciences|Billerica, Massachusetts, United States|1954|Deprecated brand name used by Merck Group after Millipore acquisition
 Nanjing Vehicle|3000:|automotive industry, military vehicle industry|Nanjing, Jiangsu, China|1996|Chinese-italian joint venture company
 NationLink Telecom||telecommunications industry|Dubai, Emirate of Dubai, United Arab Emirates|1997|telecommunication company in Somalia
 Lefebvre brewery||brewing industry|Quenast, Rebecq, Belgium|1876|brewing structure located in Belgium
 Vårt Land|50:2026|publishing of newspapers|Oslo, Norway|1945|Norwegian newspaper
-Sunnmørsposten|54:2026|publishing of newspapers|Ålesund Municipality, Møre og Romsdal, Norway|1882|Norwegian newspaper
+Sunnmørsposten|54:2026|publishing of newspapers|Ålesund, Møre og Romsdal, Norway|1882|Norwegian newspaper
 König Brauerei|340:|brewing industry, food and tobacco industry|Duisburg, Düsseldorf Government Region, Germany|1858|brewery situated in Beeck, a neighborhood of Duisburg, Germany
 Nürnberger Versicherung||insurance, insurance company|Nuremberg, Middle Franconia, Germany|1884|German insurance company
 Norsk Syndikalistisk Forbund||trade union activities|Oslo, Norway|1916|Norwegian anarcho-syndicalist group
@@ -34505,7 +34505,7 @@ Hatz||mechanical engineering|Ruhstorf an der Rott, Germany|1880|German diesel en
 Opavia|63:2019|food industry|Prague, Czech Republic|1840|
 Opera Rara|6:2025||London, Greater London, United Kingdom|1970|UK record label: opera company
 Sogrape|1100:|Wine and Spirits|Avintes, Vila Nova de Gaia, Portugal|1942|Portuguese winery
-O. Mustad & Søn AS|10:2025|manufacture of sports goods|Gjøvik Municipality, Innlandet, Norway|1832|Norwegian recreational fishing enterprise
+O. Mustad & Søn AS|10:2025|manufacture of sports goods|Gjøvik, Innlandet, Norway|1832|Norwegian recreational fishing enterprise
 Itera||petroleum industry|Limassol, Cyprus|1992|Swiss energy company
 Arsenal AD|11098:2010||Kazanlak, Bulgaria|1988|Bulgarian company, engaged in the manufacture of firearms and military equipment
 Stantec|22000:2019||Edmonton, Alberta, Canada|1954|international professional services company in the design and consulting industry.
@@ -34749,7 +34749,7 @@ House of Hardcore||professional wrestling|New York City, New York, United States
 Hightech Information System||computer hardware industry|Hong Kong, China|1987|Hong Kong graphics card company
 HSBC Continental Europe||other monetary intermediations|Élysée Palace, 8th arrondissement of Paris, France|2005|European bank of british origin
 Maxol||petroleum industry|Dublin, Ireland|1920|Irish petrol station chain
-Danske Spil|498:2023|gambling industry|Brøndby Municipality, Capital Region of Denmark, Denmark|1948|national lottery in Denmark
+Danske Spil|498:2023|gambling industry|Brøndby, Capital Region of Denmark, Denmark|1948|national lottery in Denmark
 Manx Telecom|296:|telecommunications industry, mobile phone industry|Braddan, Middle, Isle of Man|1987|telecommunication company on the Isle of Man
 Riyad Bank||financial services|Riyadh, Riyadh Province, Saudi Arabia|1957|Financial institution in the Kingdom of Saudi Arabia
 Cloetta|2600:2024|confectionery|Stockholm, Sweden|1862|Swedish company
@@ -34789,7 +34789,7 @@ Sunovion||pharmaceutical industry|Marlborough, Massachusetts, United States|1984
 Stone Bridge Press||publishing|Albany, New York, United States|1989|American publisher on Japanese topics
 Preciosa||glass production|Jablonec nad Nisou, Czech Republic|1991|Czech company
 SBF 120||stock market|Euronext Paris, France|1990|French stock market index
-Filmstaden AB||film industry|Solna Municipality, Sweden|1998|Swedish cinema company
+Filmstaden AB||film industry|Solna, Sweden|1998|Swedish cinema company
 SIC Notícias||journalism|Lisbon, Grande Lisboa Subregion, Portugal|1999|television channel
 STEF||transport, IT systems and software consulting|Paris, Grand Paris, France|1920|European specialist in cold logistics for temperature-sensitive and agro-food products
 Stag Arms||arms industry|New Britain, Connecticut, United States|2003|firearms manufacturer in New Britain, Connecticut
@@ -34965,7 +34965,7 @@ Oriola||health care industry|Espoo, Uusimaa, Finland|1948|Finnish medical indust
 Quantcast|150:||San Francisco, California, United States|2006|American technology company
 Reflexive Entertainment||video game industry|Lake Forest, California, United States|1997|American video game developer
 Rietumu Banka|388:2023|renting and operating of own or leased r, legal activities, Accounting, bookkeeping and auditing act|Riga, Latvia|1992|Latvian private commercial bank
-Scala, Inc||software industry|Varberg Municipality, Sweden|1987|software company
+Scala, Inc||software industry|Varberg, Sweden|1987|software company
 Prydnipro Railways||rail transport|Dnipro, Dnipro Raion, Ukraine|1961|regional railway company in Ukraine
 Valpadana||automotive industry|Fabbrico, Province of Reggio Emilia, Italy|1935|Italian agricultural machinery manufacturer
 StarLight Media|2000:|media industry|Kyiv, Ukraine|2009|Ukrainian television production company
@@ -35026,7 +35026,7 @@ BYD Electronic|150300:2023|electronics industry|Shenzhen, Guangdong, China|2007|
 Bachem||chemical industry|Bubendorf, Switzerland|1971|public company
 Backblaze||cloud storage|San Mateo, California, United States|2007|backup and cloud hosting company
 Export-Import Bank of Korea||bank|Seoul, South Korea|1976|bank in South Korea
-TsKIB SOO||arms industry|Тула, Municipal Formation of the City of Tula, Russia|1946|Russian small arms design bureau based in Tula, Russia
+TsKIB SOO||arms industry|Тула, Russia|1946|Russian small arms design bureau based in Tula, Russia
 Central Suburban Passenger Company|9000:2022|Suburban transportation in the Russian F|Moscow, Russia|2005|Russian suburban railway carrier
 Chornomornaftogaz|46752:2025|petroleum industry, gas industry|Kyiv, Ukraine|1978|Ukrainian company with natural gas fields in the Black Sea
 Czech Red Cross|636:2023|emergency and relief|Prague, Czech Republic|1993|National Red Cross Society in the Czech Republic
@@ -35046,7 +35046,7 @@ Bama Gruppen|3400:2022|agribusiness|Kalbakken, Grorud, Norway|1886|Norwegian foo
 The Carsey-Werner Company||television, film industry|Encino, Los Angeles, United States|1981|American television production company
 Sinosteel||iron and steel industry|Beijing, China|1993|Chinese state owned company
 Hansel Ltd||government procurement|Helsinki, Uusimaa, Finland|2003|central procurement unit of the Finnish government
-Hennig-Olsen Iskremfabrikk|349:2026|ice cream manufacturer|Kristiansand Municipality, Agder, Norway|1924|ice cream factory in Kristiansand, Norway
+Hennig-Olsen Iskremfabrikk|349:2026|ice cream manufacturer|Kristiansand, Agder, Norway|1924|ice cream factory in Kristiansand, Norway
 Petropavlovsk plc||gold mining|London, Greater London, United Kingdom|1994|london-based gold mining company
 Arnott's Biscuits||food manufacturing|Sydney, New South Wales, Australia|1865|Australian snack food manufacturer
 Ameriabank||financial sector|Yerevan, Armenia|1910|Armenian bank
@@ -35064,7 +35064,7 @@ Bosideng||clothing industry|Shanghai, China|1975|Chinese clothing company
 Aveda||cosmetics industry|Blaine, Minnesota, United States|1978|American cosmetics company
 Cathay Bank||financial services, financial sector|Los Angeles, California, United States|1962|American bank
 Jardine Cycle & Carriage||automotive industry|Singapore|1899|Subsidiary of Jardine Matheson
-Zvyozdochka||mechanical engineering, shipbuilding|Severodvinsk, Municipal Formation of the City of Sever, Russia|1946|shipbuilding and repairing plant in Severodvinsk, Russia
+Zvyozdochka||mechanical engineering, shipbuilding|Severodvinsk, Russia|1946|shipbuilding and repairing plant in Severodvinsk, Russia
 Zelenodolsk Plant named after A. M. Gorky||mechanical engineering, shipbuilding|Tatarstan, Russia|1895|shipbuilding company based in Zelenodolsk, Russia
 Afton Chemical||chemical industry|Richmond, Virginia, United States|1975|Chemical company in Richmond, Virginia
 A. H. Wheeler & Co||retail, publishing|Prayagraj, Prayagraj district, India|1877|Indian railway bookstore chain
@@ -35220,7 +35220,7 @@ Halma plc|8000:2026|technology|Amersham, Buckinghamshire, United Kingdom|1894|co
 Companhia Brasileira de Cartuchos||ammunition|Ribeirão Pires, São Paulo, Brazil|1926|Brazilian ammunition manufacturer
 Djibouti Telecom||telecommunications industry|Djibouti, Djibouti Region||Djibouti telephone company
 Dolphin Energy||petroleum industry|Abu Dhabi, Emirate of Abu Dhabi, United Arab Emirates|1999|Gas company in the UAE
-Dometic Group||home appliance|Solna kommun, Sweden|2001|Swedish mobile appliance manufacturer
+Dometic Group||home appliance|Solna, Sweden|2001|Swedish mobile appliance manufacturer
 ChargePoint||charging station, electric vehicle charging network|Campbell, California, United States|2007|electric vehicle infrastructure company
 Crosse & Blackwell||food and tobacco industry, manufacture of prepared meals and dishes|London, Greater London, United Kingdom|1706|British food brand
 Crowley Maritime||transport industry|Jacksonville, Florida, United States|1892|diversified transportation and logistics company based in Jacksonville, Florida
@@ -35241,7 +35241,7 @@ Fox-Wizel Ltd.|6800:|fashion|Tel Aviv District, Israel|1942|Israeli fashion stor
 Planar Systems||technology|Hillsboro, Oregon, United States|1983|American digital display manufacturer
 Super 8||hospitality industry|Parsippany-Troy Hills, United States|1974|American economy hotel chain
 Ethics Organization of Computer Software||business and professional associations, |Minato, Tokyo, Japan|2009|
-Ferd AS|84:2026|investment company|Bærum Municipality, Akershus, Norway|1921|Norwegian holding company
+Ferd AS|84:2026|investment company|Bærum, Akershus, Norway|1921|Norwegian holding company
 FESCO Transport Group||transport|Moscow, Russia|1880|largest intermodal transport operator in Russia
 Ficosa||automotive industry|Barcelona, Barcelonès, Spain|1949|Spanish multinational corporation
 Fidelity Bank Nigeria||financial services|Lagos State, Nigeria|1988|bank in Nigeria
@@ -35291,7 +35291,7 @@ Accademia del Cinema Italiano||cinema of Italy|Rome, Metropolitan City of Rome, 
 Holtek||semiconductor industry|Hsinchu City, Taiwan|1983|business enterprise
 Grupo Sura||insurance company|Medellín, Antioquia, Colombia|1944|Colombian financial group
 Folksam|3478:|life insurance, property insurance, retirement provision|Stockholm, Sweden|1908|Swedish insurance company
-BanBajío||financial services, economics of banking|León Municipality, Guanajuato, Mexico|1994|Mexican Bank
+BanBajío||financial services, economics of banking|León, Guanajuato, Mexico|1994|Mexican Bank
 State Bank of Chile||financial services, economics of banking, financial sector|Santiago, Santiago Metropolitan Region, Chile|1953|Chilean public bank
 Floris of London||cosmetics industry|London, Greater London, United Kingdom|1730|English retailer
 Foster's Hollywood||gastronomy|Madrid, Community of Madrid, Spain|1971|restaurant chain operating in Spain and Portugal
@@ -35300,7 +35300,7 @@ Eti Group||food industry|Eskişehir, Eskişehir Province, Turkey|1962|conglomera
 Interorbital Systems||aerospace engineering|Mojave, United States|1996|American aerospace company
 Ippudo||food service|Fukuoka, Fukuoka Prefecture, Japan|1985|ramen shop
 IGA||retail|Canning Vale, City of Canning, Australia|1988|Australian supermarket chain
-Norwegian Patent Office|247:2021|regulation of and contribution to more e|Oslo Municipality, Norway|1911|Norwegian government agency responsible for registration of patents, trademarks and design
+Norwegian Patent Office|247:2021|regulation of and contribution to more e|Oslo, Norway|1911|Norwegian government agency responsible for registration of patents, trademarks and design
 Hatch Ltd||engineering|Mississauga, Canada|1955|Engineering and management consultancy
 Havila Shipping|225:2026|freight transport|Fosnavåg, Norway|2003|Norwegian shipping company
 Indcar||automotive industry|Arbúcies, Selva, Spain|1888|Spanish bus-frame manufacturing company
@@ -35468,7 +35468,7 @@ Smart Communications||zero-rating, telecommunications industry, mobile phone ind
 Smith Micro Software|402:2021|software industry|Aliso Viejo, California, United States|1982|software company
 Emirates Red Crescent||emergency and relief|Abu Dhabi, Emirate of Abu Dhabi, United Arab Emirates|1983|national Red Crescent society of United Arab Emirates
 Reitmans|6812:2023|retail|Montreal, Greater Montreal, Canada|1926|Canadian retailing company
-South African Post Office||logistics|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa||national postal service of South Africa
+South African Post Office||logistics|Pretoria, South Africa||national postal service of South Africa
 Really Useful Group||media industry|London, Greater London, United Kingdom|1977|English company
 Sundt Air|62:2026|airline|Gardermoen, Nannestad, Norway|1996|Norwegian aircraft operator
 The Land Institute||agriculture, environment|Salina, Kansas, United States|1976|non-profit organization in the USA
@@ -35487,7 +35487,7 @@ Reliance Retail||retail|Mumbai, Mumbai City district, India||Indian retail compa
 Renishaw plc||engineering|Wotton-under-Edge, Stroud, United Kingdom|1973|British engineering company
 Superdrug||retail, cosmetics industry|Croydon, London Borough of Croydon, United Kingdom|1964|British health and beauty retailer
 Samherji||fishing industry|Akureyri, Akureyrarbær, Iceland|1972|fishing and fish processing company in Iceland
-SpareBank 1 Nord-Norge|891:|financial services|Tromsø Municipality, Troms, Norway|1989|Norwegian savings bank
+SpareBank 1 Nord-Norge|891:|financial services|Tromsø, Troms, Norway|1989|Norwegian savings bank
 Sparebanken Vest|720:2019|financial services|Jonsvollskvartalet, Norway|1982|Norwegian savings bank
 Quest Diagnostics|65000:2026|health care|Secaucus, New Jersey, United States|1967|medical research company
 Reto-Moto|25:2012|video game industry|Copenhagen, Capital Region of Denmark, Denmark|2008|Danish video game developer
@@ -35547,7 +35547,7 @@ Worldpay|8500:2024|financial services|Cincinnati, Ohio, United States|1971|Ameri
 Varden|33:2026|publishing of newspapers|Skien, Telemark, Norway|1874|Local norwegian newspaper in Skien
 Vasakronan||real estate industry|Stockholm, Sweden|1993|Swedish company
 Vavilla Ramaswamy Sastrulu and Sons||publishing industry|Chennai, Chennai district, India|1854|Indian Publishing house
-Weibel Scientific|100:|Manufacture of instruments and appliance|Allerød Municipality, Capital Region of Denmark, Denmark|1936|Danish designer and manufacturer of doppler radars
+Weibel Scientific|100:|Manufacture of instruments and appliance|Allerød, Capital Region of Denmark, Denmark|1936|Danish designer and manufacturer of doppler radars
 Attackers||pornography industry|Tokyo, Japan|1996|Japanese adult video production company
 Third World Media||pornography industry|Chatsworth, Los Angeles, United States|1999|adult film production company
 Thomasville Furniture Industries||industrial manufacturing|Thomasville, North Carolina, United States|1904|American manufacturer
@@ -35653,7 +35653,7 @@ Lukfook Jewellery||jewelry|Hong Kong, China|1991|Hong Kong-based jewelry store c
 Hokuetsu Express||public transport|Minamiuonuma, Niigata Prefecture, Japan|1984|
 Jula|2700:2016|retail|Skara, Sweden|1979|Swedish store chain
 König Specials||automotive industry|Munich, Upper Bavaria, Germany|1977|German tuning house based in Munich
-Vard Group||shipbuilding|Ålesund Municipality, Møre og Romsdal, Norway|1998|construction company in Ålesund, Norway
+Vard Group||shipbuilding|Ålesund, Møre og Romsdal, Norway|1998|construction company in Ålesund, Norway
 Motiva Enterprises|4000:|petroleum industry|Houston, Texas, United States||50, 50 joint venture between Shell Oil Company and Saudi Refining
 Coop Pank||financial services|Tallinn, Estonia|1992|Estonian bank
 Irish Red Cross Society|159:2025|emergency and relief|Dublin, Ireland|1939|National Red Cross Society in Ireland
@@ -35698,7 +35698,7 @@ Nishikigawa Tetsudo||rail transport|Nishikichō Station, Iwakuni, Japan|1987|
 Lefties||textile industry|Tordera, Maresme, Spain||clothing retailer, part of the Spanish Inditex group
 Arab African International Bank||economics of banking|القاهرة, Cairo Governorate, Egypt|1964|Egyptian bank
 PT PAL||arms industry, shipbuilding|Surabaya, East Java, Indonesia|1939|Indonesian state-owned enterprise
-Tysvær Bygdeblad|9:2026|publishing of newspapers|Tysvær Municipality, Rogaland, Norway|1975|newspaper
+Tysvær Bygdeblad|9:2026|publishing of newspapers|Tysvær, Rogaland, Norway|1975|newspaper
 Norwegian Directorate of Immigration|862:2020|general public administration activities|Oslo, Norway|1988|Norwegian immigration agency
 Daegu Metropolitan Transit Corporation||rapid transit|Dalseo District, Daegu, South Korea|1995|South Korean transport company
 Busan-Gimhae Light Rail Transit Operation Corporation||rail transport|Gimhae, South Gyeongsang, South Korea|2003|operator of Busan, Gimhae Light Rail Transit, South Korea
@@ -35853,7 +35853,7 @@ Baltic Workboats||shipbuilding|Nasva, Estonia|1967|Estonian shipbuilding company
 J&F Investimentos|250000:2021|conglomerate|São Paulo, Brazil|1953|private investment holding company based in São Paulo, Brazil
 Norwegian Federation of the Deaf||activities of other membership organisat|Oslo, Norway|1918|Disability organization based in Norwegia
 IHH Healthcare||health care|Kuala Lumpur, Malaysia|1974|Private healthcare company headquartered in Kuala Lumpur, Malaysia
-Eqva ASA|6:2026|holding company|Kvinnherad Municipality, Vestland, Norway|1999|Norwegian industrial holding company listed on Oslo Børs
+Eqva ASA|6:2026|holding company|Kvinnherad, Vestland, Norway|1999|Norwegian industrial holding company listed on Oslo Børs
 Zbroyar||arms industry|Kyiv, Ukraine|2007|Ukrainian weapons manufacturer
 Misfit Wearables||consumer electronics industry|San Francisco, California, United States|2011|smartwatch and wearable fitness technology company
 Samhwa Networks|36:2017|entertainment|Seoul, South Korea|1980|Korean drama production company
@@ -36323,7 +36323,7 @@ Hovertravel||transport|Southsea, City of Portsmouth, United Kingdom|1965|company
 Bankhaus Lampe|675:2015||Bielefeld, Detmold Government Region, Germany|1852|German bank
 Brantly International||industrial manufacturing|Qingdao, Shandong, China|1945|company
 Coventya||chemical industry|Clichy, Hauts-de-Seine, France|1927|company
-Lindesnes|15:2026|publishing of newspapers|Mandal Municipality, Vest-Agder, Norway|1889|newspaper
+Lindesnes|15:2026|publishing of newspapers|Mandal, Vest-Agder, Norway|1889|newspaper
 Ingenious Media||investment|London, Greater London, United Kingdom|1998|UK media investment and advisory group
 German Society for Plant Sciences||higher education|Berlin, Germany|1882|learned society for botany in Germany
 Dussmann|63500:2016|food service|Berlin, Germany|1963|business
@@ -36570,7 +36570,7 @@ Bayard Presse||publication of journals and periodicals|Paris, Grand Paris, Franc
 Argenta||financial services, economics of banking, financial sector|Belgiëlei, Antwerp, Belgium|1956|bank based in Belgium
 Flughafen Berlin Brandenburg GmbH|1800:2015|fixed-base operator|Schönefeld, Germany|1991|German transport company, operator of Berlin Tegel Airport and Berlin Schönefeld Airport
 Vacansoleil||travel industry|Eindhoven, North Brabant, Netherlands|1969|
-Juvente Norway|10:2026|activities of other membership organisat|Oslo Municipality, Norway|1992|Norwegian youth temperance organisation
+Juvente Norway|10:2026|activities of other membership organisat|Oslo, Norway|1992|Norwegian youth temperance organisation
 Ford Motor Credit Company||financial service activities, except ins|Dearborn, Michigan, United States|1926|company
 Lannoo||publishing|Tielt, Arrondissement of Tielt, Belgium|1909|Belgian publisher
 Carcassonne Agglo||administration publique générale|Carcassonne, Aude, France|2013|agglomeration community
@@ -36675,7 +36675,7 @@ Grupo Kalise S.A.||dairy|Las Palmas, Spain|1960|ice cream and dessert manufactur
 Institut d'études politiques de Toulouse||higher education|Toulouse, arrondissement of Toulouse, France|1948|one of the ten Institutes of Political Studies of France
 St.George Bank||financial services|Sydney, New South Wales, Australia|1937|Australian banking institution
 Alpirsbacher Klosterbräu||brewing industry|Alpirsbach, Germany|1877|German brewery
-Teleton Mexico|2863:2025||Tlalnepantla de Baz Municipality, State of Mexico, Mexico|1997|Mexican charity telethon
+Teleton Mexico|2863:2025||Tlalnepantla de Baz, State of Mexico, Mexico|1997|Mexican charity telethon
 Sheffield Forgemasters||iron and steel industry|Sheffield, United Kingdom|1805|heavy engineering firm located in Sheffield
 Kathrein-Werke|8900:2014||Rosenheim, Upper Bavaria, Germany|1919|German manufacturer of antenna systems
 Kazzinc|24500:|zinc industry|Oskemen, Oskemen municipality, Kazakhstan|1997|Kazakhstan mining company
@@ -36684,9 +36684,9 @@ Phoenix Mecano||power electronics|Stein am Rhein, Canton of Schaffhausen, Switze
 Isle of Man Steam Packet Company||transport, water transport|Douglas, Middle, Isle of Man|1830|British shipping company
 Rot-Weiss Tennis Club||sporting activities|Berlin, Germany|1897|German tennis club
 La Martina||retail|Buenos Aires, Argentina|1985|Argentine sports and leisure clothing manufacturer
-Tvedestrandsposten|7:2026|publishing of newspapers|Tvedestrand Municipality, Agder, Norway|1872|newspaper
+Tvedestrandsposten|7:2026|publishing of newspapers|Tvedestrand, Agder, Norway|1872|newspaper
 MiRO||petroleum industry|Karlsruhe, Karlsruhe Government Region, Germany||oil refinery company in Karlsruhe, Germany
-Haugesunds Avis|41:2026|publishing of newspapers|Haugesund Municipality, Rogaland, Norway|1895|newspaper published in Haugesund, Norway
+Haugesunds Avis|41:2026|publishing of newspapers|Haugesund, Rogaland, Norway|1895|newspaper published in Haugesund, Norway
 Harstad Tidende|19:2026|publishing of newspapers|Harstad, Norway|1887|Norwegian daily newspaper
 Brønnøysunds Avis|6:2026|publishing of newspapers|Brønnøysund, Norway|1920|newspaper
 Flyeralarm|2500:||Würzburg, Lower Franconia, Germany|2002|Online printing and marketing services company located in Wuerzburg Germany
@@ -36735,8 +36735,8 @@ Fridtjof Nansen Institute|42:2026|research and experimental development on|Polh�
 Tide|57:2026|transport, water transport, public transport|Bergen, Norway|2006|Norwegian public transport company
 Pentik||ceramics industry|Posio, Lapland, Finland|1971|Finnish ceramics company
 Overseas Shipholding Group||water transport|Tampa, Florida, United States|1948|United States-flag shipping company
-Norwegian Esperanto League||activities of other membership organisat|Oslo Municipality, Norway|1911|national association linked to the World Esperanto Association (UEA)
-Institute for Energy Technology|720:2023|research|Lillestrøm Municipality, Akershus, Norway|1948|Norwegian Institute for Energy Technology
+Norwegian Esperanto League||activities of other membership organisat|Oslo, Norway|1911|national association linked to the World Esperanto Association (UEA)
+Institute for Energy Technology|720:2023|research|Lillestrøm, Akershus, Norway|1948|Norwegian Institute for Energy Technology
 Caprabo|10100:|retail|Barcelona, Barcelonès, Spain|1959|supermarket chain in Catalonia
 Pax-Bank|190:2014|bank|Cologne, Cologne Government Region, Germany|1917|bank in Cologne
 Globe Trade Centre||real estate development|Warsaw, Masovian Voivodeship, Poland|1994|public company
@@ -36760,13 +36760,13 @@ Hessian Football Association||sporting activities|Frankfurt, Darmstadt Governmen
 Superformance||automotive industry|Gqeberha, Nelson Mandela Bay Metropolitan Municipa, South Africa|1992|company
 Hi-Tec Sports||sportswear, fashion accessory|Amsterdam, Netherlands|1974|Dutch shoe, sports and leisurewear manufacturer
 Uerdinger SV 08||sporting activities|Krefeld, Düsseldorf Government Region, Germany||German water polo and swimming club
-Telen|10:2026|publishing of newspapers|Notodden Municipality, Telemark, Norway|1928|Norwegian newspaper
-Lofotposten|13:2025|publishing of newspapers|Vågan Municipality, Nordland, Norway|1896|Norwegian newspaper
-Arbeidets Rett|10:2024|periodicals publishing|Røros Municipality, Trøndelag, Norway|1907|local newspaper published in Røros, Norway
-Aura Avis|5:2025|publishing of newspapers|Sunndal Municipality, Møre og Romsdal, Norway|1947|a Norwegian newspaper
-Østlendingen|38:2026|publishing of newspapers|Elverum Municipality, Innlandet, Norway|1901|regional newspaper published in Elverum, Norway
-Hadeland|13:2026|publishing of newspapers|Gran Municipality, Innlandet, Norway|1917|Norwegian local newspaper
-Trønder-Avisa|49:2026|publishing of newspapers|Steinkjer Municipality, Trøndelag, Norway|1940|regional newspaper in Norway
+Telen|10:2026|publishing of newspapers|Notodden, Telemark, Norway|1928|Norwegian newspaper
+Lofotposten|13:2025|publishing of newspapers|Vågan, Nordland, Norway|1896|Norwegian newspaper
+Arbeidets Rett|10:2024|periodicals publishing|Røros, Trøndelag, Norway|1907|local newspaper published in Røros, Norway
+Aura Avis|5:2025|publishing of newspapers|Sunndal, Møre og Romsdal, Norway|1947|a Norwegian newspaper
+Østlendingen|38:2026|publishing of newspapers|Elverum, Innlandet, Norway|1901|regional newspaper published in Elverum, Norway
+Hadeland|13:2026|publishing of newspapers|Gran, Innlandet, Norway|1917|Norwegian local newspaper
+Trønder-Avisa|49:2026|publishing of newspapers|Steinkjer, Trøndelag, Norway|1940|regional newspaper in Norway
 Bank Mendes Gans||financial services, financial service activities, except ins|Amsterdam, Netherlands|1883|Dutch bank
 Consulate General of France in Jerusalem||foreign affairs|Jerusalem, Quds Governorate, Palestine||French diplomatic mission
 Robinson Club||tourism industry|Hannover, Hannover Region, Germany|1970|German hotel company and a fully owned subsidiary of the TUI Group
@@ -36789,12 +36789,12 @@ National Railways of Zimbabwe||rail transport|Bulawayo, Bulawayo Province, Zimba
 TGC-1||power engineering, thermoenergetics|Санкт-Петербург, Russia|2005|Russian energy company
 Pimkie||retail|Villeneuve-d'Ascq, Nord, France|1971|French fast fashion label
 Porsgrunns Dagblad|8:2026|publishing of newspapers|Porsgrunn, Telemark, Norway|1914|newspaper
-Hordaland|20:2026|periodicals publishing|Voss Municipality, Vestland, Norway|1883|local newspaper published in Voss, Norway
+Hordaland|20:2026|periodicals publishing|Voss, Vestland, Norway|1883|local newspaper published in Voss, Norway
 Avisa Nordland|52:2026|publishing of newspapers|Bodø, Nordland, Norway|2002|Newspaper published in Bodø, Norway
 Drammens Tidende|43:2026|publishing of newspapers|Drammen, Buskerud, Norway|1832|newspaper (1832, present)
 Varingen|6:2025|publishing of newspapers|Rotnes, Nittedal, Norway|1946|Norwegian newspaper
 Budstikka|43:2026|publishing of newspapers|Sandvika, Norway|1898|newspaper
-Østlandets Blad|21:2026|publishing of newspapers|Ski Municipality, Akershus, Norway|1908|regional newspaper published in Ski, Norway
+Østlandets Blad|21:2026|publishing of newspapers|Ski, Akershus, Norway|1908|regional newspaper published in Ski, Norway
 Ruijan Kaiku||publishing of newspapers|Alta, Finnmark, Norway|1995|newspaper
 Krosno Glassware||glass production|Krosno, Podkarpackie Voivodeship, Poland|1923|glassware manufacturer in Poland
 Friends of the Earth - France|14:2021|environment, other voluntary membership organizations|Montreuil, Seine-Saint-Denis, France|1970|French organization
@@ -36827,14 +36827,14 @@ Takumi Corporation||video game industry|Shinjuku, Tokyo, Japan|1994|Japanese vid
 Delta Motorsport||automotive engineering|Silverstone, Northamptonshire, United Kingdom|1996|English racing automobile engineering consulting firm
 Dniproenergo||electricity generation|Zaporizhzhia, Yekaterinoslav Governorate, Ukraine|1931|Ukrainian energy company
 Precision Drilling|4469:2019|petroleum industry|Calgary, Alberta, Canada|1969|largest drilling rig contractor in Canada
-Tulamashzavod||arms industry|Тула, Municipal Formation of the City of Tula, Russia|1879|Russian manufacturing company
+Tulamashzavod||arms industry|Тула, Russia|1879|Russian manufacturing company
 Semcon||automotive industry|Göteborg, Sweden|1980|company
 A1 Slovenija|369:|telecommunications industry, mobile phone industry|Ljubljana, Slovenia|1997|Slovenian telecommunications company
 Wheaton Precious Metals||mining|Vancouver, Canada|2004|Canadian multinational precious metals streaming company
 Nye Troms|11:2026|periodicals publishing|Målselv, Troms, Norway|1974|newspaper
-Gjengangeren|11:2026|publishing of newspapers|Horten Municipality, Vestfold, Norway|1851|newspaper
-Firdaposten|8:2025|periodicals publishing|Kinn Municipality, Vestland, Norway|1948|Norwegian newspaper
-Firda|29:2026|publishing of newspapers|Sunnfjord Municipality, Vestland, Norway|1917|newspaper
+Gjengangeren|11:2026|publishing of newspapers|Horten, Vestfold, Norway|1851|newspaper
+Firdaposten|8:2025|periodicals publishing|Kinn, Vestland, Norway|1948|Norwegian newspaper
+Firda|29:2026|publishing of newspapers|Sunnfjord, Vestland, Norway|1917|newspaper
 Embassy of Saudi Arabia in France||activities of extraterritorial organizat|Paris, Grand Paris, France||
 Polish Ocean Lines||water transport|Gdynia, Pomeranian Voivodeship, Poland|1951|Polish commercial shipping company
 Schoeller-Bleckmann Oilfield Equipment||petroleum industry|Ternitz, Austria|1988|Austrian engineering company
@@ -37090,7 +37090,7 @@ Communauté d'agglomération de Nevers||administration publique générale|Never
 Fiat India||automotive industry|Pune, Pune district, India|1997|automotive company in India
 Fondation Napoléon||other voluntary membership organizations|Paris, Grand Paris, France|1987|French non-profit organisation
 Enel Generación Chile||public utility|Santiago, Santiago Metropolitan Region, Chile|1943|energy company
-Engelholms VS||sporting activities|Ängelholm Municipality, Sweden|1986|volleyball club in Ängelholm, Sweden
+Engelholms VS||sporting activities|Ängelholm, Sweden|1986|volleyball club in Ängelholm, Sweden
 Engen Petroleum||petroleum industry|Cape Town, City of Cape Town, South Africa||petroleum company
 Tunisian National Oil Company||petroleum industry|Tunis, Tunis Governorate, Tunisia|1972|Tunisian public company
 Steers||restaurant|Johannesburg, Gauteng, South Africa|1960|South African fast food restaurant chain
@@ -37135,7 +37135,7 @@ Janssen-Fritsen||industrial manufacturing|Helmond, North Brabant, Netherlands|19
 Colian Holding|2000:|food industry|Opatówek, Gmina Opatówek, Poland|2008|food industry company in Poland
 Fakta||food retail sector|Albertslund, Denmark|1978|Danish supermarket brand (1981-2022)
 Embassy of France, Brasília||foreign affairs|Brasília, Brazil||
-Norwegian Association of Literary Translators|7:2026|activities of professional membership or|Oslo Municipality, Norway|1948|
+Norwegian Association of Literary Translators|7:2026|activities of professional membership or|Oslo, Norway|1948|
 Keytrade Bank||financial services|Brussels metropolitan area, Belgium|1998|financial services company based in Belgium
 Center for Biological Diversity||environment|Tucson, Arizona, United States|1989|non-profit organization in the USA
 Orange Slovensko|1147:2018|retail, telecommunications industry, mobile phone industry|Bratislava, Bratislava Region, Slovakia|1997|Slovakian telecommunication company
@@ -37297,7 +37297,7 @@ USSP Albi Volley-Ball||sporting activities|Albi, Tarn, France|1975|
 Dopravní podnik města Brna|2416:2023|public transport|Brno, Czech Republic|1998|public transit operating company in Brno, Czech Republic
 Datalogic||electronics|Calderara di Reno, Metropolitan City of Bologna, Italy|1972|Italian technology manufacturer of bar code readers, mobile computers, sensors, vision sys
 Oscaro|500:|e-commerce|Paris, Grand Paris, France|2001|Online distributor of car parts and accessories
-Teknikmagasinet|600:|retail, consumer electronics industry|Järfälla Municipality, Sweden|1989|Swedish-based retail company
+Teknikmagasinet|600:|retail, consumer electronics industry|Järfälla, Sweden|1989|Swedish-based retail company
 Klaipėda city passenger transport||public transport|Klaipėda, Lithuania|2003|public transport authority in Klaipėda, Lithuania
 NimbleBit||video game industry|Poway, California, United States||Video game developer
 No Frills||retail|Toronto, Ontario, Canada|1978|Canadian discount supermarket chain
@@ -37382,7 +37382,7 @@ Scarpa||retail, shoe manufacturer, textile industry|Asolo, Province of Treviso, 
 SKS365||sports betting|Vienna, Austria|2009|Austrian bookmaker
 Gehl Company||manufacture of machinery and equipment|West Bend, Wisconsin, United States|1859|American manufacturer of compact equipment
 BAT Brasil||tobacco industry|Rio de Janeiro, Brazil|1903|Tobacco company
-Nemko||technical testing and analysis|Bærum Municipality, Akershus, Norway|1990|Norwegian Safety Certification Organization
+Nemko||technical testing and analysis|Bærum, Akershus, Norway|1990|Norwegian Safety Certification Organization
 Salt Mobile||telecommunications industry|Renens, Switzerland|1999|Swiss telecommunication company
 OneSpan||software industry|Chicago, Illinois, United States|1991|American cybersecurity technology company
 Van Houtte||restaurant|Montreal, Greater Montreal, Canada|1919|Canadian coffee company
@@ -37416,7 +37416,7 @@ Mego Corporation||game industry|New York City, New York, United States|1954|Amer
 DNS (store chain)|38455:2020|retail|Vladivostok, Vladivostoksky Urban Okrug, Russia|1998|Russian retail network of consumer electronics
 Daifuku|11417:2025|manufacture of machinery and equipment|Osaka Prefecture, Japan|1937|Japanese company
 1-800-GOT-JUNK?||franchising, waste management, junk removal|Vancouver, Canada|1989|Canadian waste removal company
-Lommedalen heritage railway||museums activities|Bærum Municipality, Akershus, Norway|2007|building in Bærum, Akershus, Norway
+Lommedalen heritage railway||museums activities|Bærum, Akershus, Norway|2007|building in Bærum, Akershus, Norway
 Bring||logistics|Oslo, Norway|2005|Norwegian mail and logistics company with operations in the Nordics
 InterTrust Technologies||software industry|Sunnyvale, California, United States|1990|Software company
 Norwegian Medical Association|190:2026|activities of professional membership or|Oslo, Norway|1886|organization
@@ -37470,7 +37470,7 @@ Russian Venture Company||venture capital financing|Moscow, Russia|2006|
 Russian State Film and Photo Archive||history|Russia|1926|archive of documentary newsreels and photographs located at Krasnogorsk, Moscow Oblast, Ru
 Ungdom mot EU|3:|activities of other membership organisat|Oslo, Norway|1991|Norwegian anti-EU organization
 Norwegian Forest Owners Association||forestry|Oslo, Norway|1913|Norwegian forestry cooperative
-Selskapet for Norges vel|||Lillestrøm Municipality, Akershus, Norway|1809|Norwegian development organization
+Selskapet for Norges vel|||Lillestrøm, Akershus, Norway|1809|Norwegian development organization
 Varner AS|414:2026|retail|Billingstad, Asker, Norway|1962|Norwegian textile retailer
 TPER|2500:2019|public transport|Bologna, Metropolitan City of Bologna, Italy|2012|public transport company in Emilia-Romagna, Italy
 Unieuro||mass-market retailing|Forlì, Province of Forlì-Cesena, Italy|1967|Italian electronics store
@@ -37639,7 +37639,7 @@ Berjaya Group||conglomerate|Kuala Lumpur, Malaysia|1984|Malaysian Public Listed 
 Bessemer Trust||family office|New York City, New York, United States|1907|wealth management and investment advisory firm
 Baptist Union of Scotland||religious congregations and associations|Glasgow, United Kingdom|1869|Association of Baptist churches in Scotland
 Celestis||space burial|Spring, Texas, United States|1994|space burial business
-Cell C||telecommunications industry, mobile phone industry|Sandton, City of Johannesburg Metropolitan Munici, South Africa||South African telecommunications company
+Cell C||telecommunications industry, mobile phone industry|Sandton, South Africa||South African telecommunications company
 Bebe Stores||retail|Brisbane, United States|1976|American retail brand
 Canadia Bank||bank|Phnom Penh, Cambodia|1991|local bank in Cambodia
 Blimpie||fast food|Scottsdale, Arizona, United States|1964|American submarine sandwich chain
@@ -37679,7 +37679,7 @@ Federal Service of Court Bailiffs|74559:||Moscow, Russia|1997|Russian federal se
 Federal Agency for Rail Transport|2000:||Moscow, Russia|2004|
 Finance and Credit|3675:|bank|Kyiv, Ukraine|1990|former Ukrainian bank
 Novitec||automotive industry|Stetten, Unterallgäu, Germany|1989|automobile tuning company
-Skrivekunstakademiet|9:2026|tertiary education|Bergen Municipality, Vestland, Norway|2007|academy for Creative Writing at Bergen, Norway
+Skrivekunstakademiet|9:2026|tertiary education|Bergen, Vestland, Norway|2007|academy for Creative Writing at Bergen, Norway
 Bharat Forge|3970:2025|forging|Pune, Pune district, India|1961|Indian stock company
 Bialik Institute|13:2024||Jerusalem, Palestine|1935|Israeli research institution
 Breakthrough Entertainment||animation|Toronto, Ontario, Canada|2001|Canadian television production company
@@ -37864,9 +37864,9 @@ Duane Reade||retail|New York City, New York, United States|1960|American pharmac
 Dubai Multi Commodities Centre||commodities exchange|Almas Tower, Dubai, United Arab Emirates|2002|free-trade zone in Dubai
 Exelixis||biotechnology|South San Francisco, California, United States|1994|American biotechnology company
 EXIM Bank India||economics of banking|Mumbai, Mumbai City district, India|1982|commercial bank in India
-Exxaro||mining|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa||South African mining company
+Exxaro||mining|Pretoria, South Africa||South African mining company
 Fenwick||retail|Newcastle upon Tyne, United Kingdom|1882|British department store chain
-Festival of North Norway|9:2025|support activities to performing arts|Harstad Municipality, Troms, Norway|1964|Norwegian annual music and art festival
+Festival of North Norway|9:2025|support activities to performing arts|Harstad, Troms, Norway|1964|Norwegian annual music and art festival
 Fibabanka||financial services|İstanbul, Istanbul Province, Turkey|2010|Turkish private sector bank
 EID Parry||sugar|Chennai, Chennai district, India|1788|Indian public company
 EMS|4500:||São Bernardo do Campo, São Paulo, Brazil|1950|pharmaceutical company
@@ -37968,7 +37968,7 @@ The Walt Disney Company Iberia||television|Madrid, Community of Madrid, Spain|19
 Servicio de Salud de Castilla La Mancha|24220:||Toledo, Toledo Province, Spain|2000|healthcare organization in Toledo, Spain
 Heaven Hill||beverage industry|Bardstown, Kentucky, United States|1935|American distillery company
 Embassy of Peru, Paris||activities of extraterritorial organizat|Paris, Grand Paris, France||diplomatic mission of Peru in France
-Kistefos Wood Pulp Mill|8:2026|lumbering|Nordre Land Municipality, Innlandet, Norway|1889|building in Jevnaker, Oppland, Norway
+Kistefos Wood Pulp Mill|8:2026|lumbering|Nordre Land, Innlandet, Norway|1889|building in Jevnaker, Oppland, Norway
 Hsin Tung Yang||food service|Taipei, Taiwan|1972|Food service company
 Macao Meteorological and Geophysical Bureau|101:||Macau, China|1952|Weather service of Macau
 HudBay Minerals|94:2024|mining|Toronto, Ontario, Canada|1996|Canadian mining company
@@ -37981,7 +37981,7 @@ MAFRA|1149:2020|publishing|Prague, Czech Republic|1992|Czech media company
 Norwegian Tax Administration|7234:2021|general public administration activities|Oslo, Norway||Norwegian government agency responsible for resident registration and tax collection
 Norwegian Food Safety Authority|1322:2026|regulation of and contribution to more e|Oslo, Norway|2004|Norwegian government agency responsible for safe food and drinking water
 Left Bank Pictures||film production|London, Greater London, United Kingdom|2007|British film and television company, part of Sony Pictures
-Norwegian Bible Society|39:2026|book publishing|Oslo Municipality, Norway|1816|Norwegian Christian foundation
+Norwegian Bible Society|39:2026|book publishing|Oslo, Norway|1816|Norwegian Christian foundation
 Ciner Media Group||publishing, broadcasting|Üsküdar, Istanbul Province, Ottoman Empire|2007|Turkish media conglomerate
 Radio Bío-Bío||mass media|Concepción, Chile|1966|Chilean radio station
 Castilla y León Televisión||media industry|Valladolid, Valladolid Province, Spain|2009|company awarded the contract for the public radio and television of Castilla y León
@@ -38088,7 +38088,7 @@ Workpoint Entertainment||mass media|Pathum Thani, Mueang Pathum Thani, Thailand|
 Lojas Riachuelo||department store|Natal, Rio Grande do Norte, Brazil|1947|Brazilian department store chain
 MS Mode||retail|Diemen, North Holland, Netherlands|1964|Dutch fashion retailer
 Kuzey Kibris Turkcell||cellular network|North Nicosia, Northern Cyprus|1999|mobile phone operator in Northern Cyprus
-Society for Macedonian Studies||higher education|Thessaloniki Municipality, Central Macedonia Region, Greece|1939|scientific organization for the study of the history and culture of Macedonia in Greece
+Society for Macedonian Studies||higher education|Thessaloniki, Central Macedonia Region, Greece|1939|scientific organization for the study of the history and culture of Macedonia in Greece
 Markel Corporation|17400:2019|insurance|Richmond, Virginia, United States|1920|US financial services company
 Martha Stewart Living Omnimedia|406:2014|broadcasting, publishing|Starrett-Lehigh Building, Manhattan, United States|1997|merchandising company founded by Martha Stewart
 Martin Professional|600:|stage lighting|Aarhus, Denmark|1987|Danish company
@@ -38137,7 +38137,7 @@ Nesodden-Bundefjord Dampskipsselskap||transport|Oslo, Norway||Norwegian shipping
 OutSystems||enterprise software|Atlanta, Georgia, United States|2001|multinational software company which operates in the agile software development market
 Munchy's||food processing|Batu Pahat District, Johor, Malaysia|1991|Malaysian snack food manufacturer
 Murata Machinery||manufacture of machinery and equipment|Kyoto Prefecture, Japan|1935|business enterprise
-Wikimedia Norge|4:2025|activities of other membership organisat|Oslo Municipality, Norway|2007|Wikimedia chapter in Norway
+Wikimedia Norge|4:2025|activities of other membership organisat|Oslo, Norway|2007|Wikimedia chapter in Norway
 Ophir Optronics||optoelectronics industry|Jerusalem, Palestine|1976|Israeli company
 Options Clearing Corporation||financial services|Chicago, Illinois, United States|1973|financial services business
 Pink Visual||pornography industry|Van Nuys, California, United States|2004|American pornography film production company
@@ -38145,7 +38145,7 @@ Pink and White Productions||film production|San Francisco, California, United St
 Pixela Corporation||computer hardware industry|Ōsaka-shi, Osaka Prefecture, Japan|1982|business
 Pizza Patrón||restaurant|San Antonio, Texas, United States|1986|American pizzeria chain headquartered in San Antonio, Texas
 Planetary Science Institute||planetary science|Tucson, Arizona, United States|1972|research institute in Tucson, Arizona
-Netcare||hospital|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1996|South African health care company
+Netcare||hospital|Sandton, South Africa|1996|South African health care company
 Vy Buss|6321:2026|public transport|Oslo, Norway|2000|Norwegian bus operator, part of the Vy Group
 Yad Labanim|18:2026||Bnei Brak, Israel|1948|Israeli commemorative and support organization
 NewBoy||toy, food, stationery|Dubai, Emirate of Dubai, United Arab Emirates|1999|Family company in the United Arab Emirates
@@ -38189,7 +38189,7 @@ RED Music||music industry|New York City, New York, United States|1979|US music d
 European Academy of Science, Arts and Letters||higher education|Antibes, Alpes-Maritimes, France|1980|
 RM Auctions||auction|Blenheim, Chatham-Kent, Canada|1991|collector car auction company headquartered in Blenheim, Ontario, Canada
 RTÉ Television||broadcasting|Donnybrook, Ireland|1960|Irish TV station
-Paramount Group||arms industry|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1994|South African defence, security & peacekeeping company
+Paramount Group||arms industry|Sandton, South Africa|1994|South African defence, security & peacekeeping company
 Bank Massad||bank|תל אביב-יפו, Israel|1929|Israeli banking institution
 The Saifam Group||phonographic industry|Verona, Province of Verona, Italy|1981|Italian record company
 SATS Ltd|50000:2024|aircraft ground handling, aircraft catering|Singapore|1972|Singaporean airport service company
@@ -38298,7 +38298,7 @@ Tønsbergs Blad|67:2026|publishing of newspapers|Tønsberg, Norway|1870|local ne
 UK Coal||mining of coal|Harworth, Harworth Bircotes, United Kingdom|1974|private mining firm in the United Kingdom
 Treasure Island Media||pornography industry|San Francisco, California, United States||American pornographic film studio
 Tune Group||entertainment|Kuala Lumpur, Malaysia|2001|Malaysian entertainment and leisure company
-Stefanus Alliance International|29:2026|Activities of religious organisations|Oslo Municipality, Norway|1967|organization
+Stefanus Alliance International|29:2026|Activities of religious organisations|Oslo, Norway|1967|organization
 Shanghai Commercial Bank||financial services|Hong Kong, China|1950|bank based in Hong Kong
 Network Ten Pty Limited||mass media|Sydney, New South Wales, Australia|1998|Australian media company
 Softtek||software industry, information technology consulting|Monterrey, Mexico|1982|Mexican private company of IT services
@@ -38310,9 +38310,9 @@ UnionBank||economics of banking, financial services|Pasig, Metro Manila, Philipp
 TGV Cinemas||mass media|Maxis Tower, Kuala Lumpur, Malaysia|1995|Cinema chain in Malaysia
 TSB||financial services, economics of banking, financial sector|Edinburgh, City of Edinburgh, United Kingdom|2013|British retail and commercial banking company
 Trident Seafoods||fishery|Seattle, Washington, United States|1973|seafood harvesting, processing, and distribution company
-Troms Folkeblad|18:2026|publishing of newspapers|Senja Municipality, Troms, Norway|1965|newspaper
+Troms Folkeblad|18:2026|publishing of newspapers|Senja, Troms, Norway|1965|newspaper
 Tapatío hot sauce||food industry|Vernon, Texas, United States|1971|hot sauce
-Union Carriage & Wagon||rail vehicle manufacturer|Nigel, City of Ekurhuleni Metropolitan Municipa, South Africa|1957|South African rolling stock manufacturer
+Union Carriage & Wagon||rail vehicle manufacturer|Nigel, South Africa|1957|South African rolling stock manufacturer
 United Synagogue of Conservative Judaism||religious congregations and associations|New York City, New York, United States|1913|Conservative Jewish organization in the United States
 Unitika|4534:2013|textile industry|Chūō-ku, Osaka, Japan|1889|Japanese company
 Weetabix Limited||food industry|Burton Latimer, North Northamptonshire, United Kingdom|1932|British food company
@@ -38442,7 +38442,7 @@ Heimstaden||real property|Malmö, Sweden|1998|Swedish real estate company
 Suzuki Indomobil Motor||automotive industry|Jakarta, Indonesia|1976|Indonesian vehicle manufacturer
 New Yaohan||retail|Macau, China|1997|department store in Macau, China
 Bratři v Triku||film industry|Prague, Czech Republic|1945|Czech animation studio
-The Norwegian Forest Museum||museums activities|Elverum Municipality, Innlandet, Norway|2007|heritage institution
+The Norwegian Forest Museum||museums activities|Elverum, Innlandet, Norway|2007|heritage institution
 Resona Bank||economics of banking|Resona Bank Head Office Building, Chūō-ku, Japan|1918|Japanese bank
 Hōjō Railway||railway|Hōjōmachi Station, Kasai, Japan|1984|Japanese railway company
 Hokuetsu Kishu Paper|4270:2022|pulp and paper industry|Tokyo, Japan|1907|Japanese paper milling company
@@ -38477,7 +38477,7 @@ USHIO||lighting|Tokyo, Japan|1964|Japanese company
 FIAMM||electrical engineering|Montecchio Maggiore, Province of Vicenza, Italy|1942|Multinational company, dealing with production and sale of batteries and accumulators for 
 Sparklight|3132:2022|telecommunications|Phoenix, Arizona, United States|1997|American cable company
 World Fuel Services||energy industry|Miami, Florida, United States|1984|Florida Based Energy Company
-ÖoB||retail|Mjölby Municipality, Sweden|1979|Swedish store chain
+ÖoB||retail|Mjölby, Sweden|1979|Swedish store chain
 K-Books||retail|Tokyo, Japan|1994|Japanese used goods chain
 Towada Audio||Telecom|Akita Prefecture, Japan|1974|Japanese manufacturer of radio, television broadcasting and communications equipment
 Chiba Kogyo Bank||financial services|Chiba Prefecture, Japan|1952|Japanese regional bank
@@ -38551,13 +38551,13 @@ Nadec||food industry|Riyadh, Riyadh Province, Saudi Arabia|1981|food Company bas
 Ooredoo Palestine||telecommunications, telecommunications industry|Al-Bireh, Ramallah and al-Bireh Governorate, Palestine|2009|telecommunications company
 J-14||journalism|Englewood Cliffs, United States|1998|monthly magazine targeted to teen and preteen girls
 Multiconsult|23:2026|engineering|Skøyen, Norway|1908|Engineering consultancy
-Knutsen O.A.S. Shipping AS||freight transport|Haugesund Municipality, Rogaland, Norway|1895|Norwegian shipping company
+Knutsen O.A.S. Shipping AS||freight transport|Haugesund, Rogaland, Norway|1895|Norwegian shipping company
 OBOS|2300:|bank, building cooperative|Oslo, Norway|1929|OBOS is one of the largest housing developers in Norway and Sweden
 Perspektivet Museum|17:2026|museums activities|Tromsø, Troms, Norway|2007|building in Tromsø, Norway
 Jawwal|887:|telecommunications industry, mobile phone industry|Ramallah, Ramallah and al-Bireh Governorate, Palestine|1999|telecommunication company in Palestine
 Qatar charity||charitable organization|Doha, Ad-Dawhah, Qatar|1992|organization
 Vítkovice Steel|940:2017|iron and steel industry|Ostrava, Czech Republic|2007|Czech company
-Valdres|21:2026|publishing of newspapers|Nord-Aurdal Municipality, Innlandet, Norway|1903|Norwegian newspaper
+Valdres|21:2026|publishing of newspapers|Nord-Aurdal, Innlandet, Norway|1903|Norwegian newspaper
 United European Car Carriers||shipping line|Oslo, Norway|1990|Norwegian Roll-on/roll-off shipping line, created in 1990.
 Noor Islamic Bank||financial services|Dubai, Emirate of Dubai, United Arab Emirates|2006|(formerly Noor Islamic Bank), Dubai - United Arab Emirates
 Kangwon Land|3693:2024|real estate development|Gangwon Province, South Korea|1998|South Korean company
@@ -38574,7 +38574,7 @@ Faes Farma|1766:2022|pharmaceutical industry|Lamiako, Leioa, Spain|1933|Spanish 
 Pivovar Broumov||brewing industry|Broumov, Czech Republic|1997|traditional brewery
 Pivovar Žatec||brewing industry|Žatec, Czech Republic|1997|brewery in Žatec, Czech Republic
 National Agency of Fiscal Administration|14255:2004||Bucharest, Romania|2003|revenue service of the Romanian government
-Gjesdalbuen|6:2026|periodicals publishing|Gjesdal Municipality, Rogaland, Norway|1990|Norwegian language newspaper
+Gjesdalbuen|6:2026|periodicals publishing|Gjesdal, Rogaland, Norway|1990|Norwegian language newspaper
 Grenda|8:2026|periodicals publishing|Rosendal, Norway|1951|newspaper
 Norges Lotteforbund||activities of other membership organisat|Akershus Fortress, Norway|1947|voluntary organization in Norway
 Mayak||electronics industry, defence industry|Kyiv, Ukraine|1924|Ukrainian manufacturer of electronics (past) and weapons (present)
@@ -38598,7 +38598,7 @@ Maxima LT|15000:|retail|Vilnius, Lithuania|1992|
 ACUM||royalties|Ramat Gan, Israel|1936|Israeli copyright collective
 Honigman||fashion|Tel Aviv, Israel|1947|Israeli fashion company
 The Jewish People Policy Institute|46:2025||Jerusalem, Palestine|2002|organization
-Pizzabakeren|11:2026|fast food|Sandnes Municipality, Rogaland, Norway|2003|Norwegian pizza franchise
+Pizzabakeren|11:2026|fast food|Sandnes, Rogaland, Norway|2003|Norwegian pizza franchise
 Datang Telecom Group||telecommunications device|Beijing, China|1998|Chinese state-owned telecommunications equipment company
 Integral|5500:|electronics|Minsk, Belarus|1962|Semiconductor manufacturer in Belarus
 MaAZ||automotive industry|Mahilyow, Mogilev Region, Belarus|1948|Belarusian automotive and earth-moving equipment manufacturer
@@ -38662,7 +38662,7 @@ International Numismatic Council||higher education|Winterthur, Switzerland|1934|
 Wikimedia Israel|7:2026||Nitsba Tower, Tel Aviv, Israel|2007|Wikimedia movement chapter and Israeli NFO
 Aspinal of London||fashion design|London, Greater London, United Kingdom|2000|British brand
 CSC Jinling||shipbuilding|Nanjing, Jiangsu, China|1951|shipyard in Nanjing
-Pebble Bed Modular Reactor||Nuclear|Centurion, City of Tshwane Metropolitan Municipalit, South Africa|1999|South African nuclear reactor design
+Pebble Bed Modular Reactor||Nuclear|Centurion, South Africa|1999|South African nuclear reactor design
 Ubisoft Pune||video game industry|Pune, Pune district, India|2008|Indian video game development company
 Protozoa Pictures||film production|New York City, New York, United States|1997|American production company
 Code42||software industry|Minneapolis, Minnesota, United States|2001|American software company
@@ -38697,7 +38697,7 @@ Cooperl Arc Atlantique||meat processing industry (NAF)|Lamballe-Armor, Côtes-d'
 Starmobile||consumer electronics industry|Pasig, Metro Manila, Philippines|2012|Manufacturer in the Philippines
 AzeriCard||financial services|Azerbaijan|1996|
 Old Chang Kee||food service|Singapore|1956|Singaporean food and beverage chain
-Drive eO||automotive industry|Ogre Municipality, Latvia|2011|company based in Latvia
+Drive eO||automotive industry|Ogre, Latvia|2011|company based in Latvia
 Copa Studio||animation|Rio de Janeiro, Brazil|2009|Brazilian animation studio
 Estonian Paralympic Committee|7:2025||Tallinn, Estonia|1991|National Paralympic Committee
 Acceleron Pharma||pharmaceutical industry|Cambridge, Massachusetts, United States|2003|company in Cambridge, United States
@@ -38820,7 +38820,7 @@ Business France||public administration (supervision) of e|Paris, Grand Paris, Fr
 Snowa||home appliance industry|Murcheh Khvort Industrial Town, Iran|2005|home appliance manufacturer in Shahin Shahr and Meymeh County, Iran
 National Bank of Bolivia||economics of banking, financial services, financial sector|Sucre, Bolivia|1871|Bolivian bank
 Embassy of Cambodia, Paris||activities of extraterritorial organizat|Paris, Grand Paris, France||
-Rystad Energy|316:2026||Oslo Municipality, Norway|2004|Norwegian energy research company
+Rystad Energy|316:2026||Oslo, Norway|2004|Norwegian energy research company
 PASHA Bank||bank|Tbilisi, Georgia|2007|commerical bank in Azerbaijan
 Warehouses De Pauw||real estate activities, renting and operating of own or leased r|Wolvertem, Meise, Belgium|1977|A Belgian regulated property company specialising in logistics warehouses.
 Chicken Salad Chick||fast casual restaurant|Atlanta, Georgia, United States|2008|Fast casual food chain
@@ -38888,7 +38888,7 @@ Franceinfo||News service|Paris, Grand Paris, France||French news service
 ProCyclingStats||website|Hardenberg, Overijssel, Netherlands|2013|database
 RNW media||mass media|Hilversum, North Holland, Netherlands|2013|public multimedia non-governmental organisation based in the Netherlands
 Orient Securities Co., Ltd.||financial services|Shanghai, China|1998|Chinese company
-Tons of Rock|35:2026|support activities to performing arts|Oslo Municipality, Norway|2014|heavy metal festival in Oslo
+Tons of Rock|35:2026|support activities to performing arts|Oslo, Norway|2014|heavy metal festival in Oslo
 Flow Traders||financial services|Amsterdam, Netherlands|2004|Dutch company
 Squad||video game industry|Mexico City, Mexico|2009|interactive marketing company in Mexico City, Mexico
 The a2 Milk Company||dairy industry|Sydney, New South Wales, Australia|2000|New Zealand and Australian dairy company
@@ -38964,7 +38964,7 @@ Datang Telecom Technology||telecommunications|Beijing, China|1998|Chinese state 
 puhutv||streaming media|İstanbul, Istanbul Province, Turkey|2016|online movie and TV show broadcaster
 Grand Chambéry||administration publique générale|Chambéry, Savoie, France|2017|French agglomeration community
 Mytona||video game industry|Yakutsk, Yakutsk Urban Okrug, Russia|2012|video game developer and publisher
-Toyota South Africa Motors||automobile manufacturer|eThekwini Metropolitan Municipality, KwaZulu-Natal, South Africa|1961|South African automotive manufacturer
+Toyota South Africa Motors||automobile manufacturer|eThekwini Metropolitan, KwaZulu-Natal, South Africa|1961|South African automotive manufacturer
 Béarn des Gaves community of communes||administration publique générale|Salies-de-Béarn, Pyrénées-Atlantiques, France|2017|French intermunicipal agency
 KDV Group|16000:||Tomsk, Tomsk Urban Okrug, Russia|1994|
 Faktisk.no|15:2026|publishing of newspapers|Skippergata, Norway|2017|Norwegian fact checking website
@@ -39325,7 +39325,7 @@ Fondation pour la Mémoire de la Déportation||other voluntary membership organi
 Upjers||browser game|Bamberg, Upper Franconia, Germany|2006|company
 Montafonerbahn AG|150:||Schruns, Austria|1904|transport company in Vorarlberg
 PKP Cargo International||rail freight transport|Ostrava, Czech Republic|1952|company in the Czech Republic
-African Rainbow Minerals|10281:|mining|Sandton, City of Johannesburg Metropolitan Munici, South Africa|2003|mining company based in South Africa
+African Rainbow Minerals|10281:|mining|Sandton, South Africa|2003|mining company based in South Africa
 Keolis Nederland||public transport|Deventer, Overijssel, Netherlands|1999|Dutch transport company
 FINN.no|676:2026||Oslo, Norway|2000|website
 VV Humann Essen||sporting activities|Essen, Düsseldorf Government Region, Germany|1967|German volleyball club from Essen
@@ -39544,7 +39544,7 @@ Citibank Canada||financial services|Toronto, Ontario, Canada|1919|company
 Ferroexpreso Pampeano||rail transport|Buenos Aires, Argentina|1991|Argentine freight railway company
 Pixel Qi||electronic visual display|San Bruno, California, United States|2008|company
 Boniface Association|45:2024||Paderborn, Germany|1849|
-Borlänge HK||sporting activities|Borlänge Municipality, Sweden|1947|handball club in Borlänge, Sweden
+Borlänge HK||sporting activities|Borlänge, Sweden|1947|handball club in Borlänge, Sweden
 Born Feinkost|50:|food industry|Erfurt, Thuringia, Germany|1820|food manufacturer from Erfurt, Germany
 Born Free Foundation|142:2026||United Kingdom|1984|organization
 The Dedica Anthology||tourism|Milan, Metropolitan City of Milan, Italy|2018|luxury hotel chain
@@ -39558,7 +39558,7 @@ Innovation Place Research Park||property management|Saskatoon, Saskatchewan, Can
 1&1 AG||mobile phone industry, telecommunications industry|Montabaur, Westerwaldkreis, Germany|1997|German telecommunications company and subsidiary of United Internet AG
 Kyocera Unimerco|704:2022|industrial manufacturing, toolmaking|Sunds, Denmark|1964|Danish company
 Dubai Drydocks||shipbuilding|Dubai, Emirate of Dubai, United Arab Emirates|1983|shipyard
-Ny Tid||publishing of newspapers|Oslo Municipality, Norway|1953|newspaper
+Ny Tid||publishing of newspapers|Oslo, Norway|1953|newspaper
 Librairie orientaliste Paul Geuthner||publication of journals and periodicals|Paris, Grand Paris, France|1901|French publisher
 Hermes||public transport|Eindhoven, North Brabant, Netherlands|1995|Dutch public transport company
 Mikogo||software industry|Mannheim, Karlsruhe Government Region, Germany|2007|company
@@ -39588,7 +39588,7 @@ Etex Group|13350:||Brussels, Arrondissement of Brussels-Capital, Belgium|1905|bu
 Ethias||insurance|Liège, Arrondissement of Liège, Belgium|1919|business
 MBIA||finance|Armonk, North Castle, United States|1973|company
 Eurelectric||business and professional associations, |Brussels, Arrondissement of Brussels-Capital, Belgium|1989|trade association
-Det Norske Solistkor|7:2025|performing arts|Oslo Municipality, Norway|1950|Norwegian professional choir
+Det Norske Solistkor|7:2025|performing arts|Oslo, Norway|1950|Norwegian professional choir
 Detecon||consulting company|Cologne, Cologne Government Region, Germany|2002|German Enterprise
 Dethleffs||automobile manufacturer|Isny im Allgäu, Germany|1832|automobile manufacturer
 Deutscher Juristinnenbund|10:2024|advancement of science and research|Berlin, Germany|1948|German professional association of women
@@ -39689,7 +39689,7 @@ Busbetrieb Aarau AG||public transport|Aarau, Switzerland|1955|transport company
 ARD ZDF Deutschlandradio Beitragsservice|883:2025||Cologne, Cologne Government Region, Germany|1976|contribution collection agency for Germany's public broadcasters
 Hatje Cantz Verlag||art book publisher|Ostfildern, Germany|1997|German publisher
 Gebr. Heinemann SE & Co. KG|5500:|retail, wholesale|Hamburg, Germany|1879|German company
-Førde International Folk Music Festival|5:2025|support activities to performing arts|Sunnfjord Municipality, Vestland, Norway|1990|a Norwegian music festival
+Førde International Folk Music Festival|5:2025|support activities to performing arts|Sunnfjord, Vestland, Norway|1990|a Norwegian music festival
 GASA Group||import|Odense, Denmark|1929|Danish company that imports and exports flowers, fruits, and young plants
 NHS, Inc.||retail|Santa Cruz, California, United States|1973|company in Santa Cruz, USA
 Ratsherrn Brauerei||brewing industry|Hamburg, Germany||trademark
@@ -39816,7 +39816,7 @@ Laura Ashley plc||retail|London, Greater London, United Kingdom|1953|Welsh texti
 Gilde Brewery||brewing industry, food and tobacco industry|Hannover, Hannover Region, Germany|1526|brewery from Hanover, Germany dating to 1526
 Hamilton Nationals||sporting activities|Hamilton, Ontario, Canada|2009|defunct Major League Lacrosse team
 Hanns Martin Schleyer Foundation||advancement of science and research|Berlin, Germany|1977|foundation
-Norwegian Church Aid|157:2026|other social work activities without acc|Oslo Municipality, Norway|1947|Norwegian humanitarian organization
+Norwegian Church Aid|157:2026|other social work activities without acc|Oslo, Norway|1947|Norwegian humanitarian organization
 LKW Walter|1483:|freight forwarder|Wiener Neudorf, Austria|1924|
 Swietelsky||construction industry|Linz, Upper Austria, Austria|1936|construction company
 LfA Förderbank Bayern|333:2015||Munich, Upper Bavaria, Germany|1951|German regional promotional bank
@@ -39842,9 +39842,9 @@ Tornos AG||manufacture of machinery and equipment|Moutier, Switzerland|1880|Swis
 Akers Avis Groruddalen|12:2026|publishing of newspapers|Oslo, Norway|1928|newspaper
 Jærbladet|15:2026|periodicals publishing|Bryne, Norway|1949|Norwegian local newspaper
 Strilen||publishing of newspapers|Knarvik, Norway|1961|Norwegian newspaper
-Dalane Tidende|9:2026|periodicals publishing|Eigersund Municipality, Rogaland, Norway|1885|local newspaper published in Egersund, Norway
-Eidsvoll Ullensaker Blad|12:2026|publishing of newspapers|Eidsvoll Municipality, Akershus, Norway|1901|newspaper
-Bladet Vesterålen|36:2026|publishing of newspapers|Sortland Municipality, Nordland, Norway|1921|Norwegian daily newspaper
+Dalane Tidende|9:2026|periodicals publishing|Eigersund, Rogaland, Norway|1885|local newspaper published in Egersund, Norway
+Eidsvoll Ullensaker Blad|12:2026|publishing of newspapers|Eidsvoll, Akershus, Norway|1901|newspaper
+Bladet Vesterålen|36:2026|publishing of newspapers|Sortland, Nordland, Norway|1921|Norwegian daily newspaper
 Lillesands-Posten|5:2026|publishing of newspapers|Lillesand, Agder, Norway|1870|newspaper
 Finnmark Dagblad|17:2026|publishing of newspapers|Hammerfest, Finnmark, Norway|1913|newspaper
 Aust Agder Blad|6:2026|publishing of newspapers|Risør, Agder, Norway|1924|Norwegian Newspaper
@@ -39875,8 +39875,8 @@ Katjes Fassin GmbH + Co. KG||manufacture of cocoa, chocolate and conf|Emmerich a
 Trident Cars||automotive industry|Ipswich, Babergh, United Kingdom|1965|British car manufacturer
 Isuzu Astra Motor Indonesia||automobile manufacturer|Jakarta, Indonesia|1974|Automobile manufacturing company of Indonesia
 Physics Association (Frankfurt am Main, Germany)|4:2023||Arthur-von-Weinberg-Haus, Frankfurt, Germany|1824|German society for science founded in 1824
-Namdalsavisa|32:2026|publishing of newspapers|Namsos Municipality, Trøndelag, Norway|1917|newspaper
-OLW|312:|food industry|Solna Municipality, Sweden|1967|Swedish brand of snacks
+Namdalsavisa|32:2026|publishing of newspapers|Namsos, Trøndelag, Norway|1917|newspaper
+OLW|312:|food industry|Solna, Sweden|1967|Swedish brand of snacks
 Bergen Håndball|20:2026||Fyllingsdalen, Norway|2010|handball club in Fyllingsdalen, Bergen, Norway
 Conrad Editora||publishing|Brazil|1993|Brazilian publishing company
 Musik Josef||musical instrument maker|Nanjō-shi, Okinawa Prefecture, Japan|2007|Japanese manufacturer of woodwind instruments
@@ -39892,12 +39892,12 @@ Romerikes Blad|67:2026|publishing of newspapers|Kjeller, Norway|1902|Norwegian n
 Laagendalsposten|15:2026|publishing of newspapers|Kongsberg, Norway|1903|regional newspaper in Norway
 Synste Møre|5:2026|publishing of newspapers|Vanylven, Møre og Romsdal, Norway|1970|newspaper
 Akershus Amtstidende|14:2026|publishing of newspapers|Drøbak, Norway|1874|Norwegian newspaper
-Oppland Arbeiderblad|33:2026|publishing of newspapers|Gjøvik Municipality, Innlandet, Norway|1924|Norwegian newspaper
-Vikebladet Vestposten|10:2026|publishing of newspapers|Ulstein Municipality, Møre og Romsdal, Norway|1929|newspaper
+Oppland Arbeiderblad|33:2026|publishing of newspapers|Gjøvik, Innlandet, Norway|1924|Norwegian newspaper
+Vikebladet Vestposten|10:2026|publishing of newspapers|Ulstein, Møre og Romsdal, Norway|1929|newspaper
 Sarpsborg Arbeiderblad|22:2026|publishing of newspapers|Sarpsborg, Østfold, Norway|1929|newspaper
 Fredriksstad Blad|34:2026|publishing of newspapers|Fredrikstad, Østfold, Norway|1889|Norwegian newspaper
-Smaalenenes Avis||publishing of newspapers|Askim Municipality, Østfold, Norway|1899|newspaper
-Rakkestad Avis|5:2026|publishing of newspapers|Rakkestad Municipality, Østfold, Norway|1912|newspaper
+Smaalenenes Avis||publishing of newspapers|Askim, Østfold, Norway|1899|newspaper
+Rakkestad Avis|5:2026|publishing of newspapers|Rakkestad, Østfold, Norway|1912|newspaper
 Indre Akershus Blad|7:2026|periodicals publishing|Bjørkelangen, Norway|1908|newspaper published in Bjørkelangen, Norway
 Association for the Promotion of Skiing|186:2026||Oslo, Norway|1883|Norwegian skiing organization
 Mecklenburgische Brauerei Lübz||brewing industry, food and tobacco industry|Lübz, Eldenburg Lübz, Germany|1877|German brewery
@@ -39908,7 +39908,7 @@ Graham's||wine industry|Vila Nova de Gaia, Douro Litoral, Portugal|1820|Port win
 Mercedes-Benz USA||trade|Dunwoody, Georgia, United States|1965|company
 BinckBank|633:2017|financial services|Amsterdam, Netherlands|2004|Dutch bank
 OIL!||gas station chain|Hamburg, Germany|1994|fuel company headquartered in Hamburg, Germany
-Sogn Avis|26:2026|publishing of newspapers|Sogndal Municipality, Vestland, Norway|1992|Norwegian local newspaper
+Sogn Avis|26:2026|publishing of newspapers|Sogndal, Vestland, Norway|1992|Norwegian local newspaper
 Aller Media|302:2025|mass media|Havneholmen, Denmark|1873|Danish magazine publisher
 Rahn & Bodmer||financial services|Zurich, Switzerland|1750|private bank
 Hoffmann und Campe||publishing|Hamburg, Germany|1781|German publisher
@@ -39957,7 +39957,7 @@ NordSüd Verlag||publishing|Zurich, Switzerland|1961|German publisher of childre
 NBE nordbahn Eisenbahngesellschaft mbH & Co. KG||passenger rail transport|Hamburg, Germany||railway company based in Hamburg, Germany
 Namibia Breweries Limited|550:|brewery, beverage industry|Windhoek, Khomas Region, Namibia|1920|Namibian brewery
 National-Bank||financial service activities, except ins|Essen, Düsseldorf Government Region, Germany|1921|Regional bank in Germany
-Nissan South Africa||automotive industry|Rosslyn, City of Tshwane Metropolitan Municipalit, South Africa|1957|South African subsidiary of Nissan
+Nissan South Africa||automotive industry|Rosslyn, South Africa|1957|South African subsidiary of Nissan
 National Museums Scotland|401:||Edinburgh, City of Edinburgh, United Kingdom|1985|Executive non-departmental public body of the Scottish Government which runs the national 
 Bank Degroof Petercam|1000:|banking|Brussels metropolitan area, Belgium|1871|Belgian bank
 CBS Television Stations||terrestrial television|New York City, New York, United States|1941|television station division of CBS
@@ -40124,7 +40124,7 @@ Embassy of France in Niamey||foreign affairs|Niamey, Niger||diplomatic mission o
 Embassy of France, Islamabad||foreign affairs|Islamabad, Islamabad Capital Territory, Pakistan||diplomatic mission of France in Pakistan
 Embassy of France, Hanoi||foreign affairs|Hanoi, Vietnam||
 Embassy of France, Manila||foreign affairs|Makati, Metro Manila, Philippines||
-Embassy of France, Pretoria||foreign affairs|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa||building in South Africa
+Embassy of France, Pretoria||foreign affairs|Pretoria, South Africa||building in South Africa
 Embassy of France, Sarajevo||foreign affairs|Sarajevo, Sarajevo Canton, Bosnia and Herzegovina||
 Embassy of France, Zagreb||foreign affairs|Zagreb, Croatia|1992|
 Embassy of France, Bogotá||foreign affairs|Bogotá, Cundinamarca Department, Colombia||
@@ -40360,7 +40360,7 @@ Lindesbergs VBK||sporting activities|Lindesberg, Sweden|1971|volleyball club in 
 GW Pharmaceuticals||biotechnology, pharmaceutical industry|Porton Down, Wiltshire, United Kingdom|1998|British biopharmaceutical company
 Galler (chocolate)|147:2016||Vaux-sous-Chèvremont, Chaudfontaine, Belgium|1976|Belgian confectionery company
 Rawbank|1373:2015|financial services|Kinshasa, Democratic Republic of the Congo|2002|commercial bank in the Democratic Republic of the Congo
-Viking Supply Ships||freight transport|Kristiansand Municipality, Agder, Norway||supply shipping company based in Kristiansand, Norway
+Viking Supply Ships||freight transport|Kristiansand, Agder, Norway||supply shipping company based in Kristiansand, Norway
 Pays de Brest||public administration (supervision) of e|Brest, Finistère, France|2012|
 Fondation Alberto et Annette Giacometti||museum management|Paris, Grand Paris, France|2003|French foundation
 Antinea Foundation||environment|Geneva, Canton of Geneva, Switzerland|2007|ocean conservation foundation
@@ -40596,7 +40596,7 @@ Association Littéraire et Artistique Internationale||other voluntary membership
 BT Italia||telecommunications industry|Milan, Metropolitan City of Milan, Italy|1995|telecommunications company
 Maharashtra State Road Transport Corporation||public transport bus service|Mumbai Central railway station, Mumbai City district, India|1948|Public transport company of the Indian state Maharashtra
 Mary Rose Trust|67:2025||Portsmouth, City of Portsmouth, United Kingdom|1979|organization
-The Royal Academy of Fine Arts, The Academy Council|7:2014||Copenhagen Municipality, Capital Region of Denmark, Denmark||Danish organization
+The Royal Academy of Fine Arts, The Academy Council|7:2014||Copenhagen, Capital Region of Denmark, Denmark||Danish organization
 Isle of Man Post Office||mail|Douglas, Middle, Isle of Man|1973|postal service of the Isle of Man
 EPiServer||software industry|Stockholm, Sweden|1994|global software company offering CMS/WCM, digital commerce, and digital marketing
 Frank Mohn|99:2026|manufacture of other pumps and compresso|Florvåg, Norway|1938|
@@ -40626,7 +40626,7 @@ Régie immobilière de la ville de Paris||accommodation rental|Paris, Grand Pari
 American Medical Response||health care|Greenwood Village, Colorado, United States|1992|private ambulance operator
 Aruba|900:2021|computer science, telecommunications industry, online service|Ponte San Pietro, Province of Bergamo, Italy|1994|Italian registrar and Web hosting company
 Lucky Red Distribuzione||film industry|Rome, Metropolitan City of Rome, Italy|1987|Italian film production and distribution company
-Lyngby Volley||sporting activities|Lyngby-Taarbæk Municipality, Capital Region of Denmark, Denmark||
+Lyngby Volley||sporting activities|Lyngby-Taarbæk, Capital Region of Denmark, Denmark||
 Blyk||telecommunications|Helsinki, Uusimaa, Finland|2007|advertising-funded mobile phone network
 CalBank||financial services|North Ridge, Accra, Ghana|1990|Ghanaian bank
 Cbonds||news agency|Saint Petersburg, Russia|2000|financial market data vendor in the United Arab Emirates
@@ -40698,7 +40698,7 @@ Red Boys Differdange||sporting activities|Differdange, Canton of Esch-sur-Alzett
 Honeybee Robotics||robotics, aerospace industry|Brooklyn, New York, United States|1983|American company specializing in spacecraft and robotics technology
 Meteor||electronics industry|Volzhsky, Volzhsky Urban Okrug, Russia|1959|Russian manufacturer of piezoelectric components
 Ministry of Health|175589:2018||Santiago, Santiago province, Chile|1924|Chile
-Department of Defence|79045:||Erasmuskloof, City of Tshwane Metropolitan Municipalit, South Africa|1912|department of the South African government, responsible for implementing the defence polic
+Department of Defence|79045:||Erasmuskloof, South Africa|1912|department of the South African government, responsible for implementing the defence polic
 Santa Bremor||food industry|Brest, Brest region, Belarus|1998|Belarusian food producer
 UnoAErre||jewelry|Arezzo, Province of Arezzo, Italy|1926|Italian jewellery company
 European Society of Anaesthesiology||anaesthesiology|Brussels-Capital Region, Belgium|2005|globe world wide are world are youth we came together as world of peace and love and God
@@ -40724,7 +40724,7 @@ Bank of Okinawa||economics of banking|Okinawa Prefecture, Japan|1956|bank in Oki
 Forlaget Oktober|11:2025|publishing|Oslo, Norway|1970|Norwegian publishing house
 Polytechnic Society|6:2025|activities of other membership organisat|Oslo, Norway|1852|
 Church City Mission||Activities of religious organisations|Oslo, Norway|1855|Diaconal foundation in Norway
-Carte Blanche|49:2026|dance troupe|Bergen Municipality, Vestland, Norway|1989|Norwegian dance company
+Carte Blanche|49:2026|dance troupe|Bergen, Vestland, Norway|1989|Norwegian dance company
 3i Infrastructure||investment|Jersey, United Kingdom|2007|investment business headquartered in Jersey
 Activ Solar||solar power|Vienna, Austria|2008|Austrian solar company
 Aluworks||aluminium|Tema, Ghana|1978|Aluminium-based products company in Ghana
@@ -40752,7 +40752,7 @@ Russian World Studios||film industry|Moscow, Russia|1998|Russian film production
 Emergency Response Centre Agency|600:||Pori, Satakunta, Finland|2001|
 Western Norway Regional Health Authority|107:2026||Stavanger, Rogaland, Norway|2001|Norwegian regional health authority
 Tippmann||industry|Fort Wayne, Indiana, United States|1980|American paintball supply manufacturer
-Norwegian Forestry Society|19:2026|activities of other membership organisat|Oslo Municipality, Norway|1898|organization
+Norwegian Forestry Society|19:2026|activities of other membership organisat|Oslo, Norway|1898|organization
 Thon Senter Åsane|15:2026|renting and operating of own or leased r|Ulset, Norway|1985|shopping centre in Bergen, Hordaland, Norway
 Unionsexpressen||rail transport|Stockholm, Sweden|2008|train service in Norway and Sweden
 2GO Travel||transport|Manila, Metro Manila, Philippines|2012|Passenger ferry company which is based in Manila, Philippines and part of 2GO Group
@@ -40845,12 +40845,12 @@ Ukrgasbank|3500:||Kyiv, Ukraine|1993|Ukrainian banking institution
 Administrative Directorate of the President of the Russian Federation|500:||Nikitnikov Lane, Russia|1993|Russian federal agency that manages the logistics of the Russian president's and the gover
 Blokker|5530:2016|retail, mass-market retailing|Amsterdam-Duivendrecht, Ouder-Amstel, Netherlands|1896|Dutch retailer
 Kherson Shipyard||shipbuilding|Kherson, Kherson urban hromada, Ukraine|1951|Ukrainian shipyard
-Casino Cosmopol||gambling industry|Solna Municipality, Sweden|1999|Swedish casino company
+Casino Cosmopol||gambling industry|Solna, Sweden|1999|Swedish casino company
 Sætre||food manufacturing|Oslo, Norway|1883|Norwegian biscuit company
 State Conciliator of Norway|11:2026|regulation of and contribution to more e|Oslo, Norway|1915|Norwegian official mediator
 Østfold Energi|49:2020|electric power industry|Grålum, Sarpsborg, Norway|1988|Norwegian energy producer
 Apotek 1||retail, pharmacy|Lørenskog, Akershus, Norway|1999|pharmacy chain in Norway
-Telemark Bilruter||logistics, public transport|Seljord Municipality, Telemark, Norway|1972|transport company based in Seljord, Norway
+Telemark Bilruter||logistics, public transport|Seljord, Telemark, Norway|1972|transport company based in Seljord, Norway
 Norwegian Festival of Literature|8:2026|support activities to performing arts|Lillehammer, Innlandet, Norway|1993|literary festival in Lillehammer, Norway
 American Family Insurance||insurance|Madison, Wisconsin, United States|1927|American private mutual company that focuses on property, casualty, and auto insurance
 InFaith||religious congregations and associations|Minneapolis, Minnesota, United States||American nonprofit organization
@@ -40899,7 +40899,7 @@ African Theological Archministry||culture, Yoruba religion|Oyotunji, United Stat
 African Wildlife Foundation||environment|Nairobi, Kenya|1961|international conservation organization
 Focus Sat||telecommunications industry|Bucharest, Romania|2005|Romanian telecommunication company
 DYO Boya Fabrikaları||chemical industry|İzmir, İzmir Province, Turkey|1954|İzmir, Turkey-based company founded at Bornova in 1954
-Aukra Auto|17:2026|transport|Aukra Municipality, Møre og Romsdal, Norway|1948|Norwegian transport company
+Aukra Auto|17:2026|transport|Aukra, Møre og Romsdal, Norway|1948|Norwegian transport company
 Aurora Flight Sciences||aircraft industry, aerospace industry|Manassas, Virginia, United States|1989|American aeronautical research company
 ATG||gambling|Stockholm, Sweden|1974|Swedish bookmaker chain
 The Abraaj Group||financial services|Dubai, Emirate of Dubai, United Arab Emirates|2002|private equity firm based in Dubai, UAE
@@ -40934,7 +40934,7 @@ Airspan||telecommunications device|Boca Raton, Florida, United States|1998|Ameri
 Cirkle (telecommunication)||mobile phone industry, telecommunications industry|Dhaka, Dhaka Division, Bangladesh|2010|telecommunication company in Bangladesh
 Aker Holding||petroleum industry|Oslo, Norway|2007|
 Aker Verdal||shipbuilding|Verdal, Trøndelag, Norway|1970|construction yard in Norway
-Aker Seafoods||fishing industry|Ålesund Municipality, Møre og Romsdal, Norway|2005|Norwegian seafood company
+Aker Seafoods||fishing industry|Ålesund, Møre og Romsdal, Norway|2005|Norwegian seafood company
 Akhil Bharatiya Akhara Parishad||religious congregations and associations|Ayodhya, Ayodhya district, India|1954|a Hindu secret society
 Al Muntazah||retail|Al-Muharraq, Muharraq Governorate, Bahrain|1984|Bahrainian supermarket chain
 Al Noor Hospital||hospital|Abu Dhabi, Emirate of Abu Dhabi, United Arab Emirates|1985|Hospital management company in Abu Dhabi
@@ -40961,7 +40961,7 @@ Anderson Valley Brewing Company||brewing industry|Boonville, Missouri, United St
 Animals Now|41:2025||Tel Aviv, Israel|1994|animal-rights activist organization based in Tel Aviv, Israel
 Anoto||software as a service|Lund, Sweden||Swedish cloud-based software provider
 Baptist Health||health care|Jacksonville, Florida, United States|1955|health system based in Jacksonville, Florida, United States
-Barloworld Limited||conglomerate|Sandton, City of Johannesburg Metropolitan Munici, South Africa|1902|industrial brand management company
+Barloworld Limited||conglomerate|Sandton, South Africa|1902|industrial brand management company
 Bank of the Orient||financial services|San Francisco, California, United States|1971|Bank catering to Asian Americans
 AF Holding||conglomerate|Baku, Azerbaijan|1991|Azerbaijani conglomerate company
 Bodybuilding.com||e-commerce|Boise, Idaho, United States|1999|American dietary supplements company
@@ -41061,7 +41061,7 @@ Carmel Agrexco||export|Tel Aviv, Israel|1956|Israel's largest exporter of agricu
 Carpenter Technology Corporation||iron and steel industry|Reading, Pennsylvania, United States|1889|American metals manufacturer
 Carpetright||retail|Purfleet-on-Thames, Thurrock, United Kingdom|1988|British retailer of floor coverings
 Carson's||retail|Chicago, Illinois, United States|1854|American department store chain
-Natteravnene||activities of other membership organisat|Oslo Municipality, Norway|1990|organization
+Natteravnene||activities of other membership organisat|Oslo, Norway|1990|organization
 ILVA|582:2022|retail|Aarhus, Denmark|1961|Danish chain of furniture stores
 Silvan|624:2022|retail|Aarhus, Denmark|1968|chain of Danish hardware stores
 Danish Union of Public Employees||labor union|Copenhagen, Capital Region of Denmark, Denmark|2005|labour union in Denmark, established in 2005
@@ -41113,7 +41113,7 @@ D B Corp Ltd.||mass media|Bhopal, Bhopal State (1949-1956), India|1958|Indian ne
 Dah Chong Hong||conglomerate|Kowloon, Hong Kong, China|1949|Hong Kong company
 DAIICHIKOSHO||electronics, music industry, aerospace industry|Kita-Shinagawa, Shinagawa, Japan|1973|Japanese company providing services related to karaoke and parking lots
 Damavand Mineral Water||industrial manufacturing|Amol, Iran|1974|Iranian Mineral Water producer
-Central Norway Regional Health Authority|100:2026||Stjørdal Municipality, Trøndelag, Norway|2001|Norwegian regional health authority
+Central Norway Regional Health Authority|100:2026||Stjørdal, Trøndelag, Norway|2001|Norwegian regional health authority
 Commonwealth Human Rights Initiative|38:||New Delhi, New Delhi tehsil, India|1987|organization
 Compagnie Générale de Banque||finance|Kigali, Rwanda|1999|Rwandan commercial bank
 Companhia Brasileira de Aluminio||aluminium industry, metal industry|São Paulo, Brazil|1955|aluminium producer in São Paulo, Brazil
@@ -41238,7 +41238,7 @@ Diar||automotive industry|Golpayegan, Iran|2000|automobile manufacturer based in
 Dick's Drive-In||fast food|Seattle, Washington, United States|1954|fast food restaurant chain in the Seattle metropolitan area
 Dick Smith|2000:|retail|New South Wales, Australia|1852|international electronics retailer
 Obs||Other business support service activitie|Oslo, Norway|1968|Norwegian hypermarket chain for Coop Norge SA
-Coop Prix||retail|Oslo Municipality, Norway|1990|Norwegian discount store for Coop Norge SA
+Coop Prix||retail|Oslo, Norway|1990|Norwegian discount store for Coop Norge SA
 Colun||food industry|La Unión, Chile|1949|Chilean dairy cooperative
 Copenhagen Institute for Futures Studies||Advisory|Copenhagen, Capital Region of Denmark, Denmark|1970|Danish non-for-profit
 Corona||confectionery|Alexandria, Alexandria Governorate, Egypt|1919|Egypt company
@@ -41251,7 +41251,7 @@ Federated Hermes||investment management|Federated Tower, Pittsburgh, United Stat
 Felleskjøpet||retail, soil agriculture|Oslo, Norway|1896|group of Norwegian cooperatives
 Fellowship of Evangelical Baptist Churches in Canada|102:2025||Guelph, Ontario, Canada|1953|conservative Christian denomination
 Dime Community Bank||financial sector|Brooklyn, New York, United States|1864|American FDIC Bank
-EL og IT Forbundet|35:2026|trade union activities|Oslo Municipality, Norway|1999|Norwegian labor union
+EL og IT Forbundet|35:2026|trade union activities|Oslo, Norway|1999|Norwegian labor union
 EM Microelectronic||semiconductor industry|Marin, Canton of Neuchâtel, Switzerland|1975|Swiss semiconductor manufactuer
 eNCA||journalism|Johannesburg, Gauteng, South Africa|2008|24-hour television news broadcaster owned by e.tv
 EQT||petroleum industry|EQT Plaza, Pittsburgh, United States|1888|American energy company
@@ -41279,8 +41279,8 @@ Evercore Partners||financial services|New York City, New York, United States|199
 Everex||computer hardware industry|Fremont, California, United States|1983|American computer manufacturer
 Foxit||software industry|Gulou District, Fuzhou, China|1996|Chinese software company
 Douglas Elliman||real estate industry|New York City, New York, United States|1911|American real estate brokerage company
-Glåmdalen|26:2026|publishing of newspapers|Kongsvinger Municipality, Innlandet, Norway|1926|Norwegian newspaper
-Eidsvold TF||sporting activities|Eidsvoll Municipality, Akershus, Norway|1910|athletics club in Eidsvoll, Norway
+Glåmdalen|26:2026|publishing of newspapers|Kongsvinger, Innlandet, Norway|1926|Norwegian newspaper
+Eidsvold TF||sporting activities|Eidsvoll, Akershus, Norway|1910|athletics club in Eidsvoll, Norway
 Eikanger-Bjørsvik||artistic creation|Alver, Vestland, Norway|1949|brass and percussion ensemble
 Farr Yacht Design||shipbuilding|Annapolis, Maryland, United States|1973|racing yacht design firm
 Drom Fragrances|501:|wholesale trade (inter-company trade) of|Baierbrunn, Germany|1911|German fragrance manufacturer
@@ -41304,7 +41304,7 @@ First House|33:|professional service|Oslo, Norway|2009|Norwegian company
 First Interstate Bank||financial services|First Interstate Center, Montana, United States|1968|American regional financial services company
 Arcturos||environment|Aetos, Greece|1992|Greek organization
 Fosters Freeze||fast food|Rancho Cucamonga, California, United States|1946|American fast food restaurant chain
-Fotografisk Center|10:2025|art gallery|Copenhagen Municipality, Capital Region of Denmark, Denmark|1996|exhibition space in Copenhagen, Denmark
+Fotografisk Center|10:2025|art gallery|Copenhagen, Capital Region of Denmark, Denmark|1996|exhibition space in Copenhagen, Denmark
 J Hudson & Co||industrial manufacturing|Birmingham, United Kingdom|1883|English whistles and musical instruments manufacturer
 Salem Media Group||mass media, radio broadcasting|Camarillo, California, United States|1972|American radio broadcaster and media company
 Fallon Worldwide||advertising agency|AT&T Tower, Minneapolis, United States||advertising agency
@@ -41346,7 +41346,7 @@ Bank Day||financial services, financial sector|Tehran, Qajar Iran, Iran|2011|Ira
 Hunt Brothers Pizza||fast food|Nashville, Tennessee, United States|1990|pizzeria chain
 Norec|63:2026|foreign affairs|Førde, Norway|1963|Norwegian governmental body financing two-way mutual personnel exchange between companies 
 Factory Five Racing||automotive industry|Wareham, United States|1995|American automobile company
-Fafo Foundation|82:2025|research|Oslo Municipality, Norway|1982|Norwegian research foundation
+Fafo Foundation|82:2025|research|Oslo, Norway|1982|Norwegian research foundation
 Georgia Power||public utility|Atlanta, Georgia, United States|1902|electric utility in Atlanta, Georgia, United States
 RBA||publishing|Barcelona, Barcelonès, Spain|1981|Spanish media enterprise
 Encompass Health||health care|Birmingham, Alabama, United States|1984|American health care company
@@ -41471,7 +41471,7 @@ Punchline||video game industry|Musashino, Tokyo, Japan|2002|Japanese video game 
 Konkan Railway Corporation||rail transport|Navi Mumbai, Thane district, India|1990|unit of Indian Railways
 Kornit Digital||textile industry|Rosh HaAyin, Petah Tikva (sub-district), Israel|2002|Israeli printer manufacturer
 Kujtesa||telecommunications|Pristina, Kosovo||Kosovo telecommunications company
-Kumba Iron Ore||mining|Centurion, City of Tshwane Metropolitan Municipalit, South Africa||iron-ore mining company in South Africa
+Kumba Iron Ore||mining|Centurion, South Africa||iron-ore mining company in South Africa
 Kumho Engineering and Construction||civil engineering|Seoul, South Korea|1960|
 Kung Fu Factory||video game industry|Los Angeles, California, United States|2002|video game developer
 International Coal Group||mining of coal|Teays Valley, West Virginia, United States|2004|subsidiary of Arch Coal, Inc
@@ -41535,7 +41535,7 @@ Macao Dragon Company||ferry|Hong Kong, China|2010|
 Joe's Crab Shack||restaurant|Houston, Texas, United States|1991|US restaurant chain
 The Movement for Quality Government in Israel|109:2025||Jerusalem, Palestine|1990|nonprofit organization promoting democracy, ethics and good governance in Israel
 Medical Aid for Palestinians|136:2024||London, Greater London, United Kingdom|1982|British medical charity benefiting Palestine
-MASCOT Workwear||wholesale, clothing industry|Silkeborg Municipality, Central Denmark, Denmark|1982|Textile company
+MASCOT Workwear||wholesale, clothing industry|Silkeborg, Central Denmark, Denmark|1982|Textile company
 MIPRO Electronics||audio electronics|Chiayi City, Taiwan|1995|Taiwanese audio equipment manufacturer
 Bremer Straßenbahn AG||rail transport|Bremen, Germany|1876|German public transport provider offering tramway and bus services in Bremen
 MT-Propeller||aerospace industry|Straubing airfield, Atting, Germany|1981|German aircraft propeller manufacturer
@@ -41574,7 +41574,7 @@ Norwegian State Educational Loan Fund|423:2026|other credit granting|Oslo, Norwa
 Banijay Nordics||television production|Sweden||Swedish television production company
 Tun Media|22:2026|mass media|Oslo, Norway|2000|Norwegian media group
 Norwegian Offshore Directorate|210:|regulation of and contribution to more e|Stavanger, Norway|1972|Norwegian government agency responsible for the regulation of Norwegian oil resources
-Norges Televisjon||digital terrestrial television, broadcasting, television broadcasting|Bærum Municipality, Akershus, Norway|2001|company
+Norges Televisjon||digital terrestrial television, broadcasting, television broadcasting|Bærum, Akershus, Norway|2001|company
 Norges Orienteringsforbund|26:2026||Oslo, Norway|1945|orienteering governing body in Norway
 The Norwegian Courts Administration|160:|justice and judicial activities|Trondheim, Trøndelag, Norway|2002|
 Littler Mendelson|1900:2026||San Francisco, California, United States|1942|U.S.-based law firm
@@ -41621,7 +41621,7 @@ National Investment Bank||financial services|Accra, Ghana|1963|Ghanaian bank
 National Iranian Tanker Company||water transport, petroleum industry|Tehrān, Iran|1955|Iranian Oil & Oil Shipping Company
 National Logistics Cell||logistics|Rawalpindi, Rawalpindi Tehsil, Pakistan|1978|Pakistani logistics company
 National Marrow Donor Program|996:2019|health care|Minneapolis, Minnesota, United States|1986|Nonprofit organization hosting the world's largest hematopoietic cell registry
-Matas|4000:2024|retail|Allerød Municipality, Capital Region of Denmark, Denmark|1949|Danish chain of retail shops
+Matas|4000:2024|retail|Allerød, Capital Region of Denmark, Denmark|1949|Danish chain of retail shops
 Matches Fashion||fashion|London, Greater London, United Kingdom|1987|worldwide London-based luxury fashion retailer
 Matt Brewing Company||beverage industry|Utica, New York, United States|1888|New York based brewing company
 Mauser Jagdwaffen GmbH||industrial manufacturing|Isny im Allgäu, Germany|1999|German hunting rifle manufacturer
@@ -41634,8 +41634,8 @@ Norwegian Property|59:2026|renting and operating of own or leased r|Oslo, Norway
 North Oil Company||petroleum industry|Kirkuk, Kirkuk Governorate, Kurdistan Region of Iraq||North Oil Company (NOC) is an Iraqi petroleum company.
 Norwegian Air Ambulance|31:2026||Bodø, Nordland, Norway|2004|
 Norwegian Competition Authority|100:2026|general public administration activities|Bergen, Norway|1917|Norwegian government agency
-Norwegian Historical Association||activities of other membership organisat|Oslo Municipality, Norway|1869|promote historical research
-Norwegian Kven Organization||activities of other membership organisat|Kvænangen Municipality, Troms, Norway|1987|organization
+Norwegian Historical Association||activities of other membership organisat|Oslo, Norway|1869|promote historical research
+Norwegian Kven Organization||activities of other membership organisat|Kvænangen, Troms, Norway|1987|organization
 Norwegian Military Officers' Association|22:2026|trade union activities|Oslo, Norway||organization
 OPA||retail|Nakase, Mihama-ku, Japan|2006|Japanese retail chain
 OTP banka Srbije|2183:2017|financial services|Novi Sad, Serbia|2019|Serbian banking and financial services company
@@ -41656,7 +41656,7 @@ Norske Skog Skogn|426:2026|pulp and paper industry|Fiborgtangen, Norway|1962|pul
 North Atlantic Refining||petroleum industry|St. John's, Newfoundland and Labrador, Canada|1994|oil company based in Newfoundland and Labrador, Canada
 Hydro Aluminium|3985:2026|metal industry|Oslo, Norway|1947|state owned company, created by confiscation of the Årdal aluminium works
 National Archives of Norway|190:|library and archives activities|Oslo, Norway|1817|Norwegian governmental agency
-Norwegian Non-Fiction Writers and Translators Association|17:2026|activities of professional membership or|Oslo Municipality, Norway|1978|organization for writers and translators
+Norwegian Non-Fiction Writers and Translators Association|17:2026|activities of professional membership or|Oslo, Norway|1978|organization for writers and translators
 Norwegian Consumer Council|96:2022|regulation of and contribution to more e|Oslo, Norway|1953|Norwegian consumer rights government agency
 Norwegian Computing Center|100:2025||Oslo, Norway|1985|Norwegian research foundation
 Light Rail Transit Authority||public transport|Pasay, Metro Manila, Philippines|1980|Filipino public transport operator
@@ -41669,7 +41669,7 @@ Military Industries Corporation||arms industry|Saudi Arabia|1950|subsidiary of S
 Mother's Cookies||food industry|Oakland, California, United States|1914|American food brand
 Nalaga'at|97:2024||Tel Aviv, Israel|2002|Israeli nonprofit organization
 Multi Commodity Exchange Of India Ltd.||service|Mumbai, Mumbai City district, India|2003|commodity exchange located in Mumbai, India
-Murray & Roberts||civil engineering, construction|Bedfordview, City of Ekurhuleni Metropolitan Municipa, South Africa|1902|South Africa based construction contractor
+Murray & Roberts||civil engineering, construction|Bedfordview, South Africa|1902|South Africa based construction contractor
 Musart||Manufacturing and Reproducing Magnetic a|Mexico City, Mexico|1948|Mexican record label
 Connect Bus Norge|2574:2026|public transport|Kolbotn, Norway|1995|Norwegian bus company, part of the CBRE Group
 Naot|600:|footwear industry|Neot Mordechai, Upper Galilee Regional Council, Israel|1942|Israeli production company for shoes and sandals
@@ -41818,7 +41818,7 @@ PSBank||economics of banking, financial services, financial sector|Makati, Metro
 Phonic Corporation||music|Taipei, Taiwan|1977|Taiwanese audio equipment manufacturer
 Bank Yahav||finance|Jerusalem, Palestine|1954|Israeli bank
 Provident Bank of New Jersey||finance|Jersey City, New Jersey, United States|1839|American private bank
-Public Investment Corporation||finance|Pretoria, City of Tshwane Metropolitan Municipalit, South Africa|1911|South African state-owned asset management firm
+Public Investment Corporation||finance|Pretoria, South Africa|1911|South African state-owned asset management firm
 Public Prosecution Service of Canada|1040:2018||Ottawa, Ontario, Canada||Government agency
 Questerre Energy||petroleum industry|Calgary, Alberta, Canada|2000|
 Republic Bank||economics of banking, financial services, financial sector|Port of Spain, Trinidad and Tobago|1981|Eastern Caribbean bank and financial service provider
@@ -41857,7 +41857,7 @@ San Diego Gas & Electric||public utility|San Diego, California, United States|18
 Sandals Resorts||hotel|Montego Bay, Saint James Parish, Jamaica|1981|chain of hotels in the Caribbean based in Jamaica
 Sanoyas Hishino Meisho||shipbuilding, manufacturing industry|Kita-ku, Osaka, Japan|1911|Japanese conglomerate
 Sansiri||real estate development|Bangkok, Thailand, Rattanakosin Kingdom|1984|real estate developer in Thailand
-Recipharm||pharmaceutical industry|Haninge Municipality, Sweden|1995|Swedish pharmaceutical manufacturer
+Recipharm||pharmaceutical industry|Haninge, Sweden|1995|Swedish pharmaceutical manufacturer
 Reliance MediaWorks|1566:|mass media|Goregaon, Mumbai, India|1975|film and entertainment services company and a member of the Reliance Group
 Relief International|13:2025||London, Greater London, United Kingdom|1990|non-profit organization
 Renault España||automotive industry|Valladolid, Valladolid Province, Spain||automobile manufacturer
@@ -41877,7 +41877,7 @@ Southwest Windpower||wind power|Denver, Colorado, United States|1987|former wind
 Southwestern Advantage||conglomerate|Nashville, Tennessee, United States|1855|American marketing company
 Spangles||restaurant|Wichita, Kansas, United States|1978|family-owned fast food chain based in Wichita, Kansas
 Sparebank 1||insurance, pension|Oslo, Norway|1996|Norwegian alliance of regional savings banks providing comprehensive financial services na
-SpareBank 1 Nordmøre|163:2026|financial services|Kristiansund Municipality, Møre og Romsdal, Norway|1973|Norwegian savings bank
+SpareBank 1 Nordmøre|163:2026|financial services|Kristiansund, Møre og Romsdal, Norway|1973|Norwegian savings bank
 The Shyft Group||automotive industry|Charlotte, North Carolina, United States|1976|American automobile design company
 RecordLand||retail|Caracas, Venezuela|1982|an eperator
 Red Crescent Society of Turkmenistan||emergency and relief|Ashgabat, Turkmenistan|1926|organization
@@ -41968,7 +41968,7 @@ stamps.com||service|El Segundo, California, United States|1996|American services
 Stanfords||retail|London, Greater London, United Kingdom|1853|specialist bookshop of maps and travel books
 Arelion||telecommunications|Farsta, Sweden|1993|tier 1 Internet service provider
 Telkom Kenya||telecommunications industry|Nairobi, Kenya|1999|Kenyan telecommunication company
-Steinkjer-Avisa|7:2025|publishing of newspapers|Steinkjer Municipality, Trøndelag, Norway|1984|Norwegian weekly newspaper
+Steinkjer-Avisa|7:2025|publishing of newspapers|Steinkjer, Trøndelag, Norway|1984|Norwegian weekly newspaper
 Taste||retail|Hong Kong, China|2004|Hong Kong-based supermarket chain
 Tastee-Freez||restaurant|Newport Beach, California, United States|1950|American fast-food restaurant chain
 Tate Multimedia||video game industry|Kraków, Lesser Poland Voivodeship, Poland|2000|Polish video game developer
@@ -42193,13 +42193,13 @@ Ingeteam||engineering|Zamudio, Greater Bilbao, Spain|2007|engineering company ba
 ThoughtWorks||technology, software industry, consulting|Chicago, Illinois, United States|1993|global technology consultancy
 Tramontina||metal goods industry|Carlos Barbosa, Rio Grande do Sul, Brazil|1911|Brazilian metallurgic company
 Ultragaz||petroleum industry|São Paulo, Brazil|1937|Brazilian distributor of liquefied petroleum gas
-BabyBjörn|180:2026||Sundbyberg Municipality, Sweden|1961|Swedish family-owned company specializing in the manufacturing and marketing of baby produ
+BabyBjörn|180:2026||Sundbyberg, Sweden|1961|Swedish family-owned company specializing in the manufacturing and marketing of baby produ
 Carlings|656:|clothing industry|Billingstad, Asker, Norway|1979|Norwegian clothing store chain
 Lithuania Bushido Federation||mixed martial arts, kickboxing, promoter|Vilnius, Lithuania|1999|MMA promoter based in Lithuania
 AURES Holdings|2749:2025|retail, trade in cars and vehicles|Prague, Czech Republic|2013|Czech multinational used car dealership chain
 Mitsui Knowledge Industry||information technology|Tokyo, Japan|1991|IT service company
 Heidelberger Brauerei||food and tobacco industry, brewing industry|Heidelberg, Karlsruhe Government Region, Germany|1753|German brewery
-Norwegian Radiation and Nuclear Safety Authority|120:2021|regulation of the activities of providin|Bærum Municipality, Akershus, Norway|1993|Norwegian government agency
+Norwegian Radiation and Nuclear Safety Authority|120:2021|regulation of the activities of providin|Bærum, Akershus, Norway|1993|Norwegian government agency
 Stena Metall|4407:2024|conglomerate|Gothenburg, Sweden|1939|recycling company
 Strömma Turism & Sjöfart||tourism|Stockholm, Sweden|1897|
 Finnish Student Health Service||health care|Helsinki, Uusimaa, Finland|1954|organization

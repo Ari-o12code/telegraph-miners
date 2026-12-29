@@ -42,3 +42,11 @@ test("an unlisted company is looked up, and an unknown one is refused", async ()
   assert.deepEqual([found.headquarters, found.industry, found.employee_count], ["Lagos", "software industry", 410]);
   await assert.rejects(profile({ company: "Zzyqplon Widgets 48151" }), /found no company/);
 });
+
+test("adds what the company does from its own page, and only from that", async () => {
+  const page = (title, extract) => ({ "en.wikipedia.org": () => json({ query: { pages: { 1: { title, extract } } } }) });
+  mockFetch(page("Shopify", "Shopify Inc. (SHOP-if-eye) is a Canadian company that runs online shops for retailers. It was founded in 2006."));
+  assert.match((await profile({ company: "Shopify" })).answer, /In more detail: Shopify Inc\. is a Canadian company that runs online shops for retailers\. It was founded in 2006\.$/);
+  mockFetch(page("Siemens (surname)", "Siemens is a family name."));
+  assert.doesNotMatch((await profile({ company: "Siemens" })).answer, /In more detail/);
+});

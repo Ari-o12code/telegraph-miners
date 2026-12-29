@@ -1,4 +1,5 @@
 import { badInput, notFound, unavailable } from "../../lib/errors.js";
+import { whatItDoes } from "./about.js";
 import { bare, fromTable, plain, SIZE } from "./find.js";
 import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 
@@ -107,13 +108,14 @@ export async function profile({ company, question = "" }) {
 const article = (text) => (/^(?:the|a|an) /i.test(text) ? "" : /^(?:[aio]|e(?!uropean)|u(?!s\b|\.s|k\b|n[ik]))/i.test(text) ? "an " : "a ");
 
 // The figures come first, since a reader wants those before the description.
-function tell({ name, about, domain = null, staff, industry, seat, founded, chief, parent, source }) {
+async function tell({ name, about, domain = null, staff, industry, seat, founded, chief, parent, source }) {
   const facts = [
     industry && `Industry: ${industry}`, seat && `Headquarters: ${seat}`, staff && `Employees: ${staff.count.toLocaleString("en-US")}${staff.year ? ` (${staff.year})` : ""}`, domain && `Website: ${domain}`, founded && `Founded: ${founded}`, chief && `Chief executive: ${chief}`, parent && `Parent: ${parent}`,
   ].filter(Boolean);
+  const detail = await whatItDoes(name);
   const missing = [!staff && "employee count", !industry && "industry", !seat && "headquarters"].filter(Boolean);
   return {
     company: name, domain, employee_count: staff?.count ?? null, employees_as_of: staff?.year ?? null, industry, headquarters: seat, founded, chief_executive: chief ?? null, parent: parent ?? null, description: about || null, source,
-    answer: `${name} is ${about ? `${article(about)}${about.replace(/\.$/, "")}` : "a company"}. ${facts.join(". ")}.${missing.length ? ` I found no ${missing.join(" or ")} for it.` : ""}`,
+    answer: `${name} is ${about ? `${article(about)}${about.replace(/\.$/, "")}` : "a company"}. ${facts.join(". ")}.${missing.length ? ` I found no ${missing.join(" or ")} for it.` : ""}${detail ? ` In more detail: ${detail}` : ""}`,
   };
 }
