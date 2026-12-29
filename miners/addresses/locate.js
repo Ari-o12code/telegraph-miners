@@ -73,13 +73,13 @@ export function opening(question, found, answers) {
   return answers.some(({ city }) => says(city)) ? "Possibly, though most databases say otherwise: " : "";
 }
 
-async function locateOne(ip) {
+async function locateOne(ip, files) {
   if (!isPublicAddress(ip)) {
     const why = RESERVED.find(([pattern]) => pattern.test(ip))?.[1] ?? "a reserved address that isn't used on the public internet";
     return { ip, reserved: true, answer: `${ip} has no location: it is ${why}.` };
   }
-  let answers = await askAll(ip);
-  if (!settle(answers).code) answers = await askAll(ip);
+  let answers = await askAll(ip, files);
+  if (!settle(answers).code) answers = await askAll(ip, files);
   if (!answers.length) throw unavailable("The location databases didn't answer. Try again shortly.");
   const found = settle(answers);
   if (!found.code) throw answers.length > 2 ? notFound(`No database gives a location for ${ip}.`) : unavailable("The location databases didn't answer. Try again shortly.");
@@ -98,7 +98,7 @@ function describe({ ip, found, answers }, question) {
   return `${lead}${ip} is in ${country}${town ? `,${town}` : ""}.${network}${spot}${zone}${any}${doubt}`;
 }
 
-export async function locate({ ip, question = "" }) {
+export async function locate({ ip, question = "" }, files) {
   const text = `${ip}\n${question}`;
   const wanted = [...new Set([...(text.match(V4) ?? []), ...(text.match(V6) ?? [])].map((address) => address.toLowerCase()))].filter((address) => (address.includes(":") ? /[0-9a-f]/.test(address) && address.length > 2 : true));
   const bad = wanted.find((address) => !address.includes(":") && !isIpv4(address));
@@ -111,7 +111,7 @@ export async function locate({ ip, question = "" }) {
     if (!address) throw badInput(host ? `${host} has no IPv4 address in DNS.` : "Send an IP address, such as 8.8.8.8.");
     good.push(address);
   }
-  const results = await Promise.all(good.map(locateOne));
+  const results = await Promise.all(good.map((address) => locateOne(address, files)));
   const [first] = results;
   const shown = first.found;
   const body = {

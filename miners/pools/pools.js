@@ -2,11 +2,10 @@ import { PublicError, badInput, notCovered, notFound, unavailable } from "../../
 import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { findPair, latest, title as projectTitle } from "../../lib/llama.js";
 import { CHAINS } from "../chain/chains.js";
-import { LATEST, race } from "../chain/rpc.js";
+import { pairOnChain, poolOnChain, quiet } from "./onchain.js";
 
 const GECKO = "api.geckoterminal.com";
 const DEX = "api.dexscreener.com";
-const PRICES = "coins.llama.fi";
 const net = (name, gecko, dex, known, ...names) => ({ name, gecko, dex, known: CHAINS[known], tokens: CHAINS[known]?.tokens ?? {}, names });
 const NETWORKS = [
   net("Ethereum", "eth", "ethereum", "ethereum", "ethereum", "eth", "mainnet", "ethereum mainnet"),
@@ -61,35 +60,11 @@ function tell(network, { address, title, venue, usd, source, chosen, at = new Da
   };
 }
 
-// Both sources count calls by address, so when one says it is busy, wait a moment and ask again.
-export const patience = { once: 1200, pauses: [4000, 10_000] };
-const patient = (url, options) => fetchJson(url, options).catch(async (error) => {
-  if (!/limiting calls/.test(error.message)) throw error;
-  await new Promise((resolve) => setTimeout(resolve, patience.once));
-  return fetchJson(url, options);
-});
-const gecko = async (path) => (await patient(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
+// Both sources count calls by address. When one says it is busy, the chain itself is asked, and then they are asked again.
+export const patience = { pauses: [3000, 8000] };
+const OWN = "its own balances at DefiLlama's prices";
+const gecko = async (path) => (await fetchJson(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
 const venueOf = (pool) => name(pool.relationships?.dex?.data?.id)?.replaceAll("_", " ") ?? null;
-
-// A two-token pool's own balances, at DefiLlama's prices.
-async function onChain(network, address) {
-  const call = (to, data) => ["eth_call", [{ to, data }, "latest"]];
-  const { tokens, code } = await race(network.known, [call(address, "0x0dfe1681"), call(address, "0xd21220a7"), ["eth_getCode", [address, "latest"]]], ([token0, token1, found]) => ({ tokens: [token0, token1], code: found }));
-  if (code === "0x") throw notFound(`There is no contract at ${address} on ${network.name}, so no pool.`);
-  if (!tokens.every((word) => /^0x0{24}[0-9a-f]{40}$/i.test(word ?? ""))) throw unavailable(`That contract on ${network.name} isn't a two-token pool I can read. Try again shortly.`);
-  const holding = `0x70a08231${address.slice(2).toLowerCase().padStart(64, "0")}`;
-  const at = tokens.map((word) => `0x${word.slice(26).toLowerCase()}`);
-  const ids = at.map((token) => `${network.dex === "gnosischain" ? "xdai" : network.dex === "avalanche" ? "avax" : network.dex}:${token}`);
-  const [{ held }, { data }] = await Promise.all([
-    race(network.known, [...at.map((token) => call(token, holding)), LATEST], (results) => ({ held: results.slice(0, 2).map((word) => { if (!/^0x[0-9a-f]{64}$/i.test(word ?? "")) throw unavailable(`${network.name} sent an unreadable balance. Try again shortly.`); return BigInt(word); }) })),
-    fetchJson(`https://${PRICES}/prices/current/${ids.join(",")}`, { name: "DefiLlama", hosts: [PRICES], maxBytes: 20_000 }),
-  ]);
-  const sides = ids.map((id) => data?.coins?.[id]);
-  if (!sides.every((side) => side?.price > 0 && Number.isInteger(side.decimals) && !(side.confidence < 0.8))) throw unavailable("DefiLlama has no steady price for that pool's tokens. Try again shortly.");
-  const usd = sides.reduce((sum, { price, decimals }, i) => sum + (Number(held[i]) / 10 ** decimals) * price, 0);
-  if (!(usd > 0)) throw unavailable("That contract holds none of its two tokens, so I can't tell. Try again shortly.");
-  return tell(network, { address, title: name(sides.map(({ symbol: text }) => text).join(" / ")), venue: null, usd, source: "its own balances at DefiLlama's prices" });
-}
 
 async function byAddress(network, address) {
   let down = null;
@@ -100,10 +75,10 @@ async function byAddress(network, address) {
     down = error;
   }
   if (down && network.known && address.length === 42) {
-    const found = await onChain(network, address).catch((error) => { if (!(error instanceof PublicError) || error.status === 404) throw error; return null; });
-    if (found) return found;
+    const found = await poolOnChain(network, address).catch(quiet);
+    if (found) return tell(network, { ...found, source: OWN });
   }
-  const { data } = await patient(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
+  const { data } = await fetchJson(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
   const pair = data?.pairs?.find?.((item) => item?.pairAddress?.toLowerCase() === address.toLowerCase());
   if (pair) return tell(network, { address: pair.pairAddress, title: name(`${pair.baseToken?.symbol} / ${pair.quoteToken?.symbol}`), venue: name(pair.dexId), usd: amount(pair.liquidity?.usd), source: "DexScreener" });
   if (down) throw down;
@@ -123,7 +98,7 @@ async function listedPools(network, text, asked) {
   const known = asked.tokens.filter((token) => Object.hasOwn(network.tokens, token)).map((token) => `/token-pairs/v1/${network.dex}/${network.tokens[token]}`);
   const paths = [...known, `/latest/dex/search?${new URLSearchParams({ q: asked.tokens.join(" ") })}`];
   let answered = 0;
-  const lists = await Promise.all(paths.map((path) => patient(`https://${DEX}${path}`, { name: "DexScreener", hosts: [DEX], maxBytes: 400_000 }).then(({ data }) => {
+  const lists = await Promise.all(paths.map((path) => fetchJson(`https://${DEX}${path}`, { name: "DexScreener", hosts: [DEX], maxBytes: 400_000 }).then(({ data }) => {
     answered += 1;
     return Array.isArray(data) ? data : data?.pairs ?? [];
   }, () => [])));
@@ -154,6 +129,17 @@ async function byName(network, text) {
   const asked = parsePair(text);
   const listed = await fromList(network, asked).catch((error) => { if (!(error instanceof PublicError)) throw error; return null; });
   if (listed) return listed;
+  try {
+    return await searched(network, text, asked);
+  } catch (error) {
+    if (!(error instanceof PublicError) || error.status !== 503) throw error;
+    const found = await pairOnChain(network, asked).catch(quiet);
+    if (!found) throw error;
+    return tell(network, { ...found, source: OWN, chosen: found.count > 1 ? ` It is the largest of ${found.count} pools I found for that pair.` : "" });
+  }
+}
+
+async function searched(network, text, asked) {
   if (asked.fee !== null) return namedPools(network, text, asked);
   try {
     return await listedPools(network, text, asked);

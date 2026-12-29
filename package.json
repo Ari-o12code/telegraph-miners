@@ -14,7 +14,8 @@
     "deploy": "node scripts/deploy.js",
     "files": "node scripts/files.js",
     "headlines": "node scripts/headlines.js",
-    "lists": "node scripts/lists.js"
+    "lists": "node scripts/lists.js",
+    "places": "node scripts/places.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

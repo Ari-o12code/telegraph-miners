@@ -5,3 +5,4 @@ node_modules/
 coverage/
 dist/
 miners/sanctions/lists/
+miners/addresses/places/

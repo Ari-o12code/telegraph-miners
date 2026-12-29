@@ -90,3 +90,22 @@ test("refuses unreadable figures and bad addresses", async () => {
   const { body } = await call(service, get(`/v1/liquidity?pool=${at(1)}&chain=nowhere`));
   assert.equal(body.code, "not_covered");
 });
+
+test("finds a named pair's biggest pool on the chain when the lists are busy", async () => {
+  const word = (value) => `0x${BigInt(value).toString(16).padStart(64, "0")}`;
+  const CAKE = "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82";
+  const WBNB = "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c";
+  mock.method(globalThis, "fetch", async (input, init) => {
+    const url = new URL(input);
+    if (url.hostname === "coins.llama.fi") return json({ coins: { [`bsc:${CAKE}`]: { price: 2, decimals: 18, symbol: "Cake", confidence: 0.99 }, [`bsc:${WBNB}`]: { price: 600, decimals: 18, symbol: "WBNB", confidence: 0.99 } } });
+    if (!url.hostname.endsWith("publicnode.com")) return json({}, 429);
+    const answer = ({ to, data }) => {
+      if (data.startsWith("0x70a08231")) return word((to === CAKE ? 300n : 1n) * 10n ** 18n * (data.endsWith("21") ? 5n : 1n));
+      return data.startsWith("0xe6a43905") ? word(`0x${"ab".repeat(19)}21`) : data.startsWith("0x1698ee82") && data.endsWith((2500).toString(16).padStart(64, "0")) ? word(`0x${"ab".repeat(19)}22`) : word(0);
+    };
+    return json(JSON.parse(init.body).map(({ id, params }) => ({ id, result: answer(params[0]) })));
+  });
+  const found = await readPool({ pool: "CAKE/WBNB on PancakeSwap", chain: "BSC" });
+  assert.deepEqual([found.pool.endsWith("21"), found.liquidity_usd, found.venue], [true, 6000, "PancakeSwap v2"]);
+  await assert.rejects(readPool({ pool: "NOVA/WBNB", chain: "BSC" }), { status: 503 });
+});

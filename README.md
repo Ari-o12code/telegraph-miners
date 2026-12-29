@@ -45,7 +45,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `risk` | `/v1/risk?transaction=` | A risk level and score for a transaction hash or a payment described in words | Public nodes, OFAC's wallet list, the Chainalysis oracle, ScamSniffer, Sourcify, mempool.space, a language model |
 | `uptime` | `/v1/uptime?target=` | Whether a website or server is up, with its status and response time, or an uptime percentage from figures given | The site itself, Cloudflare DNS, Globalping, companies' status pages |
 | `health` | `/v1/health?api=` | Whether an API is healthy, degraded or down, with its status code and latency | The API itself, Cloudflare DNS, Globalping, companies' status pages |
-| `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, country.is, DB-IP, MaxMind GeoLite |
+| `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, country.is, [IP Geolocation by DB-IP](https://db-ip.com), MaxMind GeoLite |
 | `filings` | `/v1/filings?entity=&period=` | Regulatory filings of a company, or on a topic, in a period | SEC EDGAR, US Federal Register, openFDA recalls |
 | `holders` | `/v1/holders?token=&chain=` | How many addresses hold a token | Ethplorer, Binplorer, GeckoTerminal and Tronscan |
 | `triage` | `/v1/triage?cve_id=` | How urgent a CVE is, with its score and whether it is used in attacks | NVD, the CVE Program, CISA and FIRST |

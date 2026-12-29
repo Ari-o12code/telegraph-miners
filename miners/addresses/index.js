@@ -8,7 +8,7 @@ export default createService({
   about: {
     service: "IP address location",
     paths: ["/v1/locate?ip=8.8.8.8"],
-    sources: ["IPinfo", "ipapi.is", "ipwho.is", "DB-IP, by freeipapi", "MaxMind GeoLite, by GeoJS", "country.is"],
+    sources: ["IPinfo", "ipapi.is", "ipwho.is", "IP Geolocation by DB-IP, https://db-ip.com", "MaxMind GeoLite, by GeoJS", "country.is"],
     notice: "A location is the network's, often right to the city and never to a street or a person.",
   },
   tellsRefusals: true,
@@ -17,7 +17,7 @@ export default createService({
     "/v1/locate": {
       params: { ip: { required: true, max: 2000 } },
       reads: "ip",
-      handle: (params) => cache.get(JSON.stringify([params.ip, params.question]), 60 * 60_000, () => locate(params)),
+      handle: (params, env) => cache.get(JSON.stringify([params.ip, params.question]), 60 * 60_000, () => locate(params, env.PLACES)),
     },
   },
 });
