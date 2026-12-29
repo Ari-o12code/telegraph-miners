@@ -37,3 +37,10 @@ test("answers from one feed, and says when both are down", async () => {
   mockFetch({ "news.google.com": () => new Response("", { status: 403 }), "www.bing.com": () => new Response("", { status: 403 }) });
   await assert.rejects(findHeadlines({ topic: "Abuja" }, NOW), { status: 503 });
 });
+
+test("falls back on front pages when no topic is named", async () => {
+  const down = () => new Response("", { status: 403 });
+  mockFetch({ "news.google.com": down, "www.bing.com": down, "feeds.npr.org": down, "www.theguardian.com": down, "feeds.bbci.co.uk": () => feed(item("Leaders agree a new climate deal", "BBC News", 2)) });
+  const found = await findHeadlines({ topic: "breaking news" }, NOW);
+  assert.deepEqual([found.top_headline, found.sources], ["Leaders agree a new climate deal", ["BBC News"]]);
+});

@@ -1,7 +1,7 @@
 import { badInput, unavailable } from "../../lib/errors.js";
 import { readPeriod } from "../../lib/period.js";
 import { DAY_MS } from "../../lib/dates.js";
-import { readFeed } from "./feeds.js";
+import { readFeed, readFrontPages } from "./feeds.js";
 
 const PERIOD = /\b(?:in|from|over|during|within|for|since)?\s*(?:the\s+)?(?:last|past|previous)\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?)\b|\b(?:today|yesterday|this (?:week|month|morning|year)|right now|now|currently|\d+ (?:hours?|days?|weeks?) ago|\d+\s?(?:h|d))\b['’]?s?/gi;
 const ASK = /\b(?:please|what(?:'s|’s| is| are)?|which|give me|show me|list|find|get|fetch|tell me|can you|do you have|is there|are there|any|the|a|some|all|latest|recent|newest|top|breaking|current|new|major|main|biggest|most important|news|headlines?|stories|story|articles?|updates?|happening|happened|going on|about|on|regarding|concerning|related to|covering|for|in|with|from|of|and their (?:urls?|links?|sources?)|with (?:urls?|links?)|\d{1,2}|three|five|ten)\b/gi;
@@ -56,9 +56,9 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
   const window = windowOf(topic ? text : `${text} last 24 hours`, now);
   if (window.from > now) throw badInput("That period is in the future.");
   const days = Math.max(1, Math.min(365, Math.ceil((now - window.from) / DAY_MS)));
-  const read = await Promise.allSettled([readFeed("google", topic, days), readFeed("bing", topic, days)]);
+  const read = await Promise.allSettled([readFeed("google", topic, days), readFeed("bing", topic, days), ...(topic ? [] : [readFrontPages()])]);
   const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
-  if (!good.length) throw read[0].reason ?? unavailable("The news feeds did not answer. Try again shortly.");
+  if (!good.some((feed) => feed.length) && read.some(({ status }) => status === "rejected")) throw read.find(({ reason }) => reason)?.reason ?? unavailable("The news feeds did not answer. Try again shortly.");
   const found = rank(good.flat(), topic, window, /\b(?:latest|newest|most recent)\b/i.test(text));
   const about = topic ? `on ${topic}` : "in the news";
   const during = /^(?:since|\d)/.test(window.label) ? window.label.replace(/^\d/, "from $&") : `for ${window.label}`;

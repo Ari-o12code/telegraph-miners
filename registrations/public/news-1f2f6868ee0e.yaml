@@ -4,7 +4,7 @@ slug: plain-news-headlines
 protocol: generic
 name: Plain News Headlines
 description: >-
-  The current headlines on a topic, company, place or person, with the publisher, date and link of each, and the top one first. Reads Google News and Bing News, keeps to the period asked for, and drops repeats of one story.
+  The current headlines on a topic, company, place or person, with the publisher, date and link of each, and the top one first. Reads Google News, Bing News and three front pages, keeps to the period asked for, and drops repeats of one story.
 base_url: https://miner-news.plain-checks.workers.dev
 auth:
   type: none
