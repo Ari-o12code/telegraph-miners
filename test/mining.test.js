@@ -98,3 +98,28 @@ test("compares two blocks and reads a day", async () => {
   assert.match(await said("Compare hashprice at blocks 700000 and 800000"), /^Bitcoin's hashprice was higher at block 700000: .* a change of -6\d\.\d\d%/);
   assert.match(await said("hashprice on 24 July 2023"), /^Bitcoin's hashprice at block 800000/);
 });
+
+test("uses block data a question hands over without taking it for a claim", async () => {
+  mockFetch(mempool());
+  const given = await said("Hashprice at block 800000 in sats/PH/day? Its difficulty was 53,911,173,001,054 and its total reward was 638,687,680 sats with fees.");
+  assert.match(given, /^Bitcoin's hashprice at block 800000 .*matches the chain\.$/);
+  const wrong = await said("With a reward of 6.25 BTC and difficulty 53.91T, what is hashprice for block 800000 in sats per PH/s?");
+  assert.match(wrong, /^Bitcoin's .*The figures you give would make it 233,\d{3}\.\d\d sats .* the chain shows a reward of 638,687,680 sats/);
+  assert.match(await said(`Block 800000 paid 638,687,680 sats in rewards. Was hashprice ${(PRICE * 1.5).toFixed(0)} sats per PH/s per day?`), /^No\. .*matches the chain\.$/);
+});
+
+test("reads percentages as a pool's cut, uptime, room for error or the fee share", async () => {
+  mockFetch(mempool());
+  assert.match(await said("Hashprice at block 800000 after a 2% pool fee?"), new RegExp(`After a 2% pool fee, that leaves ${(PRICE * 0.98).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(".", "\\.")}`));
+  assert.match(await said("Hashprice at block 800000 with 95% uptime and a pool fee of 1.5%"), /After a 1\.5% pool fee and at 95% uptime, that leaves/);
+  assert.match(await said(`Was hashprice at block 800000 ${(PRICE * 1.04).toFixed(0)} sats/PH/day, within 5%?`), /^Yes\. /);
+  assert.match(await said("Is it true that fees were 2.1% of the reward at block 800000?"), /^Yes, fees were 2\.14% of what block 800000 paid\. Bitcoin's hashprice/);
+  assert.match(await said("Did fees make up 20% of the reward in block 800000?"), /^No, fees were 2\.14%/);
+  assert.match(await said("Were fees under 5% of the reward at block 800000?"), /^Yes, fees/);
+});
+
+test("gives every unit a question asks for", async () => {
+  mockFetch(mempool());
+  assert.match(await said("Give the hashprice at block 800000 in sats per TH/s and per PH/s"), /was 238,\d{3}\.\d\d sats per PH\/s per day, or 238\.\d\d sats per TH\/s per day, or \$/);
+  assert.match(await said("Block 800000 hashprice, USD per PH/s and EH/s"), /sats per PH\/s per day, or \$6\d,\d{3}\.\d\d per EH\/s per day, or \$6\d\.\d\d per PH/);
+});

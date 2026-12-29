@@ -1,0 +1,83 @@
+version: "1"
+kind: miner
+slug: plain-hashprice
+protocol: generic
+name: Plain Hashprice
+description: >-
+  Bitcoin hashprice at a block height, in sats, BTC or US dollars per PH/s per day, worked out from that block's difficulty and its full reward with fees.
+  Checks a figure or block data you give it, compares two blocks, and works out what a given hashrate earns, or keeps after a pool's fee.
+base_url: https://miner-mining.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/hashprice
+    external_path: /v1/hashprice
+    method: GET
+    description: Hashprice at one Bitcoin block, with the difficulty, reward and implied network hashrate behind it.
+    intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: block_height
+            type: integer
+            intents: ["*"]
+            description: >-
+              Bitcoin block height as a whole number, for example 840000.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [block_height]
+  properties:
+    block_height:
+      type: integer
+      description: Bitcoin block height as a whole number, for example 840000.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    hashprice_sats_per_ph_day: { type: [number, "null"] }
+    hashprice_usd_per_ph_day: { type: [number, "null"] }
+    hashprice_without_fees_sats_per_ph_day: { type: [number, "null"] }
+    second_block_height: { type: [number, "null"] }
+    second_hashprice_sats_per_ph_day: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    block_height: { type: [number, "null"] }
+    block_time: { type: [string, "null"] }
+    difficulty: { type: [number, "null"] }
+    hashrate_eh_s: { type: [number, "null"] }
+    reward_sats: { type: [number, "null"] }
+    subsidy_sats: { type: [number, "null"] }
+    fees_sats: { type: [number, "null"] }
+    btc_usd: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  MINING_HASHPRICE_VERIFY_GENERAL:
+    endpoint: /v1/hashprice
+    input:
+      block_height: { from: block_height }
+      question: { from: question }
+    output:
+      hashprice_sats_per_ph_day: { path: hashprice_sats_per_ph_day }
+      block_height: { path: block_height }
+      hashrate_eh_s: { path: hashrate_eh_s }
+      hashprice_usd_per_ph_day: { path: hashprice_usd_per_ph_day }

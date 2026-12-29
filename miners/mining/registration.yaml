@@ -5,7 +5,7 @@ protocol: generic
 name: Plain Hashprice
 description: >-
   Bitcoin hashprice at a block height, in sats, BTC or US dollars per PH/s per day, worked out from that block's difficulty and its full reward with fees.
-  Checks a figure you give it, compares two blocks, and works out what a given hashrate earns.
+  Checks a figure or block data you give it, compares two blocks, and works out what a given hashrate earns, or keeps after a pool's fee.
 base_url: https://miner-mining.plain-checks.workers.dev
 auth:
   type: none

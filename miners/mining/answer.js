@@ -1,6 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { longDate } from "../../lib/dates.js";
-import { heightOn, isLatest, latestHeight, parseHeight } from "./hashprice.js";
+import { hashprice, heightOn, isLatest, latestHeight, parseHeight } from "./hashprice.js";
 import { readQuestion } from "./question.js";
 
 const CLOSE = { sats: 0.01, usd: 0.03 };
@@ -29,17 +29,26 @@ export async function findHeights({ block_height, question }, asked) {
   return [await latestHeight()];
 }
 
+const share = (fact) => (fact.fees_sats / fact.reward_sats) * 100;
 const within = (figure, stated, room) => Math.abs(figure / stated - 1) <= room;
 
-function verdict(fact, { stated, limit, subsidyOnly }) {
-  if (!stated) return "";
+const beyond = (figure, line, limit) => (/less|lower|under|below|most/i.test(limit) ? figure < line : figure > line);
+
+// Whether fees made up the share of the reward that a question states.
+function feeVerdict(fact, { feeShare, feeLimit, room }) {
+  if (feeShare === null) return "";
+  const holds = feeLimit ? beyond(share(fact), feeShare, feeLimit) : Math.abs(share(fact) - feeShare) <= (room ?? 0.5);
+  return `${holds ? "Yes" : "No"}, fees were ${round(share(fact), 2)}% of what block ${fact.block_height} paid.`;
+}
+
+function verdict(fact, { stated, limit, subsidyOnly, room }) {
+  if (!stated || (stated.money === "sats" && [fact.reward_sats, fact.subsidy_sats, fact.fees_sats].some((paid) => paid > 0 && within(stated.amount, paid, 0.001)))) return "";
   const full = stated.money === "usd" ? fact.hashprice_usd_per_ph_day : subsidyOnly ? fact.hashprice_without_fees_sats_per_ph_day : fact.hashprice_sats_per_ph_day;
   if (full === null) return "";
   if (limit) {
-    const up = !/less|lower|under|below|most/.test(limit);
-    return (up ? full > stated.amount : full < stated.amount) ? "Yes. " : "No. ";
+    return beyond(full, stated.amount, limit) ? "Yes. " : "No. ";
   }
-  if (within(full, stated.amount, CLOSE[stated.money])) return "Yes. ";
+  if (within(full, stated.amount, room === null ? CLOSE[stated.money] : room / 100)) return "Yes. ";
   if (stated.money === "sats" && within(fact.hashprice_without_fees_sats_per_ph_day, stated.amount, CLOSE.sats)) return "Yes, for the block subsidy alone, without fees. ";
   return "No. ";
 }
@@ -50,13 +59,34 @@ function lead(fact, { unit, subsidyOnly }) {
   const dollars = fact.btc_usd ? (price * fact.btc_usd) / 1e8 : null;
   const own = `${sats(price)} sats per PH/s per day`;
   const extra = dollars === null ? "" : `, or ${usd(dollars)} per PH/s per day at that time's bitcoin price`;
+  const others = unit.also.length < 2 ? [] : unit.also.filter((size) => size !== "P").map((size) => {
+    const [label, times] = UNIT[size];
+    return unit.money === "usd" && dollars !== null ? `${usd(dollars * times)} per ${label} per day` : unit.money === "btc" ? `${btc(price * times)} per ${label} per day` : `${sats(price * times)} sats per ${label} per day`;
+  });
+  if (others.length) return `Bitcoin's hashprice at block ${fact.block_height} (${day(fact)}) was ${[unit.money === "btc" ? `${btc(price)} per PH/s per day` : own, ...others].join(", or ")}${extra}${subsidyOnly ? ", without fees" : ""}.`;
   const main = unit.money === "usd" && dollars !== null ? `${usd(dollars * scale)} per ${name} per day, or ${own}`
     : unit.money === "btc" ? `${btc(price * scale)} per ${name} per day, or ${own}`
     : unit.size === "P" ? `${own}${extra}` : `${sats(price * scale)} sats per ${name} per day, or ${own}`;
   return `Bitcoin's hashprice at block ${fact.block_height} (${day(fact)}) was ${main}${subsidyOnly ? ", without fees" : ""}.`;
 }
 
-const makeup = (fact) => `The block paid ${fact.reward_sats.toLocaleString("en-US")} sats, made up of a ${fact.subsidy_sats.toLocaleString("en-US")} sat subsidy and ${fact.fees_sats.toLocaleString("en-US")} sats in fees, at a difficulty of ${round(fact.difficulty, 0)}, which implies a network hashrate of about ${fact.hashrate_eh_s >= 1 ? round(fact.hashrate_eh_s, 2) : Number(fact.hashrate_eh_s.toPrecision(3))} EH/s.`;
+const makeup = (fact) => `The block paid ${fact.reward_sats.toLocaleString("en-US")} sats, made up of a ${fact.subsidy_sats.toLocaleString("en-US")} sat subsidy and ${fact.fees_sats.toLocaleString("en-US")} sats in fees (${round(share(fact), 2)}% of the reward), at a difficulty of ${round(fact.difficulty, 0)}, which implies a network hashrate of about ${fact.hashrate_eh_s >= 1 ? round(fact.hashrate_eh_s, 2) : Number(fact.hashrate_eh_s.toPrecision(3))} EH/s. Hashprice is the reward times 86,400 seconds times 10^15 hashes, divided by difficulty times 2^32.`;
+
+// What is left of the hashprice after a pool's cut, or for the time a machine runs.
+function kept(fact, { poolFee, uptime }) {
+  if (poolFee === null && uptime === null) return "";
+  const part = (1 - (poolFee ?? 0) / 100) * ((uptime ?? 100) / 100);
+  const left = `${sats(fact.hashprice_sats_per_ph_day * part)} sats per PH/s per day${fact.hashprice_usd_per_ph_day ? ` (${usd(fact.hashprice_usd_per_ph_day * part)})` : ""}`;
+  return `${[poolFee === null ? null : `After a ${poolFee}% pool fee`, uptime === null ? null : `${poolFee === null ? "At" : "at"} ${uptime}% uptime`].filter(Boolean).join(" and ")}, that leaves ${left}.`;
+}
+
+// A question can hand over a block's own reward and difficulty. Say whether they hold, and what they give.
+function fromSupplied(fact, { supplied: { difficulty, reward } }) {
+  if (difficulty === null && reward === null) return "";
+  const same = (difficulty === null || within(difficulty, fact.difficulty, 0.001)) && (reward === null || within(reward, fact.reward_sats, 0.001));
+  if (same) return "The block data you give matches the chain.";
+  return `The figures you give would make it ${sats(hashprice(reward ?? fact.reward_sats, difficulty ?? fact.difficulty))} sats per PH/s per day, but the chain shows a reward of ${fact.reward_sats.toLocaleString("en-US")} sats and a difficulty of ${round(fact.difficulty, 0)}.`;
+}
 
 function fleet(fact, { power, efficiency, tariff }) {
   const lines = [];
@@ -88,5 +118,5 @@ export async function answer(params, load) {
   const facts = await Promise.all(heights.map(load));
   const [fact] = facts;
   if (facts.length === 2) return { ...fact, second_block_height: facts[1].block_height, second_hashprice_sats_per_ph_day: facts[1].hashprice_sats_per_ph_day, answer: compare(facts, asked) };
-  return { ...fact, answer: [...fleet(fact, asked), `${verdict(fact, asked)}${lead(fact, asked)}`, makeup(fact)].join(" ") };
+  return { ...fact, answer: [feeVerdict(fact, asked), ...fleet(fact, asked), `${verdict(fact, asked)}${lead(fact, asked)}`, kept(fact, asked), makeup(fact), fromSupplied(fact, asked)].filter(Boolean).join(" ") };
 }
