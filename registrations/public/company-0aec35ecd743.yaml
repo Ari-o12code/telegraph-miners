@@ -1,0 +1,83 @@
+version: "1"
+kind: miner
+slug: plain-company-record
+protocol: generic
+name: Plain Company Record
+description: >-
+  Whether a company is active, with its legal name, registration number, address and founding date, from the national register in France, Norway, Finland and Czechia and from the global LEI index elsewhere. Never takes a near match.
+base_url: https://miner-company.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/company
+    external_path: /v1/company
+    method: GET
+    description: The register record of one company in a country or US state, with whether it is active.
+    intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+    params:
+      query:
+        required:
+          - name: company
+            type: string
+            intents: ["*"]
+            description: >-
+              Full company name with its legal form, for example "Tesco PLC", or its
+              registration number or LEI.
+          - name: jurisdiction
+            type: string
+            intents: ["*"]
+            description: >-
+              Country or US state it is registered in, for example "United Kingdom" or
+              "Delaware".
+semantics:
+  supported_intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [company, jurisdiction]
+  properties:
+    company:
+      type: string
+      description: Full company name with its legal form, for example "Tesco PLC", or its registration number or LEI.
+    jurisdiction:
+      type: string
+      description: Country or US state it is registered in, for example "United Kingdom" or "Delaware".
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    active: { type: [boolean, "null"] }
+    legal_name: { type: [string, "null"] }
+    registration_id: { type: [string, "null"] }
+    lei: { type: [string, "null"] }
+    jurisdiction: { type: [string, "null"] }
+    registered_address: { type: [string, "null"] }
+    incorporated: { type: [string, "null"] }
+    confirmed: { type: [boolean, "null"] }
+    lei_status: { type: [string, "null"] }
+    record_updated: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    in_asked_jurisdiction: { type: [boolean, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CORPORATE_REGISTRY_LOOKUP_GENERAL:
+    endpoint: /v1/company
+    input:
+      company: { from: company }
+      jurisdiction: { from: jurisdiction }
+    output:
+      active: { path: active }
+      legal_name: { path: legal_name }
+      registration_id: { path: registration_id }
+      jurisdiction: { path: jurisdiction }
+      registered_address: { path: registered_address }
+      incorporated: { path: incorporated }

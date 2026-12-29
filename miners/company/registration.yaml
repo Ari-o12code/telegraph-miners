@@ -60,6 +60,7 @@ output_schema:
     jurisdiction: { type: [string, "null"] }
     registered_address: { type: [string, "null"] }
     incorporated: { type: [string, "null"] }
+    confirmed: { type: [boolean, "null"] }
     lei_status: { type: [string, "null"] }
     record_updated: { type: [string, "null"] }
     source: { type: [string, "null"] }

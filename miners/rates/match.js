@@ -5,8 +5,8 @@ import { readWhen } from "./when.js";
 const SCOPE = "I cover the US bank prime rate, Freddie Mac 30 and 15-year mortgage averages, US Treasury yields, the average interest rate on Treasury debt, the Fed discount rate, fed funds, SOFR, OBFR, TGCR and BGCR, today or on a past date.";
 const no = (reason) => notCovered(`${reason} ${SCOPE}`);
 
-const OTHER_PLACE = /\b(uk|u\.k|britain|british|england|euro|europe|european|ecb|euribor|canad\w*|india\w*|japan\w*|china|chinese|austral\w*|nigeria\w*|swiss|switzerland|sweden|swedish|norw\w*|brazil\w*|mexic\w*|korea\w*|hong kong|singapore|new zealand|south africa\w*|sonia|estr|saron|tona|libor)\b/;
-const OTHER_PRODUCT = /\b(credit card|auto|car|personal|student|heloc|home equity|jumbo|fha|va|usda|arm|adjustable|refinanc\w*|refi|bankrate|mba|mortgage news daily|zillow|commercial paper|corporate|municipal|muni|payday|small business|sba|savings|cd|deposit)\b/;
+export const OTHER_PLACE = /\b(uk|u\.k|britain|british|england|euro|europe|european|ecb|euribor|canad\w*|india\w*|japan\w*|china|chinese|austral\w*|nigeria\w*|swiss|switzerland|sweden|swedish|norw\w*|brazil\w*|mexic\w*|korea\w*|hong kong|singapore|new zealand|south africa\w*|sonia|estr|saron|tona|libor)\b/;
+export const OTHER_PRODUCT = /\b(credit card|auto|car|personal|student|heloc|home equity|jumbo|fha|va|usda|arm|adjustable|refinanc\w*|refi|multifamily|commercial (?:mortgage|property|real estate)|bankrate|mba|mortgage news daily|zillow|commercial paper|corporate|municipal|muni|payday|small business|sba|savings|cd|deposit)\b/;
 const TENORS = { "1-month": /\b(1|one)[- ]?(mo|month)\b/, "3-month": /\b(3|three)[- ]?(mo|month)\b/, "6-month": /\b(6|six)[- ]?(mo|month)\b/ };
 for (const [years, word] of [[1, "one"], [2, "two"], [3, "three"], [5, "five"], [7, "seven"], [10, "ten"], [20, "twenty"], [30, "thirty"]]) {
   TENORS[`${years}-year`] = new RegExp(`\\b(${years}|${word})[- ]?(yr|year|y)s?\\b`);

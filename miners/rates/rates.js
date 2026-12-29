@@ -1,8 +1,10 @@
 import { PublicError, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { DEBT_NAMES } from "./debt.js";
-import { matchRate, matchSeries } from "./match.js";
+import { isPrimeBased, isSba, isStudentLoan, primeBased, sbaLoan, studentLoan } from "./loans.js";
+import { OTHER_PLACE, OTHER_PRODUCT, matchRate, matchSeries } from "./match.js";
 import { averageOf, matchMore, quoteMore } from "./more.js";
 import { pastValue } from "./past.js";
+import { rewrite } from "./rewrite.js";
 import { SOURCES } from "./sources.js";
 import { DAY_MS, plainDates, readWhen, readYear } from "./when.js";
 
@@ -60,6 +62,7 @@ const USUAL = [
 ];
 
 async function widen(input, loadSource, loadPast, now, reason) {
+  if (isStudentLoan(tidy(input))) return studentLoan(tidy(input), now);
   let text = plainDates(tidy(input), now);
   let year;
   const read = (from) => { const { when, rest } = readWhen(from, now); return { ...when, rest: rest.replace(/\s+/g, " ").trim() }; };
@@ -71,10 +74,17 @@ async function widen(input, loadSource, loadPast, now, reason) {
     if (!year) throw error;
     when = read(text);
   }
+  if (isSba(when.rest) || isPrimeBased(when.rest)) {
+    const at = when.date ? ` on ${when.date}` : when.month || year ? ` in ${when.month ?? year}` : "";
+    const prime = await one(`prime rate${at}`, loadSource, loadPast, now);
+    return isSba(when.rest) ? sbaLoan(when.rest, prime) : primeBased(prime);
+  }
   const more = matchMore(when.rest);
   if (more) return quoteMore(more, { ...when, year }, now);
   const seriesOf = (words) => { try { return matchSeries(words, {}); } catch { return null; } };
-  const series = seriesOf(when.rest) ?? seriesOf(USUAL.find(([pattern]) => pattern.test(when.rest))?.[1] ?? "");
+  // The usual meaning is an American one, so it can't stand for another place or product.
+  const usual = OTHER_PLACE.test(when.rest) || OTHER_PRODUCT.test(when.rest) ? null : USUAL.find(([pattern]) => pattern.test(when.rest));
+  const series = seriesOf(when.rest) ?? seriesOf(usual?.[1] ?? "");
   if (!series) throw reason;
   if (year || (when.month && !series.startsWith("debt_"))) return quoteMore(averageOf(series, titleOf(series)[1]), { month: when.month, year }, now);
   return publish({ series, date: when.date, month: when.month }, loadSource, loadPast, now);
@@ -101,7 +111,13 @@ async function one(input, loadSource, loadPast, now) {
 }
 
 // Answer with the newest published value, or the one for the date asked about.
-export async function quote(input, loadSource, loadPast, now = Date.now()) {
+export async function quote(asked, loadSource, loadPast, now = Date.now()) {
+  const { text, notes } = rewrite(asked);
+  const found = await quoteText(text, loadSource, loadPast, now);
+  return notes.length > 0 ? { ...found, answer: [found.answer, ...notes].join(" ") } : found;
+}
+
+async function quoteText(input, loadSource, loadPast, now) {
   try {
     return await one(input, loadSource, loadPast, now);
   } catch (error) {

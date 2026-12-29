@@ -47,6 +47,16 @@ const NAMED = [
   [/\bcorra\b|canadian overnight repo/, "CORRA, the Canadian overnight repo rate average", "boc", "AVG.INTWO"],
   [/canad\w*.*\bprime\b|\bprime\b.*canad/, "The Canadian banks' prime rate", "boc", "V80691311"],
 ];
+const UK = /\buk\b|britain|british|england|united kingdom/;
+const PLACED = [
+  [/canad\w*/, /\b(?:3|three)[- ]?y/, "The average posted rate on a 3-year mortgage at Canadian banks", "boc", "V80691334"],
+  [/canad\w*/, /\b(?:1|one)[- ]?y/, "The average posted rate on a 1-year mortgage at Canadian banks", "boc", "V80691333"],
+  [/canad\w*/, /./, "The average posted rate on a 5-year mortgage at Canadian banks", "boc", "V80691335"],
+  [UK, /\b(?:2|two)[- ]?y/, "The average UK rate on a 2-year fixed mortgage at 75% loan-to-value", "boe", "IUMBV34"],
+  [UK, /\b(?:3|three)[- ]?y/, "The average UK rate on a 3-year fixed mortgage at 75% loan-to-value", "boe", "IUMBV37"],
+  [UK, /\b(?:10|ten)[- ]?y/, "The average UK rate on a 10-year fixed mortgage at 75% loan-to-value", "boe", "IUMBV45"],
+  [UK, /./, "The average UK rate on a 5-year fixed mortgage at 75% loan-to-value", "boe", "IUMBV42"],
+];
 const CENTRAL_BANKS = [
   [/bank of england|\bboe\b|\buk\b|united kingdom|britain|british/, "The Bank of England's Bank Rate", "boe", "IUDBEDR"],
   [/bank of canada|\bboc\b|canad/, "The Bank of Canada's target for the overnight rate", "boc", "V39079"],
@@ -93,6 +103,9 @@ function placeIn(text) {
 // Map words to a series that the main list doesn't have, or return null.
 export function matchMore(text) {
   const inUs = /\b(?:us|u\.s\.?|united states|american?|fed(?:eral reserve)?)\b/.test(text);
+  if (/mortgage|home loan/.test(text)) {
+    for (const [where, term, title, from, id] of PLACED) if (where.test(text) && term.test(text)) return { title, from, id };
+  }
   for (const [pattern, title, from, id, spare] of NAMED) if (pattern.test(text)) return { title, from, id, spare };
   const place = placeIn(text);
   if (place && !inUs && EURO.has(place.code)) {
@@ -136,7 +149,7 @@ const READ = {
   },
   async dbnomics(id, { from, to }) {
     const [flow, ...key] = id.split(".");
-    const { status, data } = await fetchJson(`https://${DBNOMICS}/v22/series/ECB/${flow}/${key.join(".")}?observations=1&facets=0&metadata=0`, { name: "DBnomics", hosts: [DBNOMICS] });
+    const { status, data } = await whenFree(() => fetchJson(`https://${DBNOMICS}/v22/series/ECB/${flow}/${key.join(".")}?observations=1&facets=0&metadata=0`, { name: "DBnomics", hosts: [DBNOMICS] }), [1000, 3000]);
     const { period = [], value = [] } = (status === 404 ? null : data?.series?.docs?.[0]) ?? {};
     return period.map((day, i) => [day, typeof value[i] === "number" ? value[i] : NaN]).filter(([day]) => day >= from.slice(0, day.length) && day <= to);
   },
@@ -162,7 +175,7 @@ const READ = {
   },
 };
 const PUBLISHERS = { dbnomics: "European Central Bank, through DBnomics", fred: "FRED, Federal Reserve Bank of St. Louis", ecb: "European Central Bank", boe: "Bank of England", boc: "Bank of Canada", bis: "Bank for International Settlements", world: "World Bank" };
-const LOOK_BACK_DAYS = { dbnomics: 150, fred: 250, ecb: 150, boe: 40, boc: 60, bis: 120 };
+const LOOK_BACK_DAYS = { dbnomics: 150, fred: 250, ecb: 150, boe: 120, boc: 60, bis: 120 };
 
 const niceDate = (iso) => (iso.length === 4 ? iso : new Date(`${iso.length === 7 ? `${iso}-01` : iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", ...(iso.length === 7 ? {} : { day: "numeric" }), year: "numeric", timeZone: "UTC" }));
 
@@ -188,7 +201,7 @@ export async function quoteMore(match, when, now = Date.now()) {
     return await quoteFrom(match, when, now);
   } catch (error) {
     if (error.status !== 503) throw error;
-    const spare = match.spare ? { from: "fred", id: match.spare } : { ecb: { from: "dbnomics", id: match.id }, boe: { from: "bis", id: "GB" }, bis: { from: "fred", id: `IRSTCI01${match.id}M156N`, title: match.title.replace("The central bank policy rate", "The overnight interbank rate, which follows the policy rate,") } }[match.from];
+    const spare = match.spare ? { from: "fred", id: match.spare } : { ecb: { from: "dbnomics", id: match.id }, boe: match.id === "IUDBEDR" ? { from: "bis", id: "GB" } : null, bis: { from: "fred", id: `IRSTCI01${match.id}M156N`, title: match.title.replace("The central bank policy rate", "The overnight interbank rate, which follows the policy rate,") } }[match.from];
     if (!spare) throw error;
     return quoteFrom({ title: match.title, ...spare }, when, now).catch(() => { throw error; });
   }

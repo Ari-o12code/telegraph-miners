@@ -4,7 +4,7 @@ slug: plain-us-rates
 protocol: generic
 name: Plain US Rates
 description: >-
-  One published interest rate in percent, today or for a past day, month or year, with its date and source. United States: bank prime, mortgage averages (30 and 15-year, jumbo, FHA, VA), Treasury yields and bills, average interest on Treasury debt, credit card, car and personal loan rates, fed funds, the discount rate, SOFR and related rates. Elsewhere: European Central Bank, Bank of England and Bank of Canada rates, Euribor, SONIA, euro area bank loan rates, central bank policy rates, and lending, deposit and real rates by country from the World Bank.
+  One published interest rate in percent, today or for a past day, month or year, with its date and source. United States: bank prime, mortgage averages (30 and 15-year, jumbo, FHA, VA), Treasury yields and bills, average interest on Treasury debt, credit card, car, personal and federal student loan rates, the SBA 7(a) limit, fed funds, the discount rate, SOFR and related rates. Elsewhere: European Central Bank, Bank of England and Bank of Canada rates, UK and Canadian mortgage averages, Euribor, SONIA, euro area bank loan rates, central bank policy rates, and lending, deposit and real rates by country from the World Bank.
 base_url: https://miner-rates.plain-checks.workers.dev
 auth:
   type: none

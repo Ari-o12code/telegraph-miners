@@ -8,7 +8,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `domain` | `/v1/dns?name=&record_type=` | Whether a DNS record exists | Cloudflare DNS and Google Public DNS |
 | `domain` | `/v1/email?domain=&record_type=` | Whether a mail lookup succeeds, with SPF and DMARC | The same two resolvers |
 | `certificate` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection, or the public certificate logs for hosts behind Cloudflare |
-| `rates` | `/v1/rate?rate=` | Published interest rates, today or for a past day, month or year | Federal Reserve, New York Fed, US Treasury, Freddie Mac, FRED, European Central Bank, Bank of England, Bank of Canada, BIS, World Bank |
+| `rates` | `/v1/rate?rate=` | Published interest rates, today or for a past day, month or year | Federal Reserve, New York Fed, US Treasury, Freddie Mac, FRED, US Department of Education, European Central Bank, Bank of England, Bank of Canada, BIS, World Bank |
 | `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, GitLab, or the question's own text |
 | `changes` | `/v1/regression?change=` | Whether a change broke something that worked before | GitHub, GitLab, or the question's own text |
 | `review` | `/v1/review?target=` | Findings and a verdict for packages, code, a contract, a repository or a site | OSV.dev, deps.dev, Sourcify, OpenSSF Scorecard, response headers, a language model |
@@ -81,11 +81,11 @@ The network reads each registration file from a public address. `npm run files -
 ## Limits
 
 - `certificate` can't open a direct connection to hosts behind Cloudflare. For those it reads the public certificate logs and says so.
-- `rates` gives no forecasts. Coverage outside the US is central bank rates, euro area and World Bank series. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
+- `rates` gives no forecasts. Coverage outside the US is central bank rates, UK and Canadian mortgages, and euro area and World Bank series. Rates are published averages and not a lender's quote. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
 - `changes` reads the results GitHub or GitLab recorded. When there are none, a language model judges the text in the question. It does not run any code itself.
 - `review` reads a contract only when its source is verified on Sourcify. Its reading of code is a language model's opinion, not an audit. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
 - `economy` gives yearly figures, usually a year or more behind, and monthly unemployment for 25 countries.
-- `company` reads the national register in four countries. Elsewhere it covers companies that hold a Legal Entity Identifier. When it finds none, it says that this is no proof the company is unregistered.
+- `company` reads the national register in four countries. Elsewhere it covers companies that hold a Legal Entity Identifier. When it finds none, it says that this is no proof the company is unregistered. When a record has lapsed, it says so.
 - `airports` shows airport-wide delays. For a flight it finds the usual route and checks both airports, but it can't see that flight's own delay.
 - `chain` reads the chains listed in `miners/chain/chains.js`. It knows common tokens by symbol and any other by its contract address.
 - `vat` depends on each country's register, and some are down at times. Germany and Spain don't share the holder's name.

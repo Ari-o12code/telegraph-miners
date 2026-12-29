@@ -20,6 +20,13 @@ export function parseHeight(text) {
   return Number(digits);
 }
 
+// The newest block's height, for a question about the latest one.
+export const isLatest = (text) => /^(?:the )?(?:latest|current|newest|tip|now|most recent)(?: (?:block|height|block height))?$/i.test(text.trim());
+export async function latestHeight() {
+  const { text } = await fetchText(`https://${MEMPOOL}/api/blocks/tip/height`, { name: MEMPOOL, hosts: [MEMPOOL], maxBytes: 100 });
+  return parseHeight(text.trim());
+}
+
 export const subsidyAt = (height) => Math.floor(FIRST_SUBSIDY / 2 ** Math.floor(height / HALVING));
 
 // What 1 PH/s earns in a day at a block's difficulty, when each block found pays what this one paid.

@@ -1,6 +1,6 @@
 import { TtlCache } from "../../lib/cache.js";
 import { createService } from "../../lib/service.js";
-import { hashpriceAt, parseHeight } from "./hashprice.js";
+import { hashpriceAt, isLatest, latestHeight, parseHeight } from "./hashprice.js";
 
 const HOUR = 3_600_000;
 const SETTLED_MS = 6 * HOUR;
@@ -21,8 +21,8 @@ export default createService({
     "/v1/hashprice": {
       reads: "block_height",
       params: { block_height: { required: true, max: 200 } },
-      handle: ({ block_height }) => {
-        const height = parseHeight(block_height);
+      handle: async ({ block_height }) => {
+        const height = isLatest(block_height) ? await latestHeight() : parseHeight(block_height);
         return cache.get(height, keepFor, () => hashpriceAt(height));
       },
     },

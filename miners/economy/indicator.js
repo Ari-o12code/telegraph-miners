@@ -78,6 +78,21 @@ async function monthlyRate(place, month, now) {
   };
 }
 
+// A year that the World Bank hasn't published yet, as the average of its months so far.
+async function yearSoFar(place, year) {
+  if (!MONTHLY.has(place.code)) return null;
+  const id = place.code === "US" ? "UNRATE" : `LRHUTTTT${place.code}M156S`;
+  const { status, text } = await fetchText(`https://${FRED}/graph/fredgraph.csv?id=${id}&cosd=${year}-01-01&coed=${year}-12-31`, { name: "FRED", hosts: [FRED], cf: edgeCache(21_600) });
+  if (status === 404 || !/^observation_date,/i.test(text)) return null;
+  const rows = text.trim().split(/\r?\n/).slice(1).map((line) => line.split(",")).filter(([day, cell]) => day.startsWith(year) && /^\d+(?:\.\d+)?$/.test(cell ?? ""));
+  if (rows.length === 0) return null;
+  const mean = Number((rows.reduce((sum, [, cell]) => sum + Number(cell), 0) / rows.length).toFixed(2));
+  return {
+    rate_pct: mean, unit: "percent", indicator: id, country: place.name, country_code: place.code, year: Number(year), month: null, source: "FRED, Federal Reserve Bank of St. Louis", source_updated: null,
+    answer: `${mean}%. The unemployment rate in ${place.name} averaged ${mean}% over the ${rows.length} months of ${year} published so far, from FRED (${id}).`,
+  };
+}
+
 async function loadSeries(indicator, place) {
   const { data } = await fetchJson(`https://${HOST}/v2/country/${place.code}/indicator/${indicator.id}?format=json&per_page=200`, {
     name: "The World Bank", hosts: [HOST], timeoutMs: 9000, cf: edgeCache(86_400),
@@ -105,6 +120,10 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
   const years = Object.keys(values).sort();
   if (years.length === 0) throw notFound(`The World Bank has no ${indicator.title.toLowerCase()} for ${place.name}.`);
   const year = wanted === null ? years.at(-1) : String(wanted);
+  if (values[year] === undefined && indicator.id === "SL.UEM.TOTL.ZS" && year > years.at(-1)) {
+    const found = await cached(`year ${place.code} ${year}`, () => yearSoFar(place, year)).catch(() => null);
+    if (found) return found;
+  }
   if (values[year] === undefined) throw notFound(`The World Bank has no ${indicator.title.toLowerCase()} for ${place.name} in ${year}. It covers ${years[0]} to ${years.at(-1)}.`);
   const value = values[year];
   const shown = Number(value.toFixed(3));

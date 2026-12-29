@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { createService } from "../lib/service.js";
+import { lookUpCompany } from "../miners/company/registry.js";
 import chain from "../miners/chain/index.js";
 import { parseChain } from "../miners/chain/chains.js";
 import { parseCurrency } from "../miners/currency/fx.js";
 import { parseMonth, readIndicator } from "../miners/economy/indicator.js";
 import lending from "../miners/lending/index.js";
 import { parseHeight } from "../miners/mining/hashprice.js";
-import { quoteMore } from "../miners/rates/more.js";
+import { sbaLoan, studentLoan } from "../miners/rates/loans.js";
+import { matchMore, quoteMore } from "../miners/rates/more.js";
+import { quote } from "../miners/rates/rates.js";
+import { rewrite } from "../miners/rates/rewrite.js";
 import { exploited } from "../miners/threats/lists.js";
 import { parseVat } from "../miners/vat/vies.js";
 import { fromLogs } from "../miners/certificate/logs.js";
@@ -103,4 +107,38 @@ test("notes the kind of a call and never its words", async () => {
   assert.equal(lines.length, 1);
   assert.doesNotMatch(lines[0], /private|42/);
   assert.deepEqual(JSON.parse(lines[0]).kinds, ["digits"]);
+});
+
+test("reads loan questions without taking one place or product for another", async () => {
+  assert.deepEqual(rewrite("mortgage APR 15 year").text, "mortgage rate 15-year");
+  assert.deepEqual(rewrite("mortgage rate Apr 9, 2026").text, "mortgage rate Apr 9, 2026");
+  assert.deepEqual([rewrite("30_year_fixed").text, rewrite("30Y fixed refinance rate").text], ["30-year fixed mortgage", "30-year fixed rate mortgage"]);
+  assert.equal(rewrite("Wells Fargo 30-year mortgage").notes.length, 1);
+  assert.deepEqual([matchMore("5-year fixed mortgage rate canada").id, matchMore("uk 2-year fixed mortgage").id], ["V80691335", "IUMBV34"]);
+  const none = async () => ({});
+  for (const text of ["5/1 ARM mortgage rate", "multifamily refinance in Mexico", "payday loan rate"]) await assert.rejects(quote(text, none, none, NOW), { status: 422 }, text);
+});
+
+test("gives federal student loan rates by school year", () => {
+  assert.deepEqual([studentLoan("student loan rate", NOW).rate_pct, studentLoan("graduate student loan rate 2024-25", NOW).rate_pct, studentLoan("parent plus loan 2023", NOW).rate_pct], [6.52, 8.08, 8.05]);
+  assert.throws(() => studentLoan("private student loan rate", NOW), { status: 422 });
+});
+
+test("adds the SBA limit to prime by loan size", () => {
+  const prime = { rate_pct: 7.25, as_of: "2026-12-25", period: "business day", source: "Federal Reserve H.15", answer: "7.25%." };
+  assert.deepEqual([sbaLoan("sba 7(a) loan rate", prime).rate_pct, sbaLoan("sba loan of $40,000", prime).rate_pct, sbaLoan("sba 7a loan $200k", prime).rate_pct], [10.25, 13.75, 13.25]);
+});
+
+test("doesn't call a company active when it is being wound up, and says when a record has lapsed", async () => {
+  const record = (entity, registration) => json({ data: [{ attributes: { lei: "549300EXAMPLE0000012", entity: { legalName: { name: "GONE PLC" }, status: "ACTIVE", jurisdiction: "GB", legalAddress: { country: "GB" }, ...entity }, registration: { status: "ISSUED", ...registration } } }] });
+  const ask = async (...args) => {
+    mock.restoreAll();
+    mockFetch({ "api.gleif.org": () => record(...args) });
+    return lookUpCompany({ company: "Gone PLC", jurisdiction: "UK" });
+  };
+  const winding = await ask({ eventGroups: [{ events: [{ type: "LIQUIDATION", status: "IN_PROGRESS" }] }] }, {});
+  assert.deepEqual([winding.active, /not active \(liquidation in progress\)/.test(winding.answer)], [false, true]);
+  const lapsed = await ask({}, { status: "LAPSED", nextRenewalDate: "2020-11-13T00:00:00Z" });
+  assert.deepEqual([lapsed.active, lapsed.confirmed, /^Listed as active, but not confirmed lately/.test(lapsed.answer)], [true, false, true]);
+  assert.match((await ask({}, {})).answer, /^Yes\./);
 });

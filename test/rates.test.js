@@ -101,7 +101,7 @@ test("won't call an old value current", async () => {
 test("the endpoint reports a dead source as 503 and says plainly when a rate is unknown", async () => {
   mockFetch({});
   assert.equal((await call(service, get("/v1/rate?rate=SOFR"))).status, 503);
-  const { status, body } = await call(service, get("/v1/rate?rate=student%20loan%20rate"));
+  const { status, body } = await call(service, get("/v1/rate?rate=payday%20loan%20rate"));
   assert.deepEqual([status, body.code, body.in_scope, body.found], [200, "not_covered", false, false]);
 });
 

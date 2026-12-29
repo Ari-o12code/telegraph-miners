@@ -75,11 +75,16 @@ const day = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value ?? "") ? value.slice(0, 
 const localDay = (value) => (Number.isNaN(Date.parse(value ?? "")) ? null : new Date(Date.parse(value) + 12 * 3_600_000 - 1).toISOString().slice(0, 10));
 
 function describe({ lei, entity, registration }) {
-  const active = { ACTIVE: true, INACTIVE: false }[entity.status] ?? null;
+  const events = (entity.eventGroups ?? []).flatMap(({ events: found }) => found ?? []);
+  // A company stays on the register while it is being wound up.
+  const winding = events.find(({ type, status }) => status === "IN_PROGRESS" && /DISSOLUTION|LIQUIDATION|INSOLVENCY/.test(type));
+  const active = winding && entity.status === "ACTIVE" ? false : { ACTIVE: true, INACTIVE: false }[entity.status] ?? null;
+  // A lapsed record says what was true when it was last confirmed.
+  const stale = active && registration?.status === "LAPSED" ? day(registration.nextRenewalDate) : null;
   const name = entity.legalName.name;
-  const ended = (entity.eventGroups ?? []).flatMap(({ events }) => events ?? []).find(({ type, status }) => status === "COMPLETED" && /DISSOLUTION|LIQUIDATION|INSOLVENCY|MERGER/.test(type));
-  const why = active === false ? ended?.type?.toLowerCase().replaceAll("_", " ") ?? entity.expiration?.reason?.toLowerCase().replaceAll("_", " ") : null;
-  const lead = active === null ? "Can't tell" : active ? "Yes" : "No";
+  const ended = events.find(({ type, status }) => status === "COMPLETED" && /DISSOLUTION|LIQUIDATION|INSOLVENCY|MERGER/.test(type));
+  const why = winding ? `${winding.type.toLowerCase().replaceAll("_", " ")} in progress` : active === false ? ended?.type?.toLowerCase().replaceAll("_", " ") ?? entity.expiration?.reason?.toLowerCase().replaceAll("_", " ") : null;
+  const lead = active === null ? "Can't tell" : stale ? "Listed as active, but not confirmed lately" : active ? "Yes" : "No";
   const id = entity.registeredAs ? `registration number ${entity.registeredAs}, ` : "";
   const place = entity.jurisdiction ?? entity.legalAddress?.country ?? null;
   return {
@@ -91,9 +96,10 @@ function describe({ lei, entity, registration }) {
     registered_address: address(entity.legalAddress),
     incorporated: localDay(entity.creationDate),
     lei_status: registration?.status ?? null,
+    confirmed: !stale,
     record_updated: day(registration?.lastUpdateDate),
     source: "GLEIF",
-    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} in the ${place} record (${id}LEI ${lei}), from GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.`,
+    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} in the ${place} record (${id}LEI ${lei}), from GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.${stale ? ` The company's record was due for renewal on ${stale} and has lapsed, so check the national register before you rely on it.` : ""}`,
   };
 }
 
