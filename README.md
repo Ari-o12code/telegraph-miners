@@ -45,7 +45,8 @@ Small services that answer single, checkable questions for the Telegraph network
 | `risk` | `/v1/risk?transaction=` | A risk level and score for a transaction hash or a payment described in words | Public nodes, OFAC's wallet list, the Chainalysis oracle, ScamSniffer, Sourcify, mempool.space, a language model |
 | `uptime` | `/v1/uptime?target=` | Whether a website or server is up, with its status and response time, or an uptime percentage from figures given | The site itself, Cloudflare DNS, Globalping, companies' status pages |
 | `health` | `/v1/health?api=` | Whether an API is healthy, degraded or down, with its status code and latency | The API itself, Cloudflare DNS, Globalping, companies' status pages |
-| `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, DB-IP, MaxMind GeoLite |
+| `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, country.is, DB-IP, MaxMind GeoLite |
+| `filings` | `/v1/filings?entity=&period=` | Regulatory filings of a company, or on a topic, in a period | SEC EDGAR, US Federal Register, openFDA recalls |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

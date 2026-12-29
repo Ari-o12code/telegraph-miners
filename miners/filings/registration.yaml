@@ -1,0 +1,80 @@
+version: "1"
+kind: miner
+slug: plain-regulatory-filings
+protocol: generic
+name: Plain Regulatory Filings
+description: >-
+  How many regulatory filings a company, product or topic has in a period, with their titles and links, newest first. Reads SEC EDGAR for companies, the US Federal Register for rules and notices, and FDA recall reports, and can narrow to one form such as 8-K or 10-K.
+base_url: https://miner-filings.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/filings
+    external_path: /v1/filings
+    method: GET
+    description: The filings of one company or on one topic in a period, newest first.
+    intents: [REGULATORY_FILING_MONITOR_GENERAL]
+    params:
+      query:
+        required:
+          - name: entity
+            type: string
+            intents: ["*"]
+            description: The company, ticker, product or concern to search for, such as Apple Inc.
+        optional:
+          - name: period
+            type: string
+            intents: ["*"]
+            description: The period to search, such as last 12 months, 2026 or since June 2026.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [REGULATORY_FILING_MONITOR_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [entity]
+  properties:
+    entity:
+      type: string
+      description: The company, ticker, product or concern to search for, such as Apple Inc.
+    period:
+      type: string
+      description: The period to search, such as last 12 months, 2026 or since June 2026.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    entity: { type: [string, "null"] }
+    filing_count: { type: [integer, "null"] }
+    filings: { type: [array, "null"], items: { type: string } }
+    urls: { type: [array, "null"], items: { type: string } }
+    period_start: { type: [string, "null"] }
+    period_end: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  REGULATORY_FILING_MONITOR_GENERAL:
+    endpoint: /v1/filings
+    input:
+      entity: { from: entity }
+      period: { from: period }
+      question: { from: question }
+    output:
+      entity: { path: entity }
+      filing_count: { path: filing_count }
+      filings: { path: filings }
+      urls: { path: urls }

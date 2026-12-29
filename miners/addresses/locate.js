@@ -78,10 +78,11 @@ async function locateOne(ip) {
     const why = RESERVED.find(([pattern]) => pattern.test(ip))?.[1] ?? "a reserved address that isn't used on the public internet";
     return { ip, reserved: true, answer: `${ip} has no location: it is ${why}.` };
   }
-  const answers = await askAll(ip);
+  let answers = await askAll(ip);
+  if (!settle(answers).code) answers = await askAll(ip);
   if (!answers.length) throw unavailable("The location databases didn't answer. Try again shortly.");
   const found = settle(answers);
-  if (!found.code) throw notFound(`No database gives a location for ${ip}.`);
+  if (!found.code) throw answers.length > 2 ? notFound(`No database gives a location for ${ip}.`) : unavailable("The location databases didn't answer. Try again shortly.");
   return { ip, found, answers };
 }
 

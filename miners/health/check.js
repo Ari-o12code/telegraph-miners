@@ -63,15 +63,16 @@ export async function checkHealth({ api, question = "" }, now = Date.now()) {
   if (barred) throw badInput(barred);
   const [seen, exists, report] = await Promise.all([probe(url, "application/json, */*;q=0.5"), resolves(url.hostname), page ? readPage(page).catch(() => null) : null]);
   const quiet = seen.status === 0 || seen.status >= 500;
-  const outside = quiet && exists !== false ? (await lookFromOutside("http", url.href))?.filter(({ ok }) => ok) ?? [] : [];
+  // A refusal here can be about Cloudflare's shared addresses, so ask from elsewhere too.
+  const outside = (quiet && exists !== false) || seen.status === 429 ? (await lookFromOutside("http", url.href))?.filter(({ ok }) => ok) ?? [] : [];
   const guessed = exists === false && page && !findTarget(text);
   const code = outside[0]?.status ?? (seen.status || null);
   const ms = outside[0]?.ms ?? seen.ms;
   const own = ownWord(report);
-  let status = guessed ? "healthy" : quiet && !outside.length ? "down" : code === 429 || ms > 5000 ? "degraded" : "healthy";
+  let status = guessed ? "healthy" : quiet && !outside.length ? "down" : ms > 5000 ? "degraded" : "healthy";
   if (own.trouble === "down" || (own.trouble === "degraded" && status === "healthy")) status = own.trouble;
   const healthy = status === "healthy";
-  const meaning = code === 401 || code === 403 ? ", which means it runs and wants a key" : code === 404 ? ", so the server runs but has nothing at that path" : code === 405 || code === 400 || code === 422 ? ", which means it runs and wants a different call" : code === 429 ? ", its rate limit" : "";
+  const meaning = code === 401 || code === 403 ? ", which means it runs and wants a key" : code === 404 ? ", so the server runs but has nothing at that path" : code === 405 || code === 400 || code === 422 ? ", which means it runs and wants a different call" : code === 429 ? ", which means it runs and is limiting how often this check may call" : "";
   const seenLine = guessed ? "" : quiet && !outside.length
     ? ` ${exists === false ? "Its name doesn't exist in DNS" : seen.status === 0 ? (seen.error === "timeout" ? "It gave no answer in time, twice" : "The connection failed, twice") : `It answers with ${statusText(seen.status)}`}, at ${clock(now)}.`
     : ` It answered ${statusText(code)} in ${ms} ms at ${clock(now)}${meaning}.${seen.json && code < 300 ? " The body is valid JSON." : code === 200 && /html/.test(seen.type) ? " The body is a web page, not JSON." : ""}`;

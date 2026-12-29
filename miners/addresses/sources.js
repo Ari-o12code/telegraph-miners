@@ -22,6 +22,7 @@ const SOURCES = [
   { name: "ipwho.is", weight: 1, url: (ip) => `https://ipwho.is/${ip}`, read: (d) => d.success && { code: d.country_code, region: text(d.region), city: text(d.city), ...place(d.latitude, d.longitude), zone: text(d.timezone?.id), asn: autonomous(d.connection?.asn), isp: owner(d.connection?.isp), kind: text(d.connection?.type) } },
   { name: "DB-IP", weight: 1, url: (ip) => `https://free.freeipapi.com/api/json/${ip}`, read: (d) => d.countryCode && d.countryCode !== "-" && { code: d.countryCode, region: text(d.regionName), city: text(d.cityName), ...place(d.latitude, d.longitude), asn: autonomous(d.asn), isp: owner(d.asnOrganization) } },
   { name: "GeoLite", weight: 0.9, url: (ip) => `https://get.geojs.io/v1/ip/geo/${ip}.json`, read: (d) => (d.country_code || d.asn) && { code: d.country_code, region: text(d.region), city: text(d.city), ...(d.city ? place(d.latitude, d.longitude) : { lat: null, lon: null }), zone: text(d.timezone), asn: autonomous(d.asn), isp: owner(d.organization_name) } },
+  { name: "country.is", weight: 0.5, url: (ip) => `https://api.country.is/${ip}`, read: (d) => d.country && { code: d.country, region: null, city: null, lat: null, lon: null } },
 ];
 
 export async function askAll(ip) {
