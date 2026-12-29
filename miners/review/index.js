@@ -1,6 +1,7 @@
 import { TtlCache } from "../../lib/cache.js";
 import { notCovered } from "../../lib/errors.js";
 import { createService } from "../../lib/service.js";
+import { weighAlert } from "./alert.js";
 import { looksLikeCode, reviewCode } from "./code.js";
 import { judgeSecurity } from "./judge.js";
 import { reviewAdvisory, reviewContract, reviewRepository } from "./others.js";
@@ -51,7 +52,7 @@ async function readCode(target, ai) {
   throw notCovered("Send a package with its version, a contract address, a repository, a site address or the code to check.");
 }
 
-export async function review(target, ai) {
+export async function review(target, ai, question = "") {
   const advisories = [...new Set((target.match(ADVISORY) ?? []).map((id) => id.toUpperCase()))].map((id) => (id.startsWith("GHSA") ? `GHSA${id.slice(4).toLowerCase()}` : id));
   const contract = target.match(CONTRACT)?.[0];
   if (contract && !/[;{}]/.test(target)) return cache.get(`contract ${target.toLowerCase()}`, 60 * MINUTE, () => reviewContract(contract, target, ai));
@@ -62,7 +63,7 @@ export async function review(target, ai) {
   }
   const site = repository || BUILD_STEPS.test(target) ? null : parseSite(target);
   const packages = site ? [] : await findPackages(target);
-  if (packages.length > 0) return cache.get(JSON.stringify([packages, advisories[0]]), 60 * MINUTE, () => reviewPackages(packages, advisories[0]?.toUpperCase()));
+  if (packages.length > 0) return cache.get(JSON.stringify([packages, advisories[0]]), 60 * MINUTE, () => reviewPackages(packages, advisories[0]?.toUpperCase())).then((found) => (packages.length === 1 ? weighAlert(found, packages[0], `${target} ${question}`) : found));
   if (site) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
   if (advisories.length > 0 && target.length < 200) return cache.get(advisories[0], 60 * MINUTE, () => reviewAdvisory(advisories[0]));
   return cache.get(`text ${target}`, 60 * MINUTE, () => readCode(target, ai));
@@ -77,6 +78,6 @@ export default createService({
   tellsRefusals: true,
   kinds: { package: /\d+\.\d+/, advisory: /CVE-|GHSA-/i, address: /\b0x[0-9a-f]{40}\b/i, repository: /github\.com|gitlab\.com/i, site: /https?:/i, code: /[{};]|=>|\w\(/, lines: /\n/, sentence: /\?/ },
   routes: {
-    "/v1/review": { reads: "target", params: { target: { required: true, max: 6000, multiline: true } }, handle: ({ target }, env) => review(target, env.AI) },
+    "/v1/review": { reads: "target", params: { target: { required: true, max: 6000, multiline: true } }, handle: ({ target, question }, env) => review(target, env.AI, question) },
   },
 });

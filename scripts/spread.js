@@ -538,6 +538,15 @@ export const FRESH = [
     ["answers", "answer", { question: "Give one argument for and one against remote work." }, /commut|flexib|isolat|collab/i],
   ].map(([miner, path, params, pattern]) => [miner, `/v1/${path}`, params, "answer", (answer) => pattern.test(answer)]),
   ...[
+    ["supply", "supply", { token: "PEPE on Ethereum", question: "How many PEPE sit in the 0x000000000000000000000000000000000000dEaD burn address, and are they still part of the total supply?" }, /burn address 0x\.\.\.dEaD holds [\d,.]+ PEPE, .*still counts them/],
+    ["supply", "supply", { token: "SHIB", question: "What share of SHIB has been burned to the dead address?" }, /holds [\d,.]+ SHIB .*% of the supply/],
+    ["filings", "filings", { entity: "Costco Wholesale Corp", period: "year to 3 November 2026", question: "On what date was the most recent one filed, up to 3 November 2026?" }, /^The latest was filed on 2026-(?:10|11)-\d\d/],
+    ["filings", "filings", { entity: "Ford Motor Co", period: "six months to 30 June 2026" }, /has made \d+ filings/],
+    ["review", "review", { target: "jinja2==2.11.2", question: "Scanner alert: ReDoS in urlize (jinja2) on jinja2==2.11.2 in a nightly cron job. The advisory lists affected versions below 2.11.3. True positive or not?" }, /^Yes, the alert is valid/],
+    ["review", "review", { target: "pillow==10.4.0", question: "Dependabot flags a libwebp heap overflow on pillow==10.4.0 in a web API. According to the advisory, affected versions: before 10.0.1. Is the alert valid?" }, /^No, the alert is not valid/],
+    ["review", "review", { target: "axios 1.6.0", question: "Snyk reports CSRF token leakage in axios 1.6.0, affected from 0.8.1 up to but not including 1.6.0. Can we dismiss it?" }, /^No, the alert is not valid/],
+  ].map(([miner, path, params, pattern]) => [miner, `/v1/${path}`, params, "answer", (answer) => pattern.test(answer)]),
+  ...[
     ["Does drinking coffee raise or lower the risk of type 2 diabetes?", /lower|reduc|decreas/i], ["What does the evidence say about cash transfers and school attendance?", /increas|improv|rais/i], ["Do bed nets treated with insecticide reduce child deaths from malaria?", /reduc|fewer|lower/i],
     ["How effective is spaced repetition compared with cramming for long-term memory?", /better|more effective|superior|improv/i], ["What causes coral bleaching?", /heat|warm|temperature/i], ["Is there evidence that four-day working weeks change productivity?", /productiv/i],
     ["What are the main limits of perovskite solar cells?", /stab|degrad|lead/i], ["Why do honeybee colonies collapse?", /varroa|mite|pesticid/i], ["How do transformer models handle long inputs, and what does it cost?", /quadratic|attention/i], ["What is the difference between a cohort study and a case-control study?", /outcome|exposure/i],
