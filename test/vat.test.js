@@ -21,7 +21,7 @@ test("reports the register's verdict, holder and any name mismatch", async () =>
   assert.equal(calls[0].pathname, "/taxation_customs/vies/rest-api/ms/FR/vat/27552032534");
   const other = await checkVat({ vendor: "Another Firm", vat_number: "FR27552032534" });
   assert.deepEqual([other.valid, other.name_matches], [true, false]);
-  assert.match(other.answer, /^Yes\..*doesn't look like Another Firm/);
+  assert.match(other.answer, /^FR27552032534 is a valid VAT number in France, but it is registered to EXEMPLE SA, which doesn't look like Another Firm/);
   mock.restoreAll();
   vies({ isValid: false, userError: "INVALID", name: "---", address: "---" });
   const bad = await checkVat({ vendor: "Exemple", vat_number: "IT00000000000" });

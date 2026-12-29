@@ -64,9 +64,11 @@ export async function checkVat({ vendor, vat_number }) {
   const { data, verdict } = await whenFree(() => askVies(code, number), [1500, 4000, 10_000]);
   const name = verdict ? shown(data.name) : null;
   const matches = verdict ? sameName(vendor, name) : null;
-  const holder = !verdict ? "" : name === null ? ` ${place(code)} doesn't share the holder's name.` : ` It is registered to ${name}${matches === false ? `, which doesn't look like ${vendor.slice(0, 80)}` : ""}.`;
+  const holder = !verdict ? "" : name === null ? ` ${place(code)} doesn't share the holder's name.` : ` It is registered to ${name}.`;
+  const plain = `${verdict ? "Yes" : "No"}. ${full} is ${verdict ? "" : "not "}a valid VAT number in ${place(code)}, from the EU's VIES service.${holder}`;
   return {
     ...result, valid: verdict, registered_name: name, registered_address: verdict ? shown(data.address) : null, name_matches: matches, source: "EU VIES", checked_at: new Date().toISOString(),
-    answer: `${verdict ? "Yes" : "No"}. ${full} is ${verdict ? "" : "not "}a valid VAT number in ${place(code)}, from the EU's VIES service.${holder}`,
+    // A valid number held by another firm is no yes for this vendor.
+    answer: matches === false ? `${full} is a valid VAT number in ${place(code)}, but it is registered to ${name}, which doesn't look like ${vendor.slice(0, 80)}, from the EU's VIES service.` : plain,
   };
 }

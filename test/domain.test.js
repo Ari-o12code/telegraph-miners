@@ -104,13 +104,29 @@ test("lookup_ok follows the DNS status of the record asked for", async () => {
   });
   const ok = await checkEmail("gmail.com", "MX");
   assert.equal(ok.lookup_ok, true);
-  assert.equal(ok.answer, "Yes. The MX lookup for gmail.com succeeded (NOERROR) with 1 record. SPF: set by another domain. DMARC: p=none.");
+  assert.equal(ok.answer, 'The MX lookup for gmail.com succeeded (NOERROR) with 1 record. gmail.com does not block forged senders: its DMARC policy is "none", which only reports them, and its SPF record is set by another domain.');
   const gone = await checkEmail("nope.invalid", "MX");
   assert.equal(gone.lookup_ok, false);
-  assert.match(gone.answer, /^No\. .*NXDOMAIN/);
+  assert.match(gone.answer, /^The MX lookup for nope\.invalid failed with NXDOMAIN\. nope\.invalid does not exist/);
   assert.equal((await checkEmail("broken.com", "MX")).lookup_ok, false);
   assert.equal((await checkEmail("gmail.com", "DMARC")).looked_up, "_dmarc.gmail.com");
   assert.equal((await checkEmail("gmail.com", "spf record")).record_type, "TXT");
+});
+
+test("says whether forged mail is stopped, and never opens with yes for a lookup that found nothing", async () => {
+  both({
+    "strong.com TXT": { records: ['"v=spf1 include:x.com ~all"'] }, "_dmarc.strong.com TXT": { records: ['"v=DMARC1; p=quarantine; sp=reject"'] },
+    "half.com TXT": { records: ['"v=spf1 -all"'] },
+    "twice.com TXT": { records: ['"v=spf1 -all"', '"v=spf1 ~all"'] }, "_dmarc.twice.com TXT": { records: ['"v=DMARC1; p=reject"', '"v=DMARC1; p=none"'] },
+  });
+  const said = async (domain, type) => (await checkEmail(domain, type)).answer;
+  assert.equal(await said("bare.com", "TXT"), "bare.com is not protected against forged senders: it has no SPF record and no DMARC record. The TXT lookup for bare.com succeeded (NOERROR) with 0 records.");
+  assert.match(await said("bare.com", "DMARC"), /^bare\.com is not protected/);
+  assert.match(await said("bare.com", "MX"), /^The MX lookup for bare\.com succeeded \(NOERROR\) with 0 records\. bare\.com is not protected/);
+  assert.match(await said("strong.com", "SPF"), /^strong\.com is protected against forged senders: its DMARC policy tells receivers to quarantine mail that fails, and its SPF record is set to soft fail\./);
+  assert.match(await said("mail.strong.com", "TXT"), /^mail\.strong\.com is protected against forged senders: the DMARC policy of strong\.com tells receivers to reject/);
+  assert.match(await said("half.com", "TXT"), /^half\.com is only partly protected.*no DMARC record, and its SPF record is strict\./);
+  assert.match(await said("twice.com", "TXT"), /^twice\.com is not protected by DMARC: its record is invalid.*its SPF record is invalid/);
 });
 
 const socket = (opened) => ({ opened, closed: new Promise(() => {}), close: async () => {} });
