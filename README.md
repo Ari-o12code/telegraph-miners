@@ -52,6 +52,11 @@ Small services that answer single, checkable questions for the Telegraph network
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
+| `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
+| `answers` | `/v1/answer?question=` | An answer to a question, with the facts behind it | Wikipedia, a language model |
+| `documents` | `/v1/document?document=` | Whether a document looks authentic, with the evidence | A language model |
+| `audit` | `/v1/audit?contract=` | The weaknesses in a smart contract, with fixes | Sourcify, pattern checks, a language model |
+| `keywords` | `/v1/keywords?text=` | The keywords of a text | A language model, with word statistics behind it |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

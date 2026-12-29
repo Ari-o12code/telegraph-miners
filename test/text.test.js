@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { reply } from "../miners/answers/reply.js";
+import { findWeaknesses, ownerPowers } from "../miners/audit/patterns.js";
+import { audit } from "../miners/audit/review.js";
+import { checkDocument } from "../miners/documents/check.js";
+import { proofread } from "../miners/grammar/proofread.js";
+import { byRules, extract, wanted } from "../miners/keywords/extract.js";
+import { json, mockFetch } from "./helpers.js";
+
+const says = (said) => ({ run: mock.fn(async () => ({ response: JSON.stringify(said) })) });
+const out = { run: async () => { throw new Error("no allowance left"); } };
+afterEach(() => mock.restoreAll());
+
+const BANK = `pragma solidity ^0.8.0; contract Bank { mapping(address => uint) balances;
+  function deposit() external payable { balances[msg.sender] += msg.value; }
+  function withdraw() external { uint a = balances[msg.sender]; (bool ok,) = msg.sender.call{value: a}(""); require(ok); balances[msg.sender] = 0; } }`;
+
+test("finds weaknesses in contract source and leaves guarded code alone", () => {
+  const titles = (code) => findWeaknesses(code).map(({ title }) => title);
+  assert.deepEqual(titles(BANK), ["reentrancy: money is sent before the balance is updated"]);
+  assert.deepEqual(titles(BANK.replace("function withdraw() external", "function withdraw() external nonReentrant")), []);
+  const token = (guard) => `pragma solidity ^0.8.20; contract T { function mint(address to, uint n) external ${guard} { _mint(to, n); } }`;
+  assert.deepEqual([titles(token("")), titles(token("onlyOwner"))], [["anyone can mint tokens"], []]);
+  assert.deepEqual(titles("pragma solidity ^0.6.0; contract W { address owner; function go() public { require(tx.origin == owner); } }"), ["access check by tx.origin"]);
+  assert.deepEqual(titles("pragma solidity 0.8.19; contract L { function pick() external view returns (uint) { return uint(keccak256(abi.encode(block.timestamp))) % 9; } function winner() internal {} }"), []);
+  assert.deepEqual(ownerPowers(token("onlyOwner")), ["mint"]);
+});
+
+test("audits with the model, and by patterns without it", async () => {
+  const found = await audit({ contract: BANK }, says({ findings: [{ severity: "critical", title: "Reentrancy in withdraw", fix: "Set the balance to zero before the call." }], risk: "low", summary: "It isn't safe: the funds can be drained." }));
+  assert.deepEqual([found.risk_level, found.vulnerability_count, found.safe], ["critical", 1, false]);
+  assert.match(found.answer, /^Critical risk, with 1 finding\. It isn't safe/);
+  const plain = await audit({ contract: BANK }, out);
+  assert.deepEqual([plain.risk_level, plain.judged_by], ["critical", "pattern checks"]);
+});
+
+test("reads the code behind a proxy", async () => {
+  const front = `0x${"a".repeat(40)}`;
+  const back = `0x${"b".repeat(40)}`;
+  mockFetch({ "sourcify.dev": (url) => json(String(url).includes(back) ? { compilation: { name: "Vault" }, sources: { "Vault.sol": { content: BANK } } } : { compilation: { name: "Proxy" }, sources: { "Proxy.sol": { content: "contract Proxy {}" } }, proxyResolution: { isProxy: true, implementations: [{ address: back }] } }) });
+  const found = await audit({ contract: `Audit ${front} on Base` }, out);
+  assert.match(found.answer, /^Vault at 0xa+ on Base: Critical risk, with 1 finding\..*It is a proxy/);
+});
+
+test("takes keywords by statistics when the model is out, and as many as asked", async () => {
+  assert.deepEqual([wanted("Extract the top five keywords"), wanted("give me 7 key phrases"), wanted("keywords please")], [5, 7, null]);
+  const text = "Extract keywords: Solar panels convert sunlight into electricity. Modern solar panels use silicon cells, and silicon cells lose power in heat.";
+  assert.ok(byRules(text).some((term) => term.includes("solar panels")));
+  assert.equal((await extract({ text, question: `Give 3 keywords. ${text}` }, out)).keywords.length, 3);
+  assert.match((await extract({ text }, says({ keywords: ["solar panels", "Solar panels", "silicon cells"], topic: "Solar power" }))).answer, /^Keywords: Solar panels, silicon cells\./);
+});
+
+test("lists corrections, or says the text is right", async () => {
+  const fixed = await proofread({ text: "She dont like it" }, says({ original: "She dont like it", corrected: "She doesn't like it.", changes: [{ from: "dont", to: "doesn't", why: "agreement" }], language: "English" }));
+  assert.match(fixed.answer, /^Corrected: She doesn't like it\. 1 correction: "dont" to "doesn't" \(agreement\)\.$/);
+  const right = await proofread({ text: "She likes it." }, says({ original: "She likes it.", corrected: "She likes it.", changes: [] }));
+  assert.deepEqual([right.has_errors, right.error_count], [false, 0]);
+});
+
+test("gives a document verdict with evidence", async () => {
+  const found = await checkDocument({ document: "Birth certificate dated 30 February 1999" }, says({ verdict: "forged", confidence: 0.9, evidence: ["30 February does not exist"], reason: "The date can't exist.", next: "Ask the registry." }));
+  assert.deepEqual([found.authentic, found.verdict], [false, "forged"]);
+  assert.match(found.answer, /^No, it is not authentic\. It appears forged\. The date can't exist\. Evidence: 30 February does not exist\./);
+});
+
+test("answers with notes from the encyclopedia, and credits only those it used", async () => {
+  mockFetch({ "en.wikipedia.org": () => json({ query: { pages: { 1: { index: 1, title: "Things Fall Apart", extract: "Things Fall Apart is a 1958 novel by the Nigerian author Chinua Achebe." }, 2: { index: 2, title: "Fall", extract: "Autumn, also known as fall, is one of the four seasons of the year." } } } }) });
+  const ai = says({ answer: "Chinua Achebe wrote it, in 1958.", short: "Chinua Achebe", confidence: 0.98, used: ["Things Fall Apart"] });
+  const found = await reply({ question: "Who wrote Things Fall Apart?" }, ai);
+  assert.deepEqual([found.short_answer, found.sources], ["Chinua Achebe", ["Wikipedia: Things Fall Apart"]]);
+  assert.match(ai.run.mock.calls[0].arguments[1].messages[1].content, /Looked up in Wikipedia: Things Fall Apart: /);
+});

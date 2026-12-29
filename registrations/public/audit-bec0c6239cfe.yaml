@@ -1,0 +1,73 @@
+version: "1"
+kind: miner
+slug: plain-contract-audit
+protocol: generic
+name: Plain Contract Audit
+description: >-
+  The weaknesses in a smart contract, worst first, with a fix for each and an overall risk level. Reads pasted Solidity or Vyper, or the published source of an address on Ethereum and eight other chains, and follows a proxy to the code behind it.
+base_url: https://miner-audit.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/audit
+    external_path: /v1/audit
+    method: GET
+    description: The risk level and findings for one smart contract, with fixes.
+    intents: [SMART_CONTRACT_AUDIT_GENERAL]
+    params:
+      query:
+        required:
+          - name: contract
+            type: string
+            intents: ["*"]
+            description: The contract's address and chain, or its full source code.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SMART_CONTRACT_AUDIT_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [contract]
+  properties:
+    contract:
+      type: string
+      description: The contract's address and chain, or its full source code.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    risk_level: { type: [string, "null"] }
+    safe: { type: [boolean, "null"] }
+    vulnerability_count: { type: [integer, "null"] }
+    findings: { type: [array, "null"], items: { type: string } }
+    fixes: { type: [array, "null"], items: { type: string } }
+    owner_powers: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SMART_CONTRACT_AUDIT_GENERAL:
+    endpoint: /v1/audit
+    input:
+      contract: { from: contract }
+      question: { from: question }
+    output:
+      risk_level: { path: risk_level }
+      vulnerability_count: { path: vulnerability_count }
+      findings: { path: findings }
+      fixes: { path: fixes }

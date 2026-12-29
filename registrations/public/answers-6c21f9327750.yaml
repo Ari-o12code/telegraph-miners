@@ -1,0 +1,60 @@
+version: "1"
+kind: miner
+slug: plain-question-answers
+protocol: generic
+name: Plain Question Answers
+description: >-
+  A short, direct answer to a question, with the answer in the first sentence and the facts behind it. Checks names, dates and figures against Wikipedia, and answers from a passage when one is given.
+base_url: https://miner-answers.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/answer
+    external_path: /v1/answer
+    method: GET
+    description: The answer to one question, with the facts behind it.
+    intents: [QUESTION_ANSWERING_GENERAL]
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question, with any passage or context that goes with it, word for word.
+semantics:
+  supported_intents: [QUESTION_ANSWERING_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: The complete question, with any passage or context that goes with it, word for word.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    short_answer: { type: [string, "null"] }
+    confidence: { type: [number, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  QUESTION_ANSWERING_GENERAL:
+    endpoint: /v1/answer
+    input:
+      question: { from: question }
+    output:
+      short_answer: { path: short_answer }
+      confidence: { path: confidence }
+      sources: { path: sources }

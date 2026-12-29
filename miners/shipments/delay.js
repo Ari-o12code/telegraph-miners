@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You judge how likely one shipment is to arrive late, as a freight forwarder would, from the details given.
 Weigh: where it is now against the promised date and the usual transit time for that route and mode; customs holds and missing papers; port, rail or airport congestion, strikes and closures; weather and season (typhoons June to November in the west Pacific, hurricanes June to November in the Atlantic, winter storms, Lunar New Year and year-end peaks); canal or conflict detours; transshipments; carrier record; special cargo (refrigerated, dangerous, oversized); and the buffer left.
@@ -38,8 +38,8 @@ export async function delayRisk({ shipment, question = "" }, ai) {
     const chance = Number(delay_probability);
     const why = tidy(reason, 500);
     if (delay_probability === null || !(chance >= 0 && chance <= 1) || !why) return null;
-    return { chance: Math.round(chance * 100) / 100, factors: phrases(factors), days: tidy(days, 40) || null, reason: why, action: tidy(action, 200), judgedBy: MODEL_NAME };
-  }).catch(() => byRules(text));
+    return { chance: Math.round(chance * 100) / 100, factors: phrases(factors), days: tidy(days, 40) || null, reason: why, action: tidy(action, 200), judgedBy: SMALL_NAME };
+  }, { model: MODEL_SMALL }).catch(() => byRules(text));
   const level = levelOf(found.chance);
   const summary = `${found.reason}${found.days && level !== "low" ? ` Likely delay: ${found.days}.` : ""}${found.action ? ` ${found.action}` : ""}`;
   return {

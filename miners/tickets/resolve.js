@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You resolve one customer support ticket, as the best agent on the team would.
 - Find what the customer needs, the most likely cause, and the fix. Use policies, order facts and product details only when the ticket gives them. Never invent a policy, a refund, a date, a link or a phone number: where one is needed, say who must check it.
@@ -32,8 +32,8 @@ export async function resolveTicket({ ticket, question = "" }, ai) {
     const said = tidy(resolution, 900);
     const list = phrases(steps, 6, 200);
     if (typeof resolved !== "boolean" || !said || !list.length) return null;
-    return { resolved, resolution: said, steps: list, escalate: tidy(escalate, 80) || null, category: tidy(category, 40).toLowerCase() || "general", priority: ["low", "normal", "high", "urgent"].includes(priority) ? priority : "normal", brief: tidy(brief, 80) || said.slice(0, 80), judgedBy: MODEL_NAME };
-  }).catch(() => byRules(text));
+    return { resolved, resolution: said, steps: list, escalate: tidy(escalate, 80) || null, category: tidy(category, 40).toLowerCase() || "general", priority: ["low", "normal", "high", "urgent"].includes(priority) ? priority : "normal", brief: tidy(brief, 80) || said.slice(0, 80), judgedBy: SMALL_NAME };
+  }, { model: MODEL_SMALL }).catch(() => byRules(text));
   const { judgedBy, ...rest } = found;
   return {
     ...rest, sources: ["the ticket's own text"], judged_by: judgedBy,

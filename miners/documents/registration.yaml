@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-document-check
+protocol: generic
+name: Plain Document Check
+description: >-
+  Whether a document looks authentic, suspicious or forged, with the evidence. Reads its text or description, and checks its dates, sums, issuer, numbers, format, marks and wording against each other and against what is possible.
+base_url: https://miner-documents.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/document
+    external_path: /v1/document
+    method: GET
+    description: The authenticity verdict on one document, with the evidence.
+    intents: [DOCUMENT_AUTHENTICITY_GENERAL]
+    params:
+      query:
+        required:
+          - name: document
+            type: string
+            intents: ["*"]
+            description: The document's full text, or a description with its issuer, dates, numbers, seals, signatures and anything odd about it.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [DOCUMENT_AUTHENTICITY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [document]
+  properties:
+    document:
+      type: string
+      description: The document's full text, or a description with its issuer, dates, numbers, seals, signatures and anything odd about it.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    document: { type: [string, "null"] }
+    authentic: { type: [boolean, "null"] }
+    verdict: { type: [string, "null"] }
+    confidence: { type: [number, "null"] }
+    evidence: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  DOCUMENT_AUTHENTICITY_GENERAL:
+    endpoint: /v1/document
+    input:
+      document: { from: document }
+      question: { from: question }
+    output:
+      document: { path: document }
+      authentic: { path: authentic }
+      verdict: { path: verdict }
+      evidence: { path: evidence }

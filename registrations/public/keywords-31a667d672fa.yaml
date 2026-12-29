@@ -1,0 +1,68 @@
+version: "1"
+kind: miner
+slug: plain-keywords
+protocol: generic
+name: Plain Keywords
+description: >-
+  The keywords and key phrases of a text, the most important first, in the text's own words. Keeps names and multi-word terms whole, and gives as many as the request asks for.
+base_url: https://miner-keywords.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/keywords
+    external_path: /v1/keywords
+    method: GET
+    description: The keywords of one text, most important first.
+    intents: [KEYWORD_EXTRACTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: ["*"]
+            description: The text to take keywords from, word for word.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [KEYWORD_EXTRACTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: The text to take keywords from, word for word.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    keywords: { type: [array, "null"], items: { type: string } }
+    topic: { type: [string, "null"] }
+    keyword_count: { type: [integer, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  KEYWORD_EXTRACTION_GENERAL:
+    endpoint: /v1/keywords
+    input:
+      text: { from: text }
+      question: { from: question }
+    output:
+      keywords: { path: keywords }
+      topic: { path: topic }

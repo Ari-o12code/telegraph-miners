@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-proofreader
+protocol: generic
+name: Plain Proofreader
+description: >-
+  The corrected version of a text, with every spelling, grammar and punctuation correction listed and explained. Keeps the writer's words, tone and dialect, and says so when nothing is wrong.
+base_url: https://miner-grammar.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/proofread
+    external_path: /v1/proofread
+    method: GET
+    description: The corrected text, with each correction and its reason.
+    intents: [GRAMMAR_SPELL_CHECK_GENERAL]
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: ["*"]
+            description: The text to proofread, word for word.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [GRAMMAR_SPELL_CHECK_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: The text to proofread, word for word.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    has_errors: { type: [boolean, "null"] }
+    error_count: { type: [integer, "null"] }
+    corrected_text: { type: [string, "null"] }
+    corrections: { type: [array, "null"], items: { type: string } }
+    language: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  GRAMMAR_SPELL_CHECK_GENERAL:
+    endpoint: /v1/proofread
+    input:
+      text: { from: text }
+      question: { from: question }
+    output:
+      has_errors: { path: has_errors }
+      error_count: { path: error_count }
+      corrected_text: { path: corrected_text }
+      corrections: { path: corrections }
