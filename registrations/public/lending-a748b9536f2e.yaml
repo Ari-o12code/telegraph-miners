@@ -4,7 +4,7 @@ slug: plain-lending-rates
 protocol: generic
 name: Plain Lending Rates
 description: >-
-  The yearly supply or staking yield for one asset on one project and chain, in basis points. It covers pools of $400,000 or more on DefiLlama, such as Aave, Morpho, Compound, Sky, Spark, Kamino, Lido and Ethena.
+  The yearly supply or staking yield for one asset on one project and chain, in basis points. It covers pools of $400,000 or more on DefiLlama, such as those of Aave, Morpho, Compound, Sky, Spark, Kamino, Lido and Ethena.
 base_url: https://miner-lending.plain-checks.workers.dev
 auth:
   type: none

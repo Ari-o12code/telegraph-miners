@@ -15,9 +15,10 @@ export const fileName = (miner, bytes) => `${miner}-${sha256(bytes).slice(0, 12)
 export const current = (miner) => readFileSync(new URL(`miners/${miner}/registration.yaml`, root));
 export const published = () => readdirSync(folder).filter((name) => name.endsWith(".yaml")).map((name) => ({ name, url: `${HOST}/${name}`, hash: sha256(readFileSync(new URL(name, folder))) }));
 
+// A new file asked for too early leaves a 404 in the edge cache, so ask under throwaway names until it is there.
 export async function serves({ url, hash }, { tries = 10, pause = 3000 } = {}) {
   for (let i = 0; i < tries; i += 1) {
-    const bytes = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) }).then((response) => (response.ok ? response.arrayBuffer() : null)).catch(() => null);
+    const bytes = await fetch(`${url}?at=${Date.now()}`, { redirect: "error", signal: AbortSignal.timeout(10_000) }).then((response) => (response.ok ? response.arrayBuffer() : null)).catch(() => null);
     if (bytes && sha256(Buffer.from(bytes)) === hash) return true;
     await new Promise((resolve) => setTimeout(resolve, pause));
   }
