@@ -29,7 +29,7 @@ test("reads heights as people write them", () => {
 test("answers from mempool.space, and from blockstream.info when that fails", async () => {
   mockFetch(mempool());
   const first = await hashpriceAt(800000);
-  assert.deepEqual([first.source, first.block_height, first.subsidy_sats, first.fees_sats], ["mempool.space", 800000, 625000000, 13687680]);
+  assert.deepEqual([first.source, first.block_height, first.reward_sats, first.fees_sats], ["mempool.space", 800000, 638687680, 13687680]);
   assert.equal(first.hashprice_sats_per_ph_day, Number(hashprice(638687680, 53911173001054.59).toFixed(6)));
   mock.restoreAll();
   mockFetch(blockstream);
@@ -55,4 +55,11 @@ test("asks blockstream.info as well when mempool.space is slow", async () => {
   const never = () => new Promise(() => {});
   mockFetch({ ...blockstream, "mempool.space": never });
   assert.equal((await hashpriceAt(800000, 5)).source, "blockstream.info");
+});
+
+test("leads with the figure, its unit and the block", async () => {
+  mockFetch(mempool());
+  const { body } = await call(service, get("/v1/hashprice?block_height=800000"));
+  assert.equal(Object.keys(body)[0], "answer");
+  assert.match(body.answer, /^Bitcoin's hashprice at block 800000 is \d+\.\d\d sats per PH\/s per day\./);
 });

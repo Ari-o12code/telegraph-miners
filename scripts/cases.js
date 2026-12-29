@@ -26,7 +26,7 @@ export const CASES = [
   ["economy", "/v1/indicator", { indicator: "unemployment rate", country: "Türkiye", year: "2022" }, "rate_pct", between(8, 13)],
   ["mining", "/v1/hashprice", { block_height: "840000" }, "reward_sats", between(3_125_000_001, 5_000_000_000)],
   ["mining", "/v1/hashprice", { block_height: "630000" }, "hashprice_sats_per_ph_day", near(894318.07, 0.01)],
-  ["mining", "/v1/hashprice", { block_height: "100000" }, "subsidy_sats", is(5_000_000_000)],
+  ["mining", "/v1/hashprice", { block_height: "100000" }, "reward_sats", between(5_000_000_000, 5_100_000_000)],
   ["mining", "/v1/hashprice", { block_height: "99999999" }, 404],
   ["company", "/v1/company", { company: "Tesco PLC", jurisdiction: "United Kingdom" }, "active", is(true)],
   ["company", "/v1/company", { company: "Tesco Treasury Services PLC", jurisdiction: "GB" }, "active", is(false)],

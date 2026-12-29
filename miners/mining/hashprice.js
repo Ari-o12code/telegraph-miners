@@ -36,7 +36,7 @@ function checked({ id, height, difficulty, timestamp, reward }, wanted, source) 
   const subsidy = subsidyAt(wanted);
   const sound = height === wanted && HASH.test(id ?? "") && difficulty >= 1 && Number.isInteger(timestamp) && Number.isInteger(reward) && reward > 0;
   if (!sound) throw unavailable(`${source} sent an answer I can't trust, so I won't use it.`);
-  return { hash: id, difficulty, timestamp, reward, subsidy, source };
+  return { difficulty, timestamp, reward, subsidy, source };
 }
 
 async function hashAt(host, name, height) {
@@ -78,22 +78,20 @@ function findBlock(height, headStart) {
 export async function hashpriceAt(height, headStart = HEAD_START_MS) {
   const block = await findBlock(height, headStart);
   if (!block) throw notFound(`Bitcoin has no block ${height} yet.`);
-  const { hash, difficulty, timestamp, reward, subsidy, source } = block;
+  const { difficulty, timestamp, reward, subsidy, source } = block;
   const price = Number(hashprice(reward, difficulty).toFixed(6));
   const hashrate = Number(((difficulty * HASHES_PER_DIFFICULTY) / 600 / 1e18).toFixed(6));
+  const fees = Math.max(0, reward - subsidy);
   return {
+    answer: `Bitcoin's hashprice at block ${height} is ${price.toFixed(2)} sats per PH/s per day. The block paid ${reward} sats, made up of a ${subsidy} sat subsidy and ${fees} sats in fees, at a difficulty of ${difficulty}.`,
     hashprice_sats_per_ph_day: price,
     unit: "sats per PH/s per day",
-    hashprice_subsidy_only: Number(hashprice(subsidy, difficulty).toFixed(6)),
     block_height: height,
-    block_hash: hash,
+    hashrate_eh_s: hashrate,
     block_time: new Date(timestamp * 1000).toISOString(),
     difficulty,
-    hashrate_eh_s: hashrate,
     reward_sats: reward,
-    subsidy_sats: subsidy,
-    fees_sats: Math.max(0, reward - subsidy),
+    fees_sats: fees,
     source,
-    answer: `${price.toFixed(2)} sats per PH/s per day. At Bitcoin block ${height}, difficulty was ${difficulty} and the block paid ${reward} sats, of which ${Math.max(0, reward - subsidy)} were fees. That implies about ${hashrate.toPrecision(4)} EH/s across the network.`,
   };
 }

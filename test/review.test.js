@@ -191,7 +191,7 @@ test("reads lists, latest versions, contracts, repositories and lone advisories"
     "api.securityscorecards.dev": () => json({ date: "2026-12-20", score: 5.1, checks: [{ name: "Vulnerabilities", score: 0, reason: "7 existing vulnerabilities detected" }, { name: "Dangerous-Workflow", score: 10, reason: "none" }] }),
   });
   const ask = async (target) => (await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`))).body;
-  assert.deepEqual(Object.values(await ask("django==2.2.0\nrequests==2.19.0")).slice(0, 3), ["packages", "Insecure", 2]);
+  assert.deepEqual(Object.values(await ask("django==2.2.0\nrequests==2.19.0")).slice(1, 4), ["packages", "Insecure", 2]);
   assert.match((await ask("Is the lodash package on npm safe to use?")).summary, /lodash 4\.17\.21/);
   assert.match((await ask("lodash 4.17.15 has any known holes?")).summary, /lodash 4\.17\.15 \(npm\)/);
   const contract = await ask(`0x${"a".repeat(40)}`);
