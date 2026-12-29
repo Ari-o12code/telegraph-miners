@@ -53,10 +53,10 @@ test("reports a match with the list, entry and date, and never says who it is", 
   const found = await ask("Is Boris Testovich on the OFAC list?");
   assert.deepEqual([found.matched, found.name, found.match_score], [true, "Boris Testovich", 1]);
   assert.deepEqual(found.lists.toSorted(), ["EU Consolidated Financial Sanctions List", "UK Sanctions List", "US OFAC SDN List"]);
-  assert.match(found.answer, /^Name match found for "Boris Testovich", score 1 of 1, on /);
+  assert.match(found.answer, /^Yes, a close name match\. "Boris Testovich" matches 3 sanctions lists\. US OFAC SDN List: /);
   assert.match(found.answer, /No match on the UN or Canadian lists\./);
   assert.match(found.answer, /US OFAC SDN List: TESTOVICH, Boris Ivanovich/);
-  assert.match(found.answer, /UK Sanctions List: TESTOVICH, Boris \(Test, born 1952, designated 25 Feb 2022\)/);
+  assert.match(found.answer, /UK Sanctions List: TESTOVICH, Boris \(Test, born 1952, designated 25 Feb 2022, match confidence 100%\)/);
   assert.match(found.answer, /A name match alone doesn't show that it is the same person/);
   assert.deepEqual(found.matches.map(({ date, date_is }) => [date, date_is]), [["2026-12-18", "list published"], ["2026-12-16", "list published"], ["2022-02-25", "designated"]]);
   assert.deepEqual((await ask("The Sample Front")).lists.toSorted(), ["UK Sanctions List", "UN Security Council Consolidated List"]);
@@ -70,7 +70,7 @@ test("no match never reads as a clean bill", async () => {
   for (const name of ["Maria Testovich", "Boris Smith", "Jane Doe", "Acme Bakery of Nowhere", "Testovich", "Trading"]) {
     const found = await ask(name);
     assert.deepEqual([found.matched, found.matches, found.lists], [false, [], []], name);
-    assert.match(found.answer, /^No name match found for .* doesn't prove that a person or company is clear\.$/);
+    assert.match(found.answer, /^No match\. .* doesn't prove that a person or company is clear\.$/);
   }
   assert.match((await ask("Testovich")).answer, /part of 3 longer listed names, such as .*TESTOVICH.*give the full name/);
 });
@@ -78,11 +78,19 @@ test("no match never reads as a clean bill", async () => {
 test("says a close spelling is close, and names the nearest entry when it isn't enough", async () => {
   const close = await ask("Boris Testovitch Ivanovic");
   assert.equal(close.matched, true);
-  assert.match((await ask("Musted Handels")).answer, /^Close name match found for "Musted Handels", score 0\.\d+ of 1, on the EU Consolidated/);
-  assert.match((await ask("Boris Testovich, born 7 March 1980")).answer, /You gave 1980 as the birth year, and the first entry says 1952\./);
+  assert.match((await ask("Musted Handels")).answer, /^Yes, a close name match\. "Musted Handels" matches 1 sanctions list\. EU Consolidated .*match confidence 95%/);
+  assert.match((await ask("Boris Testovich, born 7 March 1980")).answer, /You gave 1980 as the birth year, but the first entry says 1952, so it may be someone else\./);
   const far = await ask("Boris Testovich Petrov Junior");
   assert.equal(far.matched, false);
-  assert.match(far.answer, /The closest entries are on the .*, score 0\.\d+ of 1/);
+  assert.match(far.answer, /The closest listed name is on the .*, with 6\d% similarity, which is below the 85% needed/);
+});
+
+test("reads the lists and birth year from the whole question", async () => {
+  const whole = (name, question) => screen({ name, question }, lists());
+  assert.match((await whole("Boris Testovich", "Screen Boris Testovich, DOB 1952, against the UK and EU lists")).answer, /lists\. UK Sanctions.*EU Cons.*US OFAC.*The birth year you gave, 1952, agrees/);
+  assert.match((await whole("Jane Doe", "Is Jane Doe on the OFAC SDN or EU lists?")).answer, /^No match\. "Jane Doe" is not on the US OFAC or EU sanctions lists you asked about, or on the UN, UK or Canadian lists/);
+  assert.match((await whole("Muster Handels", "Is Muster Handels on the OFAC list?")).answer, /^No match on the US OFAC list you asked about, but "Muster Handels" has an exact name match on 1 sanctions list\. EU/);
+  assert.match((await whole("Jane Doe", "please tell us about Jane Doe")).answer, /is not on the US OFAC, UN, EU, UK or Canadian sanctions lists/);
 });
 
 test("finds ships by number and wallets by address, exactly", async () => {

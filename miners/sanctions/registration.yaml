@@ -27,6 +27,11 @@ endpoints:
             type: string
             intents: ["*"]
             description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 semantics:
   supported_intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
   signal_mapping:
@@ -38,6 +43,9 @@ input_schema:
     name:
       type: string
       description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 output_schema:
   type: object
   required: [answer]
@@ -56,6 +64,7 @@ intent_mapping:
     endpoint: /v1/screen
     input:
       name: { from: name }
+      question: { from: question }
     output:
       name: { path: name }
       matched: { path: matched }

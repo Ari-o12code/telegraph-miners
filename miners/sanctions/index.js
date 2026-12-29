@@ -8,6 +8,7 @@ export default createService({
   routes: {
     "/v1/screen": {
       params: { name: { required: true, max: 400 } },
+      reads: "name",
       handle: (params, env) => screen(params, env),
     },
   },
