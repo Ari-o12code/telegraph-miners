@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-transaction-risk
+protocol: generic
+name: Plain Transaction Risk
+description: >-
+  How risky a payment or a blockchain transaction is, as a level and a score from 0 to 1, with the signs behind it. Reads a hash on Bitcoin, Ethereum and seven other chains, checks the wallets against sanctions, scam and mixer lists, and spots risky approvals and address poisoning. Payments described in words are rated too.
+base_url: https://miner-risk.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/risk
+    external_path: /v1/risk
+    method: GET
+    description: The risk level and score of one transaction, with the reasons.
+    intents: [TRANSACTION_RISK_GENERAL]
+    params:
+      query:
+        required:
+          - name: transaction
+            type: string
+            intents: ["*"]
+            description: A transaction hash, or the details of the payment in words, with amounts, parties, places and times.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [TRANSACTION_RISK_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [transaction]
+  properties:
+    transaction:
+      type: string
+      description: A transaction hash, or the details of the payment in words.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    risk_level: { type: [string, "null"] }
+    risk_score: { type: [number, "null"] }
+    signals: { type: [array, "null"], items: { type: string } }
+    summary: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    status: { type: [string, "null"] }
+    checked: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  TRANSACTION_RISK_GENERAL:
+    endpoint: /v1/risk
+    input:
+      transaction: { from: transaction }
+      question: { from: question }
+    output:
+      risk_level: { path: risk_level }
+      risk_score: { path: risk_score }
+      signals: { path: signals }
+      summary: { path: summary }

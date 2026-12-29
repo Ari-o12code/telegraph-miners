@@ -51,6 +51,7 @@ const FIELDS = {
   STOCK_PRICE_US_EQUITY: "price_usd",
   CURRENCY_EXCHANGE_CONVERT: "converted_amount",
   URL_SCAN_VERDICT: "safe",
+  TRANSACTION_RISK_GENERAL: "risk_score",
   ONCHAIN_METRIC_VERIFY_GENERAL: "balance_gwei",
 };
 

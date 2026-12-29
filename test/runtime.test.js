@@ -98,6 +98,7 @@ test("the other miners run in workerd", async () => {
     power: ["/v1/price?node_or_zone=NP15&interval_start=2026-07-04T18:00:00Z", "lmp_usd_per_mwh", 12.5],
     sensors: ["/v1/reading?sensor=46042&metric=water%20temperature", "value", 12.5],
     links: ["/v1/scan?url=https://paypa1.com/login", "safe", false],
+    risk: ["/v1/risk?transaction=Unlimited+approval+to+an+unverified+contract", "risk_level", "critical"],
     threats: [`/v1/hash?indicator=${"a".repeat(32)}`, "detection_pct", 86],
     currency: ["/v1/fx?currency=EUR", "rate", 0.9],
     convert: ["/v1/convert?from_currency=USD&to_currency=EUR&amount=100", "converted_amount", 90],

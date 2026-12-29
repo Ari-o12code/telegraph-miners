@@ -42,10 +42,11 @@ Small services that answer single, checkable questions for the Telegraph network
 | `convert` | `/v1/convert?from_currency=&to_currency=&amount=` | An amount in one currency converted to another, now or on a past day | Coinbase, central bank rates through Frankfurter |
 | `blocks` | `/v1/account?address=&block=&chain=&metric=` | An address's balance in Gwei and transaction count at a past block | Public archive nodes |
 | `links` | `/v1/scan?url=` | Whether a link is safe to visit, from its address, its domain's age and threat lists | Cloudflare's malware-blocking DNS, OpenPhish, malware-filter, Spamhaus, Feodo Tracker, domain registries |
+| `risk` | `/v1/risk?transaction=` | A risk level and score for a transaction hash or a payment described in words | Public nodes, OFAC's wallet list, the Chainalysis oracle, ScamSniffer, Sourcify, mempool.space, a language model |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 
-`changes` and `review` use a language model, gpt-oss-120b on Workers AI, when a question holds text, logs or code that no public record settles. The reply names its source.
+`changes`, `review` and `risk` use a language model, gpt-oss-120b on Workers AI, when a question holds text, logs or code that no public record settles. The reply names its source.
 
 ```sh
 curl "https://miner-cve.plain-checks.workers.dev/v1/cvss?cve_id=CVE-2021-44228"
