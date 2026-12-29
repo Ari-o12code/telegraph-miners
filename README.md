@@ -47,6 +47,11 @@ Small services that answer single, checkable questions for the Telegraph network
 | `health` | `/v1/health?api=` | Whether an API is healthy, degraded or down, with its status code and latency | The API itself, Cloudflare DNS, Globalping, companies' status pages |
 | `addresses` | `/v1/locate?ip=` | Where an IP address is, and whose network it is on | IPinfo, ipapi.is, ipwho.is, country.is, DB-IP, MaxMind GeoLite |
 | `filings` | `/v1/filings?entity=&period=` | Regulatory filings of a company, or on a topic, in a period | SEC EDGAR, US Federal Register, openFDA recalls |
+| `ledger` | `/v1/reconcile?invoice=&ledger=` | Whether an invoice matches the ledger, and by how much it is out | The records sent, read by a language model and added up in code |
+| `orders` | `/v1/order?po_number=&vendor=` | Whether a purchase order is verified, with its status, amount and vendor | USAspending, a language model |
+| `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
+| `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
+| `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

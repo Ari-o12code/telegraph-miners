@@ -1,0 +1,49 @@
+import { badInput } from "../../lib/errors.js";
+import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+
+const RULES = `You judge how likely one shipment is to arrive late, as a freight forwarder would, from the details given.
+Weigh: where it is now against the promised date and the usual transit time for that route and mode; customs holds and missing papers; port, rail or airport congestion, strikes and closures; weather and season (typhoons June to November in the west Pacific, hurricanes June to November in the Atlantic, winter storms, Lunar New Year and year-end peaks); canal or conflict detours; transshipments; carrier record; special cargo (refrigerated, dangerous, oversized); and the buffer left.
+- "low" (0.05 to 0.29): on schedule, a common route, enough buffer. "medium" (0.30 to 0.59): one real pressure, or little buffer. "high" (0.60 to 0.84): several pressures, or one serious one with no buffer. "critical" (0.85 to 0.98): already late or stopped, or the date can't be met.
+- Few details and no warning sign means low or medium. Say what is assumed. Never invent events, dates or carrier names.
+Fields: "delay_probability": a number from 0 to 1. "factors": 2 to 6 short phrases, the deciding ones first. "days": the likely delay in words, such as "2 to 4 days", or null when low. "reason": one or two plain sentences with the deciding facts. "action": one short sentence on what to do.`;
+
+const LEVELS = [[0.85, "critical"], [0.6, "high"], [0.3, "medium"], [0, "low"]];
+export const levelOf = (chance) => LEVELS.find(([from]) => chance >= from)[1];
+
+// Weights for words that move the odds, for when the model is out.
+const SIGNS = [
+  [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:connection|sailing|cut-?off|vessel)|\bpast (?:its|the) (?:due|delivery) date/i, 0.55, "it is already behind"],
+  [/\b(?:customs|cbp|border)\b[^.]{0,40}\b(?:hold|held|exam|inspection|stopped|detain)|\bheld (?:at|by|in) customs/i, 0.4, "customs hold"],
+  [/\b(?:missing|incomplete|incorrect|wrong) (?:documents?|papers?|paperwork|invoice|certificate|hs code)/i, 0.3, "missing papers"],
+  [/\bstrikes?\b|\blabou?r (?:action|dispute)|\bwalkout/i, 0.35, "strike"],
+  [/\b(?:hurricane|typhoon|cyclone|blizzard|snowstorm|winter storm|flood(?:ing|s)?|severe (?:weather|storms?)|storms?)\b/i, 0.3, "bad weather"],
+  [/\bcongest(?:ion|ed)|\bbacklog|\bqueues?\b/i, 0.25, "congestion"],
+  [/\b(?:red sea|suez|bab[- ]el|houthi|war|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.25, "a detour or conflict on the route"],
+  [/\b(?:peak season|holiday (?:rush|season|peak)|black friday|chinese new year|lunar new year|golden week)/i, 0.15, "peak season"],
+  [/\btransshipment|\btwo connections|\bmultiple (?:stops|connections)/i, 0.1, "transshipment"],
+  [/\b(?:no buffer|tight (?:deadline|schedule|window|connection)|just[- ]in[- ]time)/i, 0.15, "little buffer"],
+  [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies)|ahead of schedule|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
+];
+
+export function byRules(text) {
+  const hits = SIGNS.filter(([pattern]) => pattern.test(text));
+  const chance = Math.min(0.95, Math.max(0.08, hits.reduce((sum, [, weight]) => sum + weight, 0.2)));
+  return { chance: Math.round(chance * 100) / 100, factors: hits.map(([, , name]) => name), days: null, reason: hits.length ? `The details mention ${hits.map(([, , name]) => name).join(", ")}.` : "The details show no warning sign, so this is the ordinary risk for a shipment.", action: chance >= 0.6 ? "Tell the receiver now and ask the carrier for a new date." : "Check the tracking again before the promised date.", judgedBy: "rules" };
+}
+
+export async function delayRisk({ shipment, question = "" }, ai) {
+  const text = question && question !== shipment ? `${shipment}\n\nThe whole request: ${question}` : shipment;
+  if (text.replace(/[^\p{L}]/gu, "").length < 6) throw badInput("Describe the shipment: the route, the carrier or mode, the dates and where it is now.");
+  const found = await ask(ai, RULES, text, ({ delay_probability, factors, days, reason, action }) => {
+    const chance = Number(delay_probability);
+    const why = tidy(reason, 500);
+    if (delay_probability === null || !(chance >= 0 && chance <= 1) || !why) return null;
+    return { chance: Math.round(chance * 100) / 100, factors: phrases(factors), days: tidy(days, 40) || null, reason: why, action: tidy(action, 200), judgedBy: MODEL_NAME };
+  }).catch(() => byRules(text));
+  const level = levelOf(found.chance);
+  const summary = `${found.reason}${found.days && level !== "low" ? ` Likely delay: ${found.days}.` : ""}${found.action ? ` ${found.action}` : ""}`;
+  return {
+    risk_level: level, delay_probability: found.chance, factors: found.factors, expected_delay: level === "low" ? null : found.days, summary, judged_by: found.judgedBy,
+    answer: `${level.replace(/^./, (letter) => letter.toUpperCase())} risk of delay, with a probability of ${found.chance.toFixed(2)}.${found.factors.length ? ` Factors: ${found.factors.join("; ")}.` : ""} ${summary}`,
+  };
+}

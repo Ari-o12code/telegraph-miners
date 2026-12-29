@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: plain-answer-grade
+protocol: generic
+name: Plain Answer Grade
+description: >-
+  How good a language model's answer is, as a rating and a score out of 10, with its strengths and errors named. Solves the task first, then checks the facts, sums and instructions in the answer against it.
+base_url: https://miner-grade.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/grade
+    external_path: /v1/grade
+    method: GET
+    description: The rating and score of one model answer, with its strengths and errors.
+    intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+    params:
+      query:
+        required:
+          - name: task
+            type: string
+            intents: ["*"]
+            description: The prompt or task that the output answers, word for word.
+        optional:
+          - name: output
+            type: string
+            intents: ["*"]
+            description: The output to evaluate, word for word.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [LLM_OUTPUT_EVALUATION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [task]
+  properties:
+    task:
+      type: string
+      description: The prompt or task that the output answers, word for word.
+    output:
+      type: string
+      description: The output to evaluate, word for word.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    rating: { type: [string, "null"] }
+    score: { type: [number, "null"] }
+    strengths: { type: [array, "null"], items: { type: string } }
+    errors: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  LLM_OUTPUT_EVALUATION_GENERAL:
+    endpoint: /v1/grade
+    input:
+      task: { from: task }
+      output: { from: output }
+      question: { from: question }
+    output:
+      rating: { path: rating }
+      score: { path: score }
+      strengths: { path: strengths }
+      errors: { path: errors }

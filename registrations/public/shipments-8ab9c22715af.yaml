@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-shipment-delay
+protocol: generic
+name: Plain Shipment Delay
+description: >-
+  How likely a shipment is to arrive late, as a level and a probability from 0 to 1, with the factors behind it and what to do. Weighs the route, mode, dates, customs, congestion, strikes, weather, season and buffer described in the request.
+base_url: https://miner-shipments.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/delay
+    external_path: /v1/delay
+    method: GET
+    description: The delay risk of one shipment, with its probability and factors.
+    intents: [SHIPMENT_DELAY_RISK_GENERAL]
+    params:
+      query:
+        required:
+          - name: shipment
+            type: string
+            intents: ["*"]
+            description: The shipment in words, with the route, carrier or mode, dates, cargo, where it is now and any known trouble.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SHIPMENT_DELAY_RISK_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [shipment]
+  properties:
+    shipment:
+      type: string
+      description: The shipment in words, with the route, carrier or mode, dates, cargo, where it is now and any known trouble.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    risk_level: { type: [string, "null"] }
+    delay_probability: { type: [number, "null"] }
+    factors: { type: [array, "null"], items: { type: string } }
+    expected_delay: { type: [string, "null"] }
+    summary: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SHIPMENT_DELAY_RISK_GENERAL:
+    endpoint: /v1/delay
+    input:
+      shipment: { from: shipment }
+      question: { from: question }
+    output:
+      risk_level: { path: risk_level }
+      delay_probability: { path: delay_probability }
+      factors: { path: factors }
+      summary: { path: summary }

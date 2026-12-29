@@ -1,0 +1,83 @@
+version: "1"
+kind: miner
+slug: plain-purchase-order
+protocol: generic
+name: Plain Purchase Order
+description: >-
+  Whether a purchase order is genuine and agrees with its vendor and amount. Looks up US federal orders in USAspending by their number, and checks a private order against the records, invoice, receipt or approval rules given in the request.
+base_url: https://miner-orders.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/order
+    external_path: /v1/order
+    method: GET
+    description: Whether one purchase order is verified, with its status, amount and vendor.
+    intents: [PURCHASE_ORDER_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: po_number
+            type: string
+            intents: ["*"]
+            description: The purchase order number, such as 70CMSD26P00000125.
+        optional:
+          - name: vendor
+            type: string
+            intents: ["*"]
+            description: The vendor or supplier named on the order.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [PURCHASE_ORDER_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [po_number]
+  properties:
+    po_number:
+      type: string
+      description: The purchase order number, such as 70CMSD26P00000125.
+    vendor:
+      type: string
+      description: The vendor or supplier named on the order.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    po_number: { type: [string, "null"] }
+    verified: { type: [boolean, "null"] }
+    status: { type: [string, "null"] }
+    amount: { type: [number, "null"] }
+    currency: { type: [string, "null"] }
+    vendor: { type: [string, "null"] }
+    problems: { type: [array, "null"], items: { type: string } }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  PURCHASE_ORDER_VERIFY_GENERAL:
+    endpoint: /v1/order
+    input:
+      po_number: { from: po_number }
+      vendor: { from: vendor }
+      question: { from: question }
+    output:
+      po_number: { path: po_number }
+      verified: { path: verified }
+      status: { path: status }
+      amount: { path: amount }
+      vendor: { path: vendor }

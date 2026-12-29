@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: plain-ticket-resolution
+protocol: generic
+name: Plain Ticket Resolution
+description: >-
+  How to resolve a customer support ticket, with the likely cause, the fix, numbered steps, and who to pass it to when it needs someone with access. Uses only the policies and facts that the ticket gives.
+base_url: https://miner-tickets.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/ticket
+    external_path: /v1/ticket
+    method: GET
+    description: The resolution of one support ticket, with its steps.
+    intents: [CUSTOMER_TICKET_RESOLUTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: ticket
+            type: string
+            intents: ["*"]
+            description: The full text of the support ticket, with any order facts and policies that go with it.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CUSTOMER_TICKET_RESOLUTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [ticket]
+  properties:
+    ticket:
+      type: string
+      description: The full text of the support ticket, with any order facts and policies that go with it.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    resolved: { type: [boolean, "null"] }
+    resolution: { type: [string, "null"] }
+    steps: { type: [array, "null"], items: { type: string } }
+    escalate: { type: [string, "null"] }
+    category: { type: [string, "null"] }
+    priority: { type: [string, "null"] }
+    brief: { type: [string, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CUSTOMER_TICKET_RESOLUTION_GENERAL:
+    endpoint: /v1/ticket
+    input:
+      ticket: { from: ticket }
+      question: { from: question }
+    output:
+      resolved: { path: resolved }
+      resolution: { path: resolution }
+      steps: { path: steps }
+      sources: { path: sources }
+      brief: { path: brief }

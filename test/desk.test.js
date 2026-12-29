@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { addUp, findMoney, sayMoney } from "../lib/money.js";
+import { evaluate, ratingOf } from "../miners/grade/evaluate.js";
+import { byRules as match, reconcile } from "../miners/ledger/reconcile.js";
+import { sameVendor } from "../miners/orders/awards.js";
+import { verifyOrder } from "../miners/orders/verify.js";
+import { delayRisk } from "../miners/shipments/delay.js";
+import { resolveTicket } from "../miners/tickets/resolve.js";
+import { json, mockFetch } from "./helpers.js";
+
+const NOW = Date.parse("2026-12-29T12:00:00Z");
+const says = (reply) => ({ run: mock.fn(async () => ({ response: JSON.stringify(reply) })) });
+const out = { run: async () => { throw new Error("no allowance left"); } };
+afterEach(() => mock.restoreAll());
+
+test("adds money to the cent and reads it in words and signs", () => {
+  assert.equal(addUp([0.1, 0.2, "1,200.40"]), 1200.7);
+  assert.deepEqual(findMoney("$1,250.00, 300 euros, NGN 45,000 and US$2.5k"), [[1250, "USD"], [300, "EUR"], [45000, "NGN"], [2500, "USD"]]);
+  assert.deepEqual([sayMoney(1250, "USD"), sayMoney(-5.5, "CHF")], ["$1,250.00", "-5.50 CHF"]);
+});
+
+test("works out the discrepancy from the parts, whatever the model says it is", async () => {
+  const said = { invoice_parts: [1000, 75], ledger_parts: ["1,000.00"], issues: ["tax was not paid"], blocking: false, currency: "USD", explanation: "The sales tax was left out." };
+  const found = await reconcile({ invoice: "INV-7: goods $1,000, tax $75", ledger: "Paid $1,000.00" }, says(said));
+  assert.deepEqual([found.reconciled, found.discrepancy, found.difference], [false, 75, -75]);
+  assert.match(found.answer, /^No, it does not reconcile\. The discrepancy is \$75\.00: the ledger is short\. .* The sales tax was left out\.$/);
+});
+
+test("says yes when both sides agree, and no when another detail stops it", async () => {
+  const same = { invoice_parts: [500], ledger_parts: [300, 200], issues: [], blocking: false, currency: "EUR", explanation: "Two payments cover it." };
+  assert.match((await reconcile({ invoice: "EUR 500", ledger: "EUR 300 and EUR 200" }, says(same))).answer, /^Yes, it reconciles, with no discrepancy\. Both sides come to €500\.00/);
+  const other = { ...same, issues: ["the payment is for another vendor"], blocking: true };
+  const found = await reconcile({ invoice: "EUR 500", ledger: "EUR 500 to someone else" }, says(other));
+  assert.deepEqual([found.reconciled, found.discrepancy], [false, 0]);
+});
+
+test("reconciles by rules when the model is out", async () => {
+  const found = await reconcile({ invoice: "Invoice INV-1001, total due $1,250.00", ledger: "INV-1001 paid $1,200.00" }, out);
+  assert.deepEqual([found.reconciled, found.discrepancy, found.judged_by], [false, 50, "rules"]);
+  assert.equal(match("total EUR 90.00", "posted USD 90.00").reconciled, false);
+});
+
+test("knows one vendor under two spellings", () => {
+  assert.deepEqual([sameVendor("Teel", "TEEL, INC."), sameVendor("Science Applications", "SCIENCE APPLICATIONS INTERNATIONAL CORPORATION"), sameVendor("Dell", "TEEL, INC."), sameVendor("", "TEEL")], [true, true, false, null]);
+});
+
+test("verifies a federal order against the public record", async () => {
+  mockFetch({ "api.usaspending.gov": () => json({ results: [{ "Award ID": "70CMSD26P00000125", "Recipient Name": "TEEL, INC.", "Award Amount": 4865400, "Start Date": "2026-09-23", "End Date": "2027-02-08", "Awarding Agency": "Department of Homeland Security", Description: "WORKSTATIONS", "Contract Award Type": "PURCHASE ORDER" }] }) });
+  const good = await verifyOrder({ po_number: "70CMSD26P00000125", vendor: "Teel Inc" }, out, NOW);
+  assert.deepEqual([good.verified, good.status, good.amount, good.vendor], [true, "active", 4865400, "TEEL, INC."]);
+  const bad = await verifyOrder({ po_number: "70CMSD26P00000125", vendor: "Dell", question: "Is PO 70CMSD26P00000125 to Dell for $90,000 real?" }, out, NOW);
+  assert.match(bad.answer, /^No, purchase order 70CMSD26P00000125 is real but does not match: the vendor on record is TEEL, INC\., not Dell, and the value on record is \$4,865,400\.00, not \$90,000\.00/);
+});
+
+test("doesn't confirm a private order that nothing supports", async () => {
+  mockFetch({ "api.usaspending.gov": () => json({ results: [] }) });
+  const ai = says({});
+  const found = await verifyOrder({ po_number: "PO-2026-0042", vendor: "Acme Supplies" }, ai, NOW);
+  assert.deepEqual([found.verified, found.status, ai.run.mock.callCount()], [false, "not found", 0]);
+});
+
+test("checks a private order against the details given", async () => {
+  mockFetch({ "api.usaspending.gov": () => json({ results: [] }) });
+  const found = await verifyOrder({ po_number: "PO-778", vendor: "Acme", question: "PO-778 to Acme was approved for $5,000. The invoice says $5,600. Verify it." }, says({ verified: false, status: "mismatch", amount: 5000, currency: "USD", vendor: "Acme", problems: ["invoice $5,600 against order $5,000"], reason: "The invoice is $600 over the order." }), NOW);
+  assert.match(found.answer, /^No, not verified\. Purchase order PO-778 from Acme, for \$5,000\.00: status mismatch\. The invoice is \$600 over/);
+});
+
+test("rates a shipment with the model, and by rules without it", async () => {
+  const found = await delayRisk({ shipment: "Container held at customs in Lagos" }, says({ delay_probability: 0.72, factors: ["customs hold"], days: "3 to 6 days", reason: "It is held at customs.", action: "Send the missing papers." }));
+  assert.deepEqual([found.risk_level, found.delay_probability], ["high", 0.72]);
+  assert.match(found.answer, /^High risk of delay, with a probability of 0\.72\. Factors: customs hold\./);
+  assert.equal((await delayRisk({ shipment: "Held at customs with missing documents during a port strike" }, out)).risk_level, "critical");
+  assert.equal((await delayRisk({ shipment: "Parcel from Leeds to York, on schedule, clear weather" }, out)).risk_level, "low");
+});
+
+test("resolves a ticket, and has a playbook without the model", async () => {
+  const found = await resolveTicket({ ticket: "I was charged twice" }, says({ resolved: true, resolution: "The second charge is a duplicate.", steps: ["Refund it."], escalate: null, category: "Billing", priority: "high", brief: "Refund the duplicate charge" }));
+  assert.match(found.answer, /^Resolved\. The second charge is a duplicate\. Steps: 1\. Refund it\.$/);
+  assert.equal((await resolveTicket({ ticket: "My account was hacked and I see charges" }, out)).category, "security");
+});
+
+test("grades an answer and refuses a score out of range", async () => {
+  assert.deepEqual([10, 7.5, 5, 3, 0].map(ratingOf), ["excellent", "good", "fair", "poor", "failing"]);
+  const found = await evaluate({ task: "Capital of Australia?", output: "Sydney" }, says({ score: 1, strengths: [], errors: ["the capital is Canberra, not Sydney"], reason: "The answer is wrong." }));
+  assert.match(found.answer, /^Failing, 1 out of 10\. The answer is wrong\. Errors: the capital is Canberra, not Sydney\.$/);
+  await assert.rejects(evaluate({ task: "Capital?", output: "x" }, says({ score: 40, reason: "Great" })), { status: 503 });
+});
