@@ -29,9 +29,16 @@ export function passages(article, text, count = 3) {
     const heading = line.match(/^=+\s*(.*?)\s*=+$/)?.[1];
     if (heading) section = heading;
     const lower = `${section} ${line}`.toLowerCase();
-    return { at, line: section ? `${section}: ${line}` : line, score: heading || line.length < 60 ? 0 : wanted.filter((word) => lower.includes(word)).length };
+    return { at, line: section ? `${section}: ${line}` : line, score: heading || line.length < 60 ? 0 : wanted.reduce((sum, word) => sum + (lower.includes(word) ? (/^20\d\d$/.test(word) ? 1.5 : 1) : 0), 0) };
   });
   return scored.filter(({ score }) => score > 1).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, count).sort((a, b) => a.at - b.at).map(({ line }) => clean(line, 900));
+}
+
+// An article's text after its opening.
+async function article(title) {
+  const query = new URLSearchParams({ action: "query", titles: title, prop: "extracts", explaintext: "1", format: "json", formatversion: "2", redirects: "1" });
+  const { data } = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${query}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 6000, cf: edgeCache(1800) }), [700, 2000]);
+  return (data?.query?.pages?.[0]?.extract ?? "").split("\n\n\n").slice(1).join("\n");
 }
 
 export async function encyclopedia(text) {
@@ -40,9 +47,8 @@ export async function encyclopedia(text) {
   const pages = Object.values(data?.query?.pages ?? {}).sort((a, b) => a.index - b.index).map(({ title, extract, canonicalurl, revisions }) => ({ title: clean(title, 120), text: tidyText(extract ?? "", 1200), url: canonicalurl ?? null, date: revisions?.[0]?.timestamp?.slice(0, 10) ?? null })).filter(({ text: body }) => body.length > 40);
   if (pages.length) {
     const box = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "parse", page: pages[0].title, prop: "wikitext", section: "0", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 5000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => factsBox(page?.parse?.wikitext ?? "")).catch(() => "");
-    const whole = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "query", titles: pages[0].title, prop: "extracts", explaintext: "1", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 6000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => passages(page?.query?.pages?.[0]?.extract?.split("\n\n\n").slice(1).join("\n") ?? "", text)).catch(() => []);
     pages[0].facts = box;
-    pages[0].passages = whole;
+    await Promise.all(pages.slice(0, 3).map(async (one, at) => { one.passages = await article(one.title).then((body) => passages(body, text, at ? 2 : 3)).catch(() => []); }));
   }
   return pages;
 }

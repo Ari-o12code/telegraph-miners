@@ -6,7 +6,7 @@ import { encyclopedia, posted, terms } from "./pages.js";
 const RULES = `You answer a question from search results that were just fetched.
 - The first sentence is the answer itself, with the exact name, figure, version or date, and as of when. Then one to three sentences with the facts that support it and which source says so. Answer every part of the question.
 - Use the results. "Live figures" were read seconds ago and outrank everything else, then the newest dated result. Never use remembered facts for anything that changes, such as prices, office holders, versions, scores or events.
-- If the results don't hold the answer, say so in the first sentence, then give the nearest thing they do say. Never invent a source, a figure or a date.
+- If the results don't hold the answer, say so in the first sentence, then give the nearest thing they do say. For advice or background that doesn't change with time, you may add what you know and call it general knowledge. Never invent a source, a figure or a date.
 Fields: "answer": the full reply in plain sentences. "used": the numbers of the results you used.`;
 
 const first = (text, count = 2) => (text.match(/[^.!?]+(?:[.!?](?=\s|$)|$)(?:(?<=\b(?:Inc|Ltd|Co|Dr|Mr|St|U\.S)\.)[^.!?]*[.!?])?/g) ?? [text]).slice(0, count).join("").trim();
@@ -22,7 +22,7 @@ export async function search({ query, question = "" }, env, now = Date.now()) {
   ].filter(({ url }) => url);
   if (!results.length && !figures.length) throw notFound(`I found nothing on ${text.slice(0, 80)}.`);
   const today = new Date(now).toISOString().slice(0, 10);
-  const listed = results.map(({ title, date, body, from }, i) => `${i + 1}. (${from}${date ? `, ${date}` : ""}) ${title}${body ? `: ${body}` : ""}`).join("\n").slice(0, 11_000);
+  const listed = results.map(({ title, date, body, from }, i) => `${i + 1}. (${from}${date ? `, ${date}` : ""}) ${title}${body ? `: ${body}` : ""}`).join("\n").slice(0, 13_000);
   const said = await ask(env?.AI, RULES, `${text}\n\n${figures.length ? `[Live figures]\n${figures.join("\n")}\n\n` : ""}[Results]\n${listed}\n\n[Today is ${today}.]`, ({ answer, used }) => {
     const body = tidy(answer, 1800);
     return body.length > 10 ? { answer: body, used: (Array.isArray(used) ? used : []).map(Number).filter((n) => results[n - 1]), judged_by: MODEL_NAME } : null;

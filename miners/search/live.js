@@ -48,7 +48,7 @@ export async function release(text) {
     const asked = cycle && rows.find(({ name: line }) => line === cycle);
     const [top] = rows;
     const lts = rows.find(({ isLts, isEol }) => isLts && !isEol);
-    const say = ({ label, name: line, latest, releaseDate, eolFrom }) => `${latest?.name ?? label ?? line}${latest?.date ? `, released ${latest.date}` : ""} (the ${label ?? line} line, first released ${releaseDate}${eolFrom ? `, supported until ${eolFrom}` : ""})`;
+    const say = ({ label, name: line, latest, releaseDate, eolFrom }) => `${latest?.name ?? label ?? line}${latest?.date ? `, released ${latest.date}` : ""} (the ${label ?? line} line${latest?.date && releaseDate < latest.date ? `, first released ${releaseDate}` : ""}${eolFrom ? `, supported until ${eolFrom}` : ""})`;
     if (asked) return clean(`${data.result.label ?? name} ${cycle}: the newest release is ${say(asked)}. It ${asked.isEol ? "is no longer supported" : "is still supported"}, from endoflife.date. The latest line is ${top.label ?? top.name}.`, 600);
     return clean(`The latest release of ${data.result.label ?? name} is ${say(top)}, from endoflife.date.${lts && lts !== top ? ` The latest long-term support release is ${say(lts)}.` : ""}`, 600);
   }
