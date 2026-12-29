@@ -11,14 +11,14 @@ export const waits = { pauses: [2000, 5000], help: [1500], soon: 7000, enough: 2
 const RECENT_YEARS = 2;
 
 // Words that ask for papers but say nothing about the topic.
-const ASKING = /\b(?:please|can you|could you|find|search(?: for)?|list|show|give|get|me|i need|i want|look(?:ing)? for|what are|what is|which|are there|is there|any|some|the|most|top|best|key|relevant|important|influential|seminal|notable|recent(?:ly)?|latest|new(?= (?:papers?|articles?|research|stud(?:y|ies)|publications?|preprints?|work)\b)|newest|published|peer[- ]reviewed|academic|scholarly|scientific|research|papers?|articles?|publications?|studies|study|literature|preprints?|journal|dois?|titles?|names?|cited|highly|about|regarding|concerning|related to|that (?:discuss|cover|address|study|examine)|discussing|covering|topic|subject|with their|and their|on arxiv|in crossref)\b/gi;
+const ASKING = /\b(?:please|identify|locate|retrieve|return|(?:list |show |and )*(?:the )?(?:first|top|main|initial)(?: \w+)? (?:results?|hits?|matches|entries)|results?(?=\W*$)|dated|can you|could you|find|search(?: for)?|list|show|give|get|me|i need|i want|look(?:ing)? for|what are|what is|which|are there|is there|any|some|the|most|top|best|key|relevant|important|influential|seminal|notable|recent(?:ly)?|latest|new(?= (?:papers?|articles?|research|stud(?:y|ies)|publications?|preprints?|work)\b)|newest|published|peer[- ]reviewed|academic|scholarly|scientific|research|papers?|articles?|publications?|studies|study|literature|preprints?|journal|dois?|titles?|names?|cited|highly|about|regarding|concerning|related to|that (?:discuss|cover|address|study|examine)|discussing|covering|topic|subject|with their|and their|on arxiv|in crossref)\b/gi;
 const SMALL = new Set("a an the of in on for and or to with by from at as is are was be how do does what which their its it this that via using based into between among than".split(" "));
 
 const plain = (text) => String(text ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const stem = (word) => (word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
 export const wordsOf = (text) => [...new Set(plain(text).split(" ").filter((word) => word.length > 1 && !SMALL.has(word)).map(stem))];
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'", "&ndash;": "\u2013", "&mdash;": "\u2013" };
-const decode = (text) => text.replace(/&(?:amp|lt|gt|quot|#39|apos|ndash|mdash);/g, (found) => ENTITIES[found]);
+const decode = (text) => text.replace(/&#(\d{2,6});/g, (found, code) => (Number(code) > 159 ? String.fromCodePoint(Number(code)) : found)).replace(/&(?:amp|lt|gt|quot|#39|apos|ndash|mdash);/g, (found) => ENTITIES[found]);
 // Some titles arrive escaped twice.
 const tidy = (text) => decode(decode(String(text ?? ""))).replace(/<[^>]{1,60}>/g, "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, 300);
 
@@ -27,12 +27,14 @@ export function readTopic(text, now = new Date().getUTCFullYear()) {
   const years = [...text.matchAll(/\b(19[5-9]\d|20[0-4]\d)\b/g)].map(([year]) => Number(year));
   let from = null;
   let to = null;
-  if (/\b(?:since|after|from)\s+(?:19|20)\d\d\b/i.test(text)) [from] = years;
+  const range = text.match(/\b((?:19|20)\d\d)\s*(?:to|through|until|till|and|-|\u2013|\u2014)\s*((?:19|20)\d\d)\b/i);
+  if (range) [from, to] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b);
+  else if (/\b(?:since|after|from)\s+(?:19|20)\d\d\b/i.test(text)) [from] = years;
   if (/\bbefore\s+(?:19|20)\d\d\b/i.test(text)) to = years.at(-1);
   if (!from && !to && years.length === 2) [from, to] = [Math.min(...years), Math.max(...years)];
   else if (!from && !to && years.length === 1 && /\b(?:in|published|during|year)\s+(?:19|20)\d\d\b/i.test(text)) [from, to] = [years[0], years[0]];
   if (!from && !to && /\b(?:recent(?:ly)?|latest|newest)\b/i.test(text)) from = now - RECENT_YEARS;
-  const topic = (quoted ?? text.replace(ASKING, " ").replace(from || to ? /\b(?:since|after|from|before|in|during|year|between|and)?\s*(?:19|20)\d\d\b/gi : /$^/, " ")).replace(/[?!.;]+(?=\s|$)/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "").replace(/\s+/g, " ").replace(/^(?:on|of|for|in|into|to|and)\s+/i, "").replace(/\s+(?:on|of|for|in|and|with)$/i, "");
+  const topic = (quoted ?? text.replace(ASKING, " ").replace(from || to ? /\b(?:since|after|from|before|in|during|years?|between|and|to|through|until|till|\u2013|-)?\s*(?:19|20)\d\d\b/gi : /$^/, " ")).replace(/[?!.;]+(?=\s|$)/g, " ").replace(/^[\s,:-]+|(?:[\s,:-]|\b(?:and|or)\b)+$/g, "").replace(/\s+/g, " ").replace(/^(?:on|of|for|in|into|to|and)\s+/i, "").replace(/\s+(?:on|of|for|in|and|with)$/i, "");
   if (wordsOf(topic).length === 0) throw badInput("query must name a topic, a title or an author.");
   return { topic: topic.slice(0, 250), from, to };
 }

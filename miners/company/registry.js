@@ -72,6 +72,9 @@ export function choose(records, asked) {
 const address = (at) => [...(at?.addressLines ?? []), at?.city, at?.postalCode, at?.country].filter(Boolean).join(", ");
 const day = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value ?? "") ? value.slice(0, 10) : null);
 // Founding dates are local midnights written in UTC, so take the nearest day.
+const COUNTRIES = new Intl.DisplayNames(["en"], { type: "region" });
+// "US-DE" is Delaware, so a part of a country keeps its code.
+const placeName = (code) => { try { return code ? `${/^(?:NL|US|GB|AE|PH|BS|GM|MV|KY|VG|MH)/.test(code) ? "the " : ""}${COUNTRIES.of(code.slice(0, 2))}${code.length > 2 ? ` (${code})` : ""}` : "its"; } catch { return code; } };
 const localDay = (value) => (Number.isNaN(Date.parse(value ?? "")) ? null : new Date(Date.parse(value) + 12 * 3_600_000 - 1).toISOString().slice(0, 10));
 
 function describe({ lei, entity, registration }) {
@@ -99,7 +102,7 @@ function describe({ lei, entity, registration }) {
     confirmed: !stale,
     record_updated: day(registration?.lastUpdateDate),
     source: "GLEIF",
-    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} in the ${place} record (${id}LEI ${lei}), from GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.${stale ? ` The company's record was due for renewal on ${stale} and has lapsed, so check the national register before you rely on it.` : ""}`,
+    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} on the register of ${placeName(place)} (${id}LEI ${lei})${address(entity.legalAddress) ? `, with its registered office at ${address(entity.legalAddress)}` : ""}. From GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.${stale ? ` The company's record was due for renewal on ${stale} and has lapsed, so check the national register before you rely on it.` : ""}`,
   };
 }
 
