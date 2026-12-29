@@ -1,0 +1,61 @@
+version: "1"
+kind: miner
+slug: plain-research-answers
+protocol: generic
+name: Plain Research Answers
+description: >-
+  A one-paragraph answer to a research question, with each claim cited to a study or article that was read for it. Reads abstracts from OpenAlex and Europe PMC and articles from Wikipedia, and says how sure the evidence is.
+base_url: https://miner-research.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/research
+    external_path: /v1/research
+    method: GET
+    description: A cited answer to a research question.
+    intents: [RESEARCH_QUERY_GENERAL]
+    params:
+      query:
+        required:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete research question, word for word.
+semantics:
+  supported_intents: [RESEARCH_QUERY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [question]
+  properties:
+    question:
+      type: string
+      description: The complete research question, word for word.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    brief: { type: [string, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    source_count: { type: [integer, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  RESEARCH_QUERY_GENERAL:
+    endpoint: /v1/research
+    input:
+      question: { from: question }
+    output:
+      answer: { path: answer }
+      brief: { path: brief }
+      sources: { path: sources }
+      source_count: { path: source_count }

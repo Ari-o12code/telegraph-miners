@@ -59,10 +59,16 @@ Small services that answer single, checkable questions for the Telegraph network
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
 | `search` | `/v1/search?query=` | An answer from the web to a question about now, with its pages | Wikipedia, the `news` miner, Hacker News, endoflife.date, the live figures of other miners here, a language model |
-| `answers` | `/v1/answer?question=` | An answer to a question, with the facts behind it | Wikipedia, a language model |
+| `answers` | `/v1/answer?question=`, `/v1/chat?message=` | An answer to a question, with the facts behind it, or a reply to a message | Wikipedia, a language model |
 | `documents` | `/v1/document?document=` | Whether a document looks authentic, with the evidence | A language model |
 | `audit` | `/v1/audit?contract=` | The weaknesses in a smart contract, with fixes | Sourcify, pattern checks, a language model |
 | `keywords` | `/v1/keywords?text=` | The keywords of a text | A language model, with word statistics behind it |
+| `research` | `/v1/research?question=` | A cited paragraph on a research question | OpenAlex, Europe PMC, Wikipedia, a language model |
+| `facts` | `/v1/fact?claim=` | Whether a claim is true, with the fact that decides it | Wikipedia, OpenAlex, Europe PMC, a language model |
+| `critique` | `/v1/code-review?code=` | A review of pasted code or of a public GitHub change | GitHub, a language model |
+| `translate` | `/v1/translate?text=&target_language=` | A text in another language | A language model |
+| `reader` | `/v1/extract?content=&fields=` | The values asked for, out of a text or a web page | The page itself, a language model, with patterns behind it |
+| `sentiment` | `/v1/sentiment?text=` | The sentiment of a text, with a score and the reason | A language model, with word lists behind it |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

@@ -1,0 +1,71 @@
+version: "1"
+kind: miner
+slug: plain-fact-check
+protocol: generic
+name: Plain Fact Check
+description: >-
+  Whether a claim is true, false, misleading or can't be verified, with the fact that decides it and the sources that say so. Reads Wikipedia, and study abstracts for claims about science and health.
+base_url: https://miner-facts.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/fact
+    external_path: /v1/fact
+    method: GET
+    description: A verdict on one claim.
+    intents: [FACT_CHECK_GENERAL]
+    params:
+      query:
+        required:
+          - name: claim
+            type: string
+            intents: ["*"]
+            description: The claim to check, word for word.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. 
+semantics:
+  supported_intents: [FACT_CHECK_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [claim]
+  properties:
+    claim:
+      type: string
+      description: The claim to check, word for word.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. 
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    claim: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    reasoning: { type: [string, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  FACT_CHECK_GENERAL:
+    endpoint: /v1/fact
+    input:
+      claim: { from: claim }
+      question: { from: question }
+    output:
+      claim: { path: claim }
+      verdict: { path: verdict }
+      reasoning: { path: reasoning }
+      sources: { path: sources }

@@ -1,0 +1,81 @@
+version: "1"
+kind: miner
+slug: plain-page-reader
+protocol: generic
+name: Plain Page Reader
+description: >-
+  The values asked for, taken from a text, a receipt or a public web page exactly as it states them. Gives the title, the readable text and the names, dates and amounts in it, and says what the document doesn't state.
+base_url: https://miner-reader.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/extract
+    external_path: /v1/extract
+    method: GET
+    description: The values asked for, out of a text or a web page.
+    intents: [CONTENT_EXTRACTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: content
+            type: string
+            intents: ["*"]
+            description: The content itself, word for word, or the web address that holds it.
+        optional:
+          - name: fields
+            type: string
+            intents: ["*"]
+            description: What to extract, separated by commas, such as merchant, date, total.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. 
+semantics:
+  supported_intents: [CONTENT_EXTRACTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [content]
+  properties:
+    content:
+      type: string
+      description: The content itself, word for word, or the web address that holds it.
+    fields:
+      type: string
+      description: What to extract, separated by commas, such as merchant, date, total.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. 
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    title: { type: [string, "null"] }
+    content: { type: [string, "null"] }
+    url: { type: [string, "null"] }
+    entities: { type: [array, "null"], items: { type: string } }
+    brief: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CONTENT_EXTRACTION_GENERAL:
+    endpoint: /v1/extract
+    input:
+      content: { from: content }
+      fields: { from: fields }
+      question: { from: question }
+    output:
+      title: { path: title }
+      content: { path: content }
+      url: { path: url }
+      entities: { path: entities }
+      brief: { path: brief }

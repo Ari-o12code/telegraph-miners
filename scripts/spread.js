@@ -538,6 +538,37 @@ export const FRESH = [
     ["answers", "answer", { question: "Give one argument for and one against remote work." }, /commut|flexib|isolat|collab/i],
   ].map(([miner, path, params, pattern]) => [miner, `/v1/${path}`, params, "answer", (answer) => pattern.test(answer)]),
   ...[
+    ["Does drinking coffee raise or lower the risk of type 2 diabetes?", /lower|reduc|decreas/i], ["What does the evidence say about cash transfers and school attendance?", /increas|improv|rais/i], ["Do bed nets treated with insecticide reduce child deaths from malaria?", /reduc|fewer|lower/i],
+    ["How effective is spaced repetition compared with cramming for long-term memory?", /better|more effective|superior|improv/i], ["What causes coral bleaching?", /heat|warm|temperature/i], ["Is there evidence that four-day working weeks change productivity?", /productiv/i],
+    ["What are the main limits of perovskite solar cells?", /stab|degrad|lead/i], ["Why do honeybee colonies collapse?", /varroa|mite|pesticid/i], ["How do transformer models handle long inputs, and what does it cost?", /quadratic|attention/i], ["What is the difference between a cohort study and a case-control study?", /outcome|exposure/i],
+  ].map(([question, pattern]) => ["research", "/v1/research", { question }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["Lake Victoria is the largest lake in Africa by area.", "", "true"], ["Mount Kilimanjaro is in Kenya.", "", "false"], ["The Benin Bronzes were taken by British forces in 1897.", "", "true"], ["Nigeria became independent from France in 1960.", "", "false|misleading"],
+    ["Honey never spoils, so any honey is safe for babies.", "", "false|misleading"], ["The current mayor of Osogbo dreamt about a goat last night.", "", "unverifiable"], ["Is it true that sharks are mammals?", "", "false"], ["Fact check: the Eiffel Tower was finished in 1889.", "", "true"],
+    ["Antibiotics cure the common cold.", "", "false"], ["Ada Lovelace died in 1852.", "Is this claim right, and how old was she? Ada Lovelace died in 1852.", "true"], ["Bananas are berries, botanically speaking.", "", "true"], ["Humans use only ten percent of their brains.", "", "false"],
+  ].map(([claim, question, verdict]) => ["facts", "/v1/fact", { claim, ...(question ? { question } : {}) }, "verdict", (said) => new RegExp(`^(?:${verdict})$`).test(said)]),
+  ...[
+    ["def mean(xs):\n    return sum(xs) / len(xs)", "", /empty|zero/i], ["for (let i = 0; i <= items.length; i++) { total += items[i].price; }", "Review this loop.", /<=|past the end|undefined|out of/i], ["def add(item, bag=[]):\n    bag.append(item)\n    return bag", "", /default|shared|mutable/i],
+    ["def is_even(n: int) -> bool:\n    \"\"\"True when n is even.\"\"\"\n    return n % 2 == 0", "Would you approve this?", /^(?:\S.*)?Approve/], ["func read(p string) []byte { b, _ := os.ReadFile(p); return b }", "", /error/i], ["async function save(u) { db.insert(u); return true; }", "Is there a bug here?", /await/i],
+    ["https://github.com/expressjs/express/blob/master/index.js", "Review this file.", /export|module|require/i], ["SELECT * FROM users WHERE name = '\" + name + \"'", "", /injection/i], ["What should a reviewer look at first in a large pull request?", "", /design|scope|purpose|risk/i],
+  ].map(([code, question, pattern]) => ["critique", "/v1/code-review", { code, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["The market opens at seven every morning.", "French", /march[ée].*(?:sept|7).*matin/i], ["Where is the nearest pharmacy?", "Spanish", /d[óo]nde.*farmacia/i], ["Der Zug hat heute Verspätung.", "English", /train.*(?:late|delay)/i], ["Thank you for your patience.", "Japanese", /ありがとう|感謝/],
+    ["It's raining cats and dogs.", "Italian", /piov/i], ["Your order {id} has shipped.", "Portuguese", /\{id\}/], ["Good night, my friend.", "Arabic", /[\u0600-\u06ff]{3}/], ["La réunion est reportée à jeudi.", "English", /meeting.*Thursday/i], ["We have no water in the house.", "Swahili", /maji/i], ["How are you?", "Yoruba", /b[áa]wo/i], ["Please sign here.", "Simplified Chinese", /签/],
+  ].map(([text, target_language, pattern]) => ["translate", "/v1/translate", { text, target_language }, "translation", (said) => pattern.test(said.normalize("NFC"))]),
+  ...[
+    ["Mama Put Kitchen, 14 March 2026. Jollof 2,500, water 300. Total: NGN 2,800. Paid by transfer.", "merchant, date, total", /Mama Put Kitchen[\s\S]*2,800/], ["Hi, it's Femi from Oak Lane Dental. Call me on +44 20 7946 0123 or write to femi@oaklane.example.", "email, phone", /femi@oaklane\.example[\s\S]*7946 0123/],
+    ["Vacancy: welder in Aba, NGN 180,000 a month, apply by 30 January 2027.", "job title, salary, deadline, employer", /180,000[\s\S]*Not stated: .*employer/i], ["https://example.com", "title, main text", /Example Domain/], ["https://www.iana.org/help/example-domains", "What are example domains for?", /document/i],
+    ["Lease: tenant Bola Ade, 12 months from 1 May 2026, rent £950 a month, deposit £1,900.", "tenant, term, monthly rent, deposit", /Bola Ade[\s\S]*950[\s\S]*1,900/], ["Item,Qty\nBolts,40\nNuts,55", "total quantity", /95/],
+  ].map(([content, fields, pattern]) => ["reader", "/v1/extract", { content, fields }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["The staff carried my bags up and found us a quieter room. Lovely stay.", "positive"], ["Three weeks, four emails, and still no refund.", "negative"], ["The meeting is moved to Room 4 at 3 PM.", "neutral"], ["Beautiful screen, but the battery dies by noon.", "mixed"], ["Oh wonderful, the app logged me out again. Fifth time today.", "negative"],
+    ["Honestly not bad at all, I'd come back.", "positive"], ["The river rose two metres overnight, the agency said.", "neutral"], ["I expected so much more from this sequel.", "negative"], ["best jollof in the city 😍", "positive"],
+  ].map(([text, label]) => ["sentiment", "/v1/sentiment", { text }, "sentiment", (said) => said === label]),
+  ...[
+    ["Explain what a mutex is in two sentences.", /lock|thread|one at a time/i], ["I have 3 crates of 24 eggs and 7 broke. How many are whole?", /65/], ["Write a haiku about harmattan dust.", /\S/], ["Give me three names for a small bakery in Jos.", /1|,|;/], ["Is 91 a prime number?", /^No/], ["Turn 'the cake was eaten by Musa' into the active voice.", /Musa ate the cake/i],
+  ].map(([message, pattern]) => ["answers", "/v1/chat", { message }, "reply", (said) => pattern.test(said)]),
+  ...[
     ["Rookie pitcher throws a no-hitter in his first start", "Which section of a news site does this headline belong in?", /^This story belongs in Sports?/], ["Central bank lifts interest rates for the third time this year", "Classify this headline into a news category.", /^This story belongs in (?:Business|Economy|Finance)/i],
     ["Surgeons complete first pig kidney transplant of the year", "Is this story politics, health or sports?", /^This story belongs in Health/i], ["Ferry operator adds night crossings to three islands", "What type of story is this headline?", /^This story belongs in (?:Travel|Business|Transport)/i],
     ["Probe sends back first pictures of the moon's far side", "Give the category that best fits the headline.", /^This story belongs in Science/i], ["Headline sorting", 'Label this headline by news desk: "Thieves steal five paintings from Oslo gallery, police say"', /^This story belongs in (?:Crime|Arts|World|Entertainment)/i],

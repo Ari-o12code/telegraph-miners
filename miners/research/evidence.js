@@ -1,0 +1,46 @@
+import { clean } from "../../lib/model.js";
+import { edgeCache, fetchJson } from "../../lib/upstream.js";
+import { terms } from "../search/pages.js";
+
+const [ALEX, PMC] = ["api.openalex.org", "www.ebi.ac.uk"];
+
+// OpenAlex keeps an abstract as each word with its places.
+export function abstractOf(index) {
+  const words = [];
+  for (const [word, places] of Object.entries(index ?? {})) for (const place of places) words[place] = word;
+  return words.filter(Boolean).join(" ");
+}
+
+// place is where the source itself ranks the paper.
+const row = (place) => (title, year, author, doi, cited, text, kind = "") => ({ place, title: clean(title, 220), year: Number(year) || null, author: clean(author, 60), url: doi ? `https://doi.org/${String(doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}` : null, cited: Number(cited) || 0, text: clean(text, 1300), kind });
+
+async function openAlex(topic) {
+  const query = new URLSearchParams({ search: topic, "per-page": "8", filter: "has_abstract:true,is_retracted:false", select: "title,publication_year,doi,cited_by_count,abstract_inverted_index,authorships,type" });
+  const { data } = await fetchJson(`https://${ALEX}/works?${query}`, { hosts: [ALEX], name: "OpenAlex", timeoutMs: 9000, maxBytes: 4_000_000, cf: edgeCache(86_400) });
+  return (data?.results ?? []).map((one, place) => row(place)(one.title, one.publication_year, one.authorships?.[0]?.author?.display_name, one.doi, one.cited_by_count, abstractOf(one.abstract_inverted_index), one.type));
+}
+
+async function europePmc(topic) {
+  const query = new URLSearchParams({ query: `(${topic.replace(/[():"]/g, " ")}) AND HAS_ABSTRACT:Y`, format: "json", resultType: "core", pageSize: "6" });
+  const { data } = await fetchJson(`https://${PMC}/europepmc/webservices/rest/search?${query}`, { hosts: [PMC], name: "Europe PMC", timeoutMs: 9000, maxBytes: 4_000_000, cf: edgeCache(86_400) });
+  return (data?.resultList?.result ?? []).map((one, place) => row(place)(one.title, one.pubYear, one.authorString?.split(",")[0], one.doi, one.citedByCount, String(one.abstractText ?? "").replace(/<[^>]+>/g, " "), (one.pubTypeList?.pubType ?? []).join(", ")));
+}
+
+const roots = (text) => [...new Set(terms(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
+const REVIEW = /review|meta-analysis|guideline/i;
+
+// Papers with their abstracts, those that cover the question best first, reviews and well-cited ones ahead of the rest.
+export async function studies(question, count = 6) {
+  const topic = terms(question).slice(0, 180);
+  const found = (await Promise.allSettled([openAlex(topic), europePmc(topic)])).flatMap(({ value }) => value ?? []);
+  const wanted = roots(question);
+  const seen = new Set();
+  return found.filter(({ title, text, url }) => { const key = title.toLowerCase(); if (!url || text.length < 120 || seen.has(key)) return false; seen.add(key); return true; }).map((one) => {
+    const [head, body] = [one.title.toLowerCase(), one.text.toLowerCase()];
+    const named = wanted.filter((word) => head.includes(word)).length;
+    const covers = wanted.length ? wanted.filter((word) => head.includes(word) || body.includes(word)).length / wanted.length : 0;
+    return { ...one, covers, score: covers * 6 + (wanted.length ? (named / wanted.length) * 10 : 0) - one.place * 0.4 + Math.min(3, Math.log10(1 + one.cited)) + (REVIEW.test(`${one.title} ${one.kind}`) ? 1.5 : 0) };
+  }).filter(({ covers }) => covers >= 0.5).sort((a, b) => b.score - a.score).slice(0, count);
+}
+
+export const cite = ({ title, author, year }) => [author, year].filter(Boolean).join(", ") || title;

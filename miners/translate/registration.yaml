@@ -1,0 +1,79 @@
+version: "1"
+kind: miner
+slug: plain-translation
+protocol: generic
+name: Plain Translation
+description: >-
+  A text translated into the language asked for, in natural words and the tone of the original. Keeps names, numbers and links as they are, and notes a choice that the reader should know about.
+base_url: https://miner-translate.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/translate
+    external_path: /v1/translate
+    method: GET
+    description: The translation of one text.
+    intents: [LANGUAGE_TRANSLATION_GENERAL]
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: ["*"]
+            description: The text to translate, word for word.
+        optional:
+          - name: target_language
+            type: string
+            intents: ["*"]
+            description: The language to translate into, such as French.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. 
+semantics:
+  supported_intents: [LANGUAGE_TRANSLATION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: The text to translate, word for word.
+    target_language:
+      type: string
+      description: The language to translate into, such as French.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. 
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    translation: { type: [string, "null"] }
+    target_language: { type: [string, "null"] }
+    source_language: { type: [string, "null"] }
+    brief: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  LANGUAGE_TRANSLATION_GENERAL:
+    endpoint: /v1/translate
+    input:
+      text: { from: text }
+      target_language: { from: target_language }
+      question: { from: question }
+    output:
+      translation: { path: translation }
+      target_language: { path: target_language }
+      source_language: { path: source_language }
+      brief: { path: brief }

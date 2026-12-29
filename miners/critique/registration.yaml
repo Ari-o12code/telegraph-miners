@@ -1,0 +1,71 @@
+version: "1"
+kind: miner
+slug: plain-code-review
+protocol: generic
+name: Plain Code Review
+description: >-
+  A review of pasted code, or of a public GitHub pull request, commit or file. Says whether to approve it or ask for changes, with each problem named by its line or input, the most serious first, and a fix for each.
+base_url: https://miner-critique.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/code-review
+    external_path: /v1/code-review
+    method: GET
+    description: A review of code or of a change.
+    intents: [CODE_REVIEW_GENERAL]
+    params:
+      query:
+        required:
+          - name: code
+            type: string
+            intents: ["*"]
+            description: The code to review, word for word, or a public GitHub link to the change.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. 
+semantics:
+  supported_intents: [CODE_REVIEW_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+      description: The code to review, word for word, or a public GitHub link to the change.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. 
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    verdict: { type: [string, "null"] }
+    findings: { type: [array, "null"], items: { type: string } }
+    finding_count: { type: [integer, "null"] }
+    summary: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CODE_REVIEW_GENERAL:
+    endpoint: /v1/code-review
+    input:
+      code: { from: code }
+      question: { from: question }
+    output:
+      verdict: { path: verdict }
+      findings: { path: findings }
+      finding_count: { path: finding_count }
+      summary: { path: summary }
