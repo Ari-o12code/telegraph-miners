@@ -99,6 +99,7 @@ test("the other miners run in workerd", async () => {
     sensors: ["/v1/reading?sensor=46042&metric=water%20temperature", "value", 12.5],
     threats: [`/v1/hash?indicator=${"a".repeat(32)}`, "detection_pct", 86],
     currency: ["/v1/fx?currency=EUR", "rate", 0.9],
+    convert: ["/v1/convert?from_currency=USD&to_currency=EUR&amount=100", "converted_amount", 90],
   };
   for (const [name, [path, field, value]] of Object.entries(cases)) {
     const mf = await start(`miners/${name}/index.js`);

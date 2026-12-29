@@ -6,12 +6,12 @@ export const json = (body, status = 200) => new Response(JSON.stringify(body), {
 // Answer upstream calls by host. A missing host fails the call.
 export function mockFetch(byHost) {
   const calls = [];
-  mock.method(globalThis, "fetch", async (input) => {
+  mock.method(globalThis, "fetch", async (input, init) => {
     const url = new URL(input);
     calls.push(url);
     const answer = byHost[url.hostname];
     if (!answer) throw new TypeError("connection failed");
-    return answer(url);
+    return answer(url, init);
   });
   return calls;
 }

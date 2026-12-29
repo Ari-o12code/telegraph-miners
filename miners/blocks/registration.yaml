@@ -1,0 +1,103 @@
+version: "1"
+kind: miner
+slug: plain-account-at-block
+protocol: generic
+name: Plain Account At Block
+description: >-
+  The native coin balance in Gwei and the transaction count of an address at a given block, now or years back, on Ethereum, Polygon and Arbitrum One. Read from public archive nodes.
+base_url: https://miner-blocks.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/account
+    external_path: /v1/account
+    method: GET
+    description: The balance and transaction count of one address at one block.
+    intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: address
+            type: string
+            intents: ["*"]
+            description: A 0x address or an ENS name, for example vitalik.eth.
+          - name: block
+            type: string
+            intents: ["*"]
+            description: Block number to read at, for example 21000000.
+        optional:
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: ethereum, polygon or arbitrum. Defaults to ethereum.
+          - name: metric
+            type: string
+            intents: ["*"]
+            description: balance or tx_count. Defaults to balance.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [ONCHAIN_METRIC_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [address, block]
+  properties:
+    address:
+      type: string
+      description: A 0x address or an ENS name, for example vitalik.eth.
+    block:
+      type: string
+      description: Block number to read at, for example 21000000.
+    chain:
+      type: string
+      description: ethereum, polygon or arbitrum. Defaults to ethereum.
+    metric:
+      type: string
+      description: balance or tx_count. Defaults to balance.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    address: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    block: { type: [string, "null"] }
+    balance_gwei: { type: [number, "null"] }
+    balance_gwei_exact: { type: [string, "null"] }
+    balance_wei: { type: [string, "null"] }
+    balance_coins: { type: [string, "null"] }
+    coin: { type: [string, "null"] }
+    tx_count: { type: [number, "null"] }
+    metric: { type: [string, "null"] }
+    block_time: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  ONCHAIN_METRIC_VERIFY_GENERAL:
+    endpoint: /v1/account
+    input:
+      address: { from: address }
+      block: { from: block }
+      chain: { from: chain }
+      metric: { from: metric }
+      question: { from: question }
+    output:
+      balance_gwei: { path: balance_gwei }
+      address: { path: address }
+      block: { path: block }
+      chain: { path: chain }
+      tx_count: { path: tx_count }

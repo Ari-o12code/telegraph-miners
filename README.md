@@ -39,6 +39,8 @@ Small services that answer single, checkable questions for the Telegraph network
 | `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv, OpenAlex, DataCite |
 | `sanctions` | `/v1/screen?name=` | Whether a name, ship or wallet matches an entry on a sanctions list | US OFAC, UN, EU, UK and Canadian lists |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
+| `convert` | `/v1/convert?from_currency=&to_currency=&amount=` | An amount in one currency converted to another, now or on a past day | Coinbase, central bank rates through Frankfurter |
+| `blocks` | `/v1/account?address=&block=&chain=&metric=` | An address's balance in Gwei and transaction count at a past block | Public archive nodes |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

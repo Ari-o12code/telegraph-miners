@@ -49,6 +49,8 @@ const FIELDS = {
   STORM_ALERT_GENERAL: "risk_score",
   TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: "total_supply",
   STOCK_PRICE_US_EQUITY: "price_usd",
+  CURRENCY_EXCHANGE_CONVERT: "converted_amount",
+  ONCHAIN_METRIC_VERIFY_GENERAL: "balance_gwei",
 };
 
 export function check(config, source, { ready = false } = {}) {
