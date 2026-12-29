@@ -1,0 +1,73 @@
+version: "1"
+kind: miner
+slug: plain-temperature
+protocol: generic
+name: Plain Temperature
+description: >-
+  The temperature now in a town or at a point, measured at the nearest airport weather station, with the station, its distance and the time. Gives no forecasts.
+base_url: https://miner-weather.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/temperature
+    external_path: /v1/temperature
+    method: GET
+    description: The latest measured temperature at a place.
+    intents: [WEATHER_CHECK_TEMPERATURE]
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: Town with its country, or latitude and longitude, for example Lagos, Nigeria.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [WEATHER_CHECK_TEMPERATURE]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: Town with its country, or latitude and longitude, for example Lagos, Nigeria.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    location: { type: [string, "null"] }
+    temperature_c: { type: [number, "null"] }
+    temperature_f: { type: [number, "null"] }
+    station: { type: [string, "null"] }
+    station_name: { type: [string, "null"] }
+    distance_km: { type: [number, "null"] }
+    observed_at: { type: [string, "null"] }
+    latitude: { type: [number, "null"] }
+    longitude: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  WEATHER_CHECK_TEMPERATURE:
+    endpoint: /v1/temperature
+    input:
+      location: { from: location }
+      question: { from: question }
+    output:
+      temperature_c: { path: temperature_c }
