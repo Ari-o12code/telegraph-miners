@@ -1,15 +1,15 @@
-// Deploy every miner but the two that only Cloudflare builds, one at a time.
+// Deploy every miner but the two that Cloudflare builds, one at a time. Those two go only when named.
 // A miner that doesn't answer afterwards goes back to its previous version.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
-// Cloudflare deploys these itself on each push, so this script never touches them.
+// Cloudflare deploys these itself on each push, so this script leaves them alone unless asked by name.
 export const CONNECTED = ["cve", "domain"];
 
 export function choose(names, asked = []) {
-  const refused = asked.filter((name) => CONNECTED.includes(name) || !names.includes(name));
+  const refused = asked.filter((name) => !names.includes(name));
   if (refused.length > 0) throw new Error(`not deployable from here: ${refused.join(", ")}`);
-  return names.filter((name) => !CONNECTED.includes(name) && (asked.length === 0 || asked.includes(name)));
+  return names.filter((name) => (asked.length === 0 ? !CONNECTED.includes(name) : asked.includes(name)));
 }
 
 const root = new URL("../", import.meta.url);

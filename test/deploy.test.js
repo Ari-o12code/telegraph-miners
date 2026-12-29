@@ -8,12 +8,13 @@ afterEach(() => mock.restoreAll());
 const root = new URL("../", import.meta.url);
 const names = readdirSync(new URL("miners/", root));
 
-test("never deploys a miner that Cloudflare builds itself", () => {
+test("deploys a miner that Cloudflare builds only when it is named", () => {
   assert.ok(CONNECTED.every((name) => names.includes(name)));
   assert.deepEqual(choose(names).filter((name) => CONNECTED.includes(name)), []);
   assert.equal(choose(names).length, names.length - CONNECTED.length);
   assert.deepEqual(choose(names, ["vat"]), ["vat"]);
-  for (const name of [...CONNECTED, "nope", "../cve"]) assert.throws(() => choose(names, [name]));
+  assert.deepEqual(choose(names, ["domain", "vat"]), ["domain", "vat"]);
+  for (const name of ["nope", "../cve"]) assert.throws(() => choose(names, [name]));
 });
 
 test("every miner has its own Worker name, address and limits", () => {
