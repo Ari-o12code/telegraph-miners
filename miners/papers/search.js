@@ -49,11 +49,16 @@ async function arxiv({ topic, from, to }, query) {
   const words = wordsOf(topic).slice(0, 8);
   const phrase = plain(plain(query).split(" ").length <= 14 ? query : topic).split(" ").slice(0, 14).join("+");
   const search = `ti:%22${phrase}%22+OR+%28${words.map((word) => `ti:${word}`).join("+AND+")}%29+OR+%28${words.map((word) => `abs:${word}`).join("+AND+")}%29`;
-  const { text } = await fetchText(`https://${ARXIV}/api/query?search_query=${search}&max_results=25&sortBy=relevance`, { hosts: [ARXIV], name: "arXiv", timeoutMs: 15_000 });
+  const found = await askArxiv(`search_query=${search}&max_results=25&sortBy=relevance`);
+  return { ...found, items: found.items.filter((item) => (!from || item.year >= from) && (!to || item.year <= to)) };
+}
+
+async function askArxiv(query) {
+  const { text } = await fetchText(`https://${ARXIV}/api/query?${query}`, { hosts: [ARXIV], name: "arXiv", timeoutMs: 15_000 });
   const items = text.split("<entry>").slice(1).map((entry) => {
     const id = entry.match(/<id>https?:\/\/arxiv\.org\/abs\/([^<]+?)(?:v\d+)?<\/id>/)?.[1];
     return { title: tidy(entry.match(/<title>([\s\S]*?)<\/title>/)?.[1]), doi: id ? `10.48550/arXiv.${id}` : "", year: Number(entry.match(/<published>(\d{4})/)?.[1]) || null, cited: 0, score: 0, author: tidy(entry.match(/<name>([^<]*)<\/name>/)?.[1]).split(" ").at(-1), venue: "arXiv", from: "arXiv" };
-  }).filter((item) => (!from || item.year >= from) && (!to || item.year <= to));
+  });
   return { total: Number(text.match(/totalResults[^>]*>(\d+)</)?.[1] ?? 0), items };
 }
 
@@ -63,7 +68,7 @@ export function rank(topic, items, query = topic) {
   const exact = [plain(topic), plain(query)];
   const top = Math.max(1, ...items.map(({ score }) => score));
   const seen = new Set();
-  return items.filter(({ title, doi }) => title.length > 8 && /^10\.\d{4,9}\/\S{1,150}$/.test(doi) && !/^(?:correction|erratum|corrigendum|retract|review for|author response|decision letter)/i.test(title)).map((item, place) => {
+  return items.filter(({ title, doi }) => title.length > 8 && !/^10\.\d/.test(title) && /^10\.\d{4,9}\/\S{1,150}$/.test(doi) && !/^(?:correction|erratum|corrigendum|retract|review for|author response|decision letter)/i.test(title)).map((item, place) => {
     const words = new Set(wordsOf(item.title));
     const covers = wanted.filter((word) => words.has(word)).length / wanted.length;
     const same = exact.includes(plain(item.title));
@@ -83,10 +88,15 @@ async function byDoi(doi) {
 
 export async function searchPapers({ query }) {
   const doi = query.match(/\b10\.\d{4,9}\/[^\s"<>]+/)?.[0].replace(/[).,;?]+$/, "");
+  const paperId = query.match(/arxiv\S{0,12}?[.:/\s](\d{4}\.\d{4,5})/i)?.[1];
   let total;
   let found;
   let topic = query;
-  if (doi && !/arxiv/i.test(doi)) ({ total, items: found } = await byDoi(doi));
+  if (paperId) {
+    const { items } = await whenFree(() => askArxiv(`id_list=${paperId}`), waits.pauses);
+    found = items.filter(({ title, doi: id }) => id && title !== "Error").slice(0, 1).map((item) => ({ ...item, covers: 1 }));
+    total = found.length;
+  } else if (doi) ({ total, items: found } = await byDoi(doi));
   else {
     const asked = readTopic(query);
     topic = asked.topic;

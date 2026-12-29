@@ -85,15 +85,15 @@ export async function screen({ name: text }, env, now = Date.now()) {
     }
   }
   const all = [...found.values()].sort((a, b) => b.value - a.value || (a.alias ? 1 : 0) - (b.alias ? 1 : 0));
-  // One word alone is too little to name a person.
+  // One word alone counts only when it is the whole name on the list.
   const single = words.length === 1;
-  const good = all.filter(({ value, kind, covered }) => value >= ENOUGH && (!single || covered >= 0.99 || (kind !== "person" && covered >= 0.5)));
+  const good = all.filter(({ value, covered }) => value >= ENOUGH && (!single || covered >= 0.9));
   const checked = `the US OFAC lists (published ${longDay(about.ofac)}) and the UK Sanctions List (${longDay(about.uk)}), which includes UN listings`;
   const base = { name, list_dates: { ofac: about.ofac, uk: about.uk }, lists_checked: [LISTS.S, LISTS.C, LISTS.K, `${UN} (through the UK list)`], source: "US Treasury OFAC and the UK Foreign, Commonwealth & Development Office" };
   const show = (entry) => ({ list: LISTS[entry.list], entry: entry.main, ...(entry.alias ? { matched_alias: entry.alias } : {}), kind: entry.kind, programme: entry.programme, entry_id: entry.id, date: entry.added || about.ofac, date_is: entry.added ? "designated" : "list published", ...(entry.born ? { born: entry.born } : {}), match_score: entry.value });
   if (good.length === 0) {
-    const surname = single ? all.filter(({ kind, hits }) => kind === "person" && hits > 0).length : 0;
-    const hint = surname > 0 ? ` One word is too little to check: it is part of ${surname} listed ${surname === 1 ? "person's name" : "people's names"}, so give the full name.` : all[0]?.value >= 0.6 && all[0].hits > 1 ? ` The closest entry is ${all[0].main} on the ${LISTS[all[0].list]}, which is not the same name.` : "";
+    const partly = single ? all.filter(({ hits }) => hits > 0) : [];
+    const hint = partly.length > 0 ? ` One word is too little to check. It is part of ${partly.length} longer listed ${partly.length === 1 ? "name" : "names"}, such as ${partly[0].main}, so give the full name.` : all[0]?.value >= 0.6 && all[0].hits > 1 ? ` The closest entry is ${all[0].main} on the ${LISTS[all[0].list]}, which is not the same name.` : "";
     return {
       ...base, matched: false, matches: [], lists: [], match_score: single ? 0 : all[0]?.value ?? 0,
       answer: `No name match found for "${name}" on ${checked}.${hint} This checks names only, so it doesn't prove that a person or company is clear.`,

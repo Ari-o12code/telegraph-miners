@@ -18,7 +18,7 @@ const box = ({ lat, lon }, reach) => {
 };
 
 async function stations(place, reach) {
-  const url = `https://${HOST}/api/data/metar?bbox=${box(place, reach)}&format=json`;
+  const url = `https://${HOST}/api/data/metar?bbox=${box(place, reach)}&hours=3&format=json`;
   const { data } = await fetchJson(url, { hosts: [HOST], name: "The US Aviation Weather Center", cf: edgeCache(180), missing: [204, 404] });
   if (data === null) return [];
   if (!Array.isArray(data)) throw unavailable("The US Aviation Weather Center sent an unreadable answer. Try again shortly.");

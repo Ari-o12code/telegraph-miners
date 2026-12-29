@@ -49,12 +49,12 @@ test("finds other spellings and orders, and former names", async () => {
 });
 
 test("no match never reads as a clean bill", async () => {
-  for (const name of ["Maria Testovich", "Boris Smith", "Jane Doe", "Acme Bakery of Nowhere", "Testovich"]) {
+  for (const name of ["Maria Testovich", "Boris Smith", "Jane Doe", "Acme Bakery of Nowhere", "Testovich", "Trading"]) {
     const found = await ask(name);
     assert.deepEqual([found.matched, found.matches, found.lists], [false, [], []], name);
     assert.match(found.answer, /^No name match found for .* doesn't prove that a person or company is clear\.$/);
   }
-  assert.match((await ask("Testovich")).answer, /give the full name/);
+  assert.match((await ask("Testovich")).answer, /part of 2 longer listed names, such as TESTOVICH, Boris.*give the full name/);
 });
 
 test("never states that someone is or isn't sanctioned", async () => {

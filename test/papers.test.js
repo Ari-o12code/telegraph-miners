@@ -41,6 +41,7 @@ test("looks up a DOI, and carries on when one source is down", async () => {
   mock.restoreAll();
   mockFetch({ "export.arxiv.org": feed([["1706.03762", "Attention Is All You Need"]]) });
   assert.deepEqual((await call(service, get("/v1/papers?query=attention%20is%20all%20you%20need"))).body.dois, ["10.48550/arXiv.1706.03762"]);
+  assert.deepEqual((await searchPapers({ query: "10.48550/arXiv.1706.03762" })).dois, ["10.48550/arXiv.1706.03762"]);
   mock.restoreAll();
   mockFetch({});
   await assert.rejects(searchPapers({ query: "zero-knowledge proofs" }), { status: 503 });
