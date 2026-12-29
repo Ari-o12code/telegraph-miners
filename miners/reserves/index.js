@@ -12,7 +12,7 @@ export default createService({
     "/v1/reserve": {
       params: { asset: { required: true, max: 300 } },
       reads: "asset",
-      handle: (params) => { const { asset, insteadOf } = parseAsset(params.asset); return cache.get(`${asset}|${insteadOf ?? ""}`, 60_000, () => reserve(params)); },
+      handle: (params) => { const { asset, insteadOf } = parseAsset(params.asset); return cache.get(`${asset}|${insteadOf ?? ""}|${params.question ?? ""}`, 60_000, () => reserve(params)); },
     },
   },
 });

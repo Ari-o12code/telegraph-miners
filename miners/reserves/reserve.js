@@ -35,14 +35,23 @@ export function parseAsset(text) {
 
 const grouped = (value) => { const [whole, part = ""] = value.split("."); return whole.replace(/\B(?=(\d{3})+$)/g, ",") + (part ? `.${part.slice(0, 8).replace(/0+$/, "") || "0"}` : ""); };
 
-export async function reserve({ asset: text }) {
+// A reserve figure that the question states, to compare with the feed's.
+function claimIn(question, unit) {
+  const found = [...question.matchAll(/(?<![\w.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(k|thousand|m|mn|million|bn?|billion)?(?![\w%])/gi)].map(([, digits, size]) => Number(digits.replaceAll(",", "")) * ({ k: 1e3, t: 1e3, m: 1e6, b: 1e9 }[size?.[0].toLowerCase()] ?? 1)).filter((value) => value >= 100 && !(value >= 1990 && value <= 2100));
+  return found.length === 1 ? { value: found[0], unit } : null;
+}
+
+export async function reserve({ asset: text, question = "" }) {
   const wanted = parseAsset(text);
   const { raw, value, updated, network, block } = await readFeed(wanted);
   const micro = wanted.decimals >= 6 ? raw / 10n ** BigInt(wanted.decimals - 6) : raw * 10n ** BigInt(6 - wanted.decimals);
   const only = wanted.insteadOf ? ` This covers only ${wanted.asset}, the copy bridged to Avalanche. ${wanted.insteadOf} itself has no feed that I know.` : "";
+  const claim = question && claimIn(question, wanted.unit);
+  const near = claim && Math.abs(claim.value / Number(value) - 1) <= 0.02;
+  const lead = claim && /\b(?:is|are|does|do|has|have|did|verify|confirm|check|match|correct|true|claims?|states?|says?)\b/i.test(question) ? `${near ? "Yes, that figure holds." : `No, ${claim.value.toLocaleString("en-US")} is not the attested figure.`} ` : "";
   return {
     asset: wanted.asset, attested_reserve: Number(micro), reserve: value, unit: wanted.unit, block, updated_at: updated, network, feed: wanted.proxy,
     source: `Chainlink proof-of-reserve feed on ${network}`,
-    answer: `The attested reserve behind ${wanted.asset} (${wanted.title}) is ${grouped(value)} ${wanted.unit}, or ${micro} micro-units. Chainlink's proof-of-reserve feed on ${network} reported it at ${minute(updated)}, read at block ${block}.${only}`,
+    answer: `${lead}The attested reserve behind ${wanted.asset} (${wanted.title}) is ${grouped(value)} ${wanted.unit}, or ${micro} micro-units. Chainlink's proof-of-reserve feed on ${network} (${wanted.proxy}) reported it at ${minute(updated)}, read at block ${block}.${only}`,
   };
 }
