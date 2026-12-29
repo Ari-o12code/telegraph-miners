@@ -150,3 +150,5 @@ Economic figures are from the World Bank's World Development Indicators, under C
 Town names are from GeoNames, under CC BY 4.0. Weather data is by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0, and airport reports are from the US National Weather Service. Sanctions entries are from US Treasury OFAC, the UN Security Council, the European Commission and Global Affairs Canada. The UK Sanctions List contains public sector information licensed under the Open Government Licence v3.0. Thank you to arXiv for use of its open access interoperability.
 
 © 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.
+
+Satellite figures contain modified Copernicus Sentinel data 2026. Place search is © OpenStreetMap contributors, under the Open Database License. Text and staff counts from Wikipedia are under CC BY-SA 4.0.
