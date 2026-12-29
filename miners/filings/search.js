@@ -58,8 +58,9 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
     const own = main.filter((one) => !INSIDER.test(one.form));
     const said = (one) => `${one.title} on ${one.date}`;
     const mixed = !form && !topic && insider > 0 && own.length > 0;
-    const newest = mixed ? `The newest is ${said(main[0])}. ${plural(insider, "of them is an insider share form").replace(/s$/, "").replace(/^(\S+) of them is an (.*)$/, insider === 1 ? "$1 of them is an $2" : "$1 of them are $2s")}. ${own.length > 1 ? `The other ${own.length.toLocaleString("en")}, newest first: ${list(own.slice(0, 5).map(said))}` : `The other is ${said(own[0])}`}` : main.length > 1 ? `Newest first: ${list(main.slice(0, 5).map(said))}` : `It is ${/^8/.test(main[0].title) ? "an" : "a"} ${said(main[0])}`;
-    return body(legal, range, main.length, main, `${lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
+    const newest = mixed ? `The newest is ${said(main[0])}. ${plural(insider, "of them is an insider share form").replace(/s$/, "").replace(/^(\S+) of them is an (.*)$/, insider === 1 ? "$1 of them is an $2" : "$1 of them are $2s")}. ${own.length > 1 ? own.length > 5 ? `The other ${own.length.toLocaleString("en")} are company filings, and the 5 newest are ${list(own.slice(0, 5).map(said))}` : `The other ${own.length}, newest first: ${list(own.map(said))}` : `The other is ${said(own[0])}`}` : main.length > 1 ? `${main.length > 5 ? "The 5 newest" : "Newest first"}: ${list(main.slice(0, 5).map(said))}` : `It is ${/^8/.test(main[0].title) ? "an" : "a"} ${said(main[0])}`;
+    // The company's own filings and their links come before insider share forms.
+    return body(legal, range, main.length, mixed ? [...own, ...main.filter((one) => INSIDER.test(one.form))] : main, `${lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
   }
   const topic = name.replace(/["]/g, "").replace(recall ? /\b(?:products?|recalls?|recalled)\b/gi : /$^/, " ").replace(/\s+/g, " ").trim() || name;
   const steps = await Promise.allSettled([recall ? recalls(topic, range) : registerDocuments(topic, range), recall ? registerDocuments(topic, range) : mentions(topic, range, form?.[2])]);

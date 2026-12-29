@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: plain-satellite-images
+protocol: generic
+name: Plain Satellite Images
+description: >-
+  What the newest clear Sentinel-2 image shows at a place, with the shares of vegetation, water, bare or built-up ground, snow and cloud, and what changed since a year earlier or between two dates you name. Takes a place name or coordinates and reads the pixels itself.
+base_url: https://miner-imagery.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/scene
+    external_path: /v1/scene
+    method: GET
+    description: What a satellite image shows at a place, and what changed.
+    intents: [SATELLITE_IMAGERY_ANALYSIS]
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: Place name or latitude and longitude, for example Lake Mead or 36.13, -114.45.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SATELLITE_IMAGERY_ANALYSIS]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: Place name or latitude and longitude, for example Lake Mead or 36.13, -114.45.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    location: { type: [string, "null"] }
+    capture_date: { type: [string, "null"] }
+    findings: { type: [array, "null"], items: { type: string } }
+    summary: { type: [string, "null"] }
+    brief: { type: [string, "null"] }
+    compared_with: { type: [string, "null"] }
+    latitude: { type: [number, "null"] }
+    longitude: { type: [number, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SATELLITE_IMAGERY_ANALYSIS:
+    endpoint: /v1/scene
+    input:
+      location: { from: location }
+      question: { from: question }
+    output:
+      location: { path: location }
+      findings: { path: findings }
+      capture_date: { path: capture_date }
+      summary: { path: summary }
+      brief: { path: brief }
+      answer: { path: answer }

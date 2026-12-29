@@ -75,7 +75,7 @@ export async function assess({ transaction, question = "" }, ai, keep) {
   const reason = opinion ? opinion.reason : `${ruled.length > 0 ? raised : "Nothing about it stands out as risky."}${lowered}${ADVICE[level]}`;
   const summary = `${reason}${opinion && facts.length ? ` Looked up: ${join(facts.map(({ note }) => note))}.` : ""}`;
   return {
-    risk_level: level, risk_score: score, signals: signals.length ? signals : ["no risk sign found"], summary, chain: chain?.chain ?? null, status: chain?.state ?? (hash ? "not_found" : null), checked: wallets.checked, judged_by: opinion?.model ?? "rules",
+    risk_level: level, risk_score: score, signals: signals.length ? signals : ["no risk sign found"], summary: `${summary}${clear ? ` ${clear}` : ""}`, chain: chain?.chain ?? null, status: chain?.state ?? (hash ? "not_found" : null), checked: wallets.checked, judged_by: opinion?.model ?? "rules",
     answer: `${opening(question || transaction, level)}${NAMES[level]}, ${score} out of 1. ${summary}${did ? ` ${did}` : ""}${clear ? ` ${clear}` : ""}`,
   };
 }

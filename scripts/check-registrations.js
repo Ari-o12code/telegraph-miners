@@ -50,6 +50,7 @@ const FIELDS = {
   TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: "total_supply",
   STOCK_PRICE_US_EQUITY: "price_usd",
   B2B_IDENTITY_ENRICHMENT_GENERAL: "employee_count",
+  SATELLITE_IMAGERY_ANALYSIS: "findings",
   STOCK_PRICE_ASX_EQUITY: "price_aud",
   TOKEN_HOLDER_COUNT_GENERAL: "holders_count",
   VULNERABILITY_TRIAGE_GENERAL: "cvss_base_score",

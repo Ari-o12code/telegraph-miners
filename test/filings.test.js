@@ -34,6 +34,7 @@ test("counts a company's filings apart from insider forms", async () => {
   const found = await searchFilings({ entity: "Example Corp", period: "last 12 months" }, NOW);
   assert.deepEqual([found.entity, found.filing_count, found.filings.length, found.urls[0]], ["Example Corp", 5, 5, "https://www.sec.gov/Archives/edgar/data/77/000000000126000000/a.htm"]);
   assert.match(found.answer, /^Example Corp \(EXM\) has made 5 filings with the SEC since 2025-12-29\. The newest is 8-K \(current report: financial results\) on 2026-12-10\. 1 of them is an insider share form\. The other 4, newest first: 8-K/);
+  assert.match(found.filings.at(-1), /^2026-12-08 .*insider/i);
 });
 
 test("narrows to a form or an event and opens with yes or no", async () => {
