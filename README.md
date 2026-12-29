@@ -13,7 +13,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `changes` | `/v1/regression?change=` | Whether a change broke something that worked before | GitHub, GitLab, or the question's own text |
 | `review` | `/v1/review?target=` | Findings and a verdict for packages, code, a contract, a repository or a site | OSV.dev, deps.dev, Sourcify, OpenSSF Scorecard, response headers, a language model |
 | `economy` | `/v1/indicator?indicator=&country=&year=` | Unemployment, inflation and GDP growth by country and year, and monthly unemployment | World Bank, FRED |
-| `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block | mempool.space, blockstream.info |
+| `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block or on a day | mempool.space, blockstream.info, blockchain.info, Coinbase |
 | `company` | `/v1/company?company=&jurisdiction=` | Whether a company is active, with its register details | National registers of France, Norway, Finland and Czechia; GLEIF elsewhere |
 | `airports` | `/v1/disruption?route_or_flight=` | Whether a US airport, route or flight's airports, or a London rail line, is disrupted now | FAA, adsbdb, VRS standing data, Transport for London |
 | `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance, on Ethereum chains, Bitcoin or Solana | PublicNode, dRPC, mempool.space, blockstream.info |

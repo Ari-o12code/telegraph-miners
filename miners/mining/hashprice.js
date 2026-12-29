@@ -3,6 +3,8 @@ import { fetchJson, fetchText } from "../../lib/upstream.js";
 
 const MEMPOOL = "mempool.space";
 const BLOCKSTREAM = "blockstream.info";
+const COINBASE = "api.exchange.coinbase.com";
+const EXPLORER = "blockchain.info";
 const HALVING = 210_000;
 const FIRST_SUBSIDY = 5_000_000_000;
 const HASHES_PER_DIFFICULTY = 2 ** 32;
@@ -22,10 +24,8 @@ export function parseHeight(text) {
 
 // The newest block's height, for a question about the latest one.
 export const isLatest = (text) => /^(?:the )?(?:latest|current|newest|tip|now|most recent)(?: (?:block|height|block height))?$/i.test(text.trim());
-export async function latestHeight() {
-  const { text } = await fetchText(`https://${MEMPOOL}/api/blocks/tip/height`, { name: MEMPOOL, hosts: [MEMPOOL], maxBytes: 100 });
-  return parseHeight(text.trim());
-}
+const tip = async (host) => parseHeight((await fetchText(`https://${host}/api/blocks/tip/height`, { name: host, hosts: [host], maxBytes: 100, timeoutMs: 5000 })).text.trim());
+export const latestHeight = () => tip(MEMPOOL).catch(() => tip(BLOCKSTREAM));
 
 export const subsidyAt = (height) => Math.floor(FIRST_SUBSIDY / 2 ** Math.floor(height / HALVING));
 
@@ -75,23 +75,57 @@ function findBlock(height, headStart) {
   });
 }
 
+const good = (price) => (Number.isFinite(price) && price > 0 ? price : null);
+async function mempoolPrice(timestamp) {
+  const { data } = await fetchJson(`https://${MEMPOOL}/api/v1/historical-price?currency=USD&timestamp=${timestamp}`, { name: MEMPOOL, hosts: [MEMPOOL], timeoutMs: 5000 });
+  const row = data?.prices?.[0];
+  return row && Math.abs(row.time - timestamp) < 2 * 86_400 ? good(row.USD) : null;
+}
+
+// Coinbase's trades in the hour the block was mined.
+async function coinbasePrice(timestamp) {
+  const hour = timestamp - (timestamp % 3600);
+  const at = (seconds) => new Date(seconds * 1000).toISOString();
+  const { data } = await fetchJson(`https://${COINBASE}/products/BTC-USD/candles?granularity=3600&start=${at(hour)}&end=${at(hour)}`, { name: "Coinbase", hosts: [COINBASE], timeoutMs: 5000 });
+  const row = Array.isArray(data) ? data.find(([time]) => time === hour) : null;
+  return row ? good(row[4]) : null;
+}
+
+// The dollar price of bitcoin when a block was mined, or null when no source has one.
+const dollarsAt = async (timestamp) => (await coinbasePrice(timestamp).catch(() => null)) ?? (await mempoolPrice(timestamp).catch(() => null));
+
+// The last block mined by the end of a day.
+export async function heightOn(day) {
+  const end = Date.parse(`${day}T23:59:59Z`) / 1000;
+  try {
+    const { data } = await fetchJson(`https://${MEMPOOL}/api/v1/mining/blocks/timestamp/${end}`, { name: MEMPOOL, hosts: [MEMPOOL], timeoutMs: 5000 });
+    if (Number.isInteger(data?.height)) return data.height;
+  } catch { /* ask the other source */ }
+  const { data } = await fetchJson(`https://${EXPLORER}/blocks/${end * 1000}?format=json`, { name: EXPLORER, hosts: [EXPLORER], maxBytes: 200_000 });
+  const heights = (Array.isArray(data) ? data : data?.blocks ?? []).filter((block) => Number.isInteger(block?.height) && block.time <= end).map(({ height }) => height);
+  if (heights.length === 0) throw unavailable("Neither source could name that day's blocks. Try again shortly.");
+  return Math.max(...heights);
+}
+
 export async function hashpriceAt(height, headStart = HEAD_START_MS) {
   const block = await findBlock(height, headStart);
   if (!block) throw notFound(`Bitcoin has no block ${height} yet.`);
   const { difficulty, timestamp, reward, subsidy, source } = block;
   const price = Number(hashprice(reward, difficulty).toFixed(6));
-  const hashrate = Number(((difficulty * HASHES_PER_DIFFICULTY) / 600 / 1e18).toFixed(6));
-  const fees = Math.max(0, reward - subsidy);
+  const usd = await dollarsAt(timestamp);
   return {
-    answer: `Bitcoin's hashprice at block ${height} is ${price.toFixed(2)} sats per PH/s per day. The block paid ${reward} sats, made up of a ${subsidy} sat subsidy and ${fees} sats in fees, at a difficulty of ${difficulty}.`,
     hashprice_sats_per_ph_day: price,
+    hashprice_usd_per_ph_day: usd ? Number(((price * usd) / 1e8).toFixed(4)) : null,
+    hashprice_without_fees_sats_per_ph_day: Number(hashprice(subsidy, difficulty).toFixed(6)),
     unit: "sats per PH/s per day",
     block_height: height,
-    hashrate_eh_s: hashrate,
+    hashrate_eh_s: Number(((difficulty * HASHES_PER_DIFFICULTY) / 600 / 1e18).toFixed(6)),
     block_time: new Date(timestamp * 1000).toISOString(),
     difficulty,
     reward_sats: reward,
-    fees_sats: fees,
+    subsidy_sats: subsidy,
+    fees_sats: Math.max(0, reward - subsidy),
+    btc_usd: usd,
     source,
   };
 }
