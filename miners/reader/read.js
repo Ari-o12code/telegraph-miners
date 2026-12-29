@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { findTarget } from "../../lib/probe.js";
 import { fetchPage } from "./page.js";
 
@@ -34,11 +34,11 @@ export async function readContent({ content, fields = "", question = "" }, ai) {
   const text = page ? page.text : content;
   if (page && text.length < 40 && !facts && !page.data.length) throw badInput(`${target.hostname} builds that page with scripts, so there is no text in it to read.`);
   const wanted = [fields, question && question !== content && question !== fields && !question.includes(content) ? question : "", target && alone !== target.href ? alone : ""].filter(Boolean).join("\n") || "The title, the author, the date and the main points.";
-  const document = [page?.title && `Title: ${page.title}`, facts, page?.data.length && `Data in the page: ${page.data.join(" ")}`, text].filter(Boolean).join("\n").slice(0, 13_500);
+  const document = [page?.title && `Title: ${page.title}`, facts, page?.data.length && `Data in the page: ${page.data.join(" ")}`, text].filter(Boolean).join("\n").slice(0, 11_000);
   const said = await ask(ai, RULES, `Request: ${wanted}\n\n[Document${page ? ` at ${page.url}` : ""}]\n${document}`, ({ values, title, entities }) => {
     const list = (Array.isArray(values) ? values : []).filter((one) => one?.name).map(({ name, value }) => ({ name: tidy(name, 80), value: value === null || value === undefined || value === "" ? null : tidy(Array.isArray(value) ? value.join("; ") : typeof value === "object" ? JSON.stringify(value) : value, 1500) })).slice(0, 20);
-    return list.length ? { list, title: tidy(title, 200), entities: (Array.isArray(entities) ? entities : []).map((one) => tidy(typeof one === "object" ? one?.value ?? one?.name : one, 100)).filter(Boolean).slice(0, 15), by: MODEL_NAME } : null;
-  }, { maxTokens: 2600 }).catch(() => ({ list: byPatterns(`${facts}\n${text}`, fields || "date, total"), title: "", entities: [], by: "patterns" }));
+    return list.length ? { list, title: tidy(title, 200), entities: (Array.isArray(entities) ? entities : []).map((one) => tidy(typeof one === "object" ? one?.value ?? one?.name : one, 100)).filter(Boolean).slice(0, 15), by: SMALL_NAME } : null;
+  }, { model: MODEL_SMALL, maxTokens: 2600 }).catch(() => ({ list: byPatterns(`${facts}\n${text}`, fields || "date, total"), title: "", entities: [], by: "patterns" }));
   const found = said.list.filter(({ value }) => value !== null);
   const missing = said.list.filter(({ value }) => value === null).map(({ name }) => name);
   const pairs = found.map(({ name, value }) => `${name}: ${value}`);

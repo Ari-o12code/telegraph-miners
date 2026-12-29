@@ -10,12 +10,13 @@ const RULES = `You judge the sentiment that a text expresses.
 Fields: exactly those above.`;
 
 const LABELS = ["positive", "negative", "neutral", "mixed"];
-const GOOD = /\b(?:love[ds]?|great|excellent|amazing|awesome|wonderful|fantastic|perfect(?:ly)?|happy|pleased|delighted|best|good|nice|helpful|friendly|fast|quick(?:ly)?|easy|smooth(?:ly)?|recommend(?:ed)?|thank(?:s|ful| you)?|enjoy(?:ed|able)?|beautiful|impress(?:ed|ive)|reliable|comfortable|brilliant|superb|relieved|proud|excited|worth)\b/gi;
-const BAD = /\b(?:hate[ds]?|terrible|awful|horrible|worst|bad|poor(?:ly)?|broken?|broke|useless|disappoint(?:ed|ing|ment)|slow|rude|waste[ds]?|refund|crash(?:es|ed)?|fail(?:s|ed|ure)?|angry|annoy(?:ed|ing)|frustrat(?:ed|ing)|never again|problem|unacceptable|scam|dirty|late|missing|sad|worried|scared|expensive|defective|ignored|painful|regret)\b/gi;
+const GOOD = /\b(?:love[ds]?|lovely|great|excellent|amazing|awesome|wonderful|fantastic|perfect(?:ly)?|happy|pleased|delighted|best|good|nice|helpful|friendly|fast|quick(?:ly)?|easy|smooth(?:ly)?|recommend(?:ed)?|thank(?:s|ful| you)?|enjoy(?:ed|able)?|beautiful|impress(?:ed|ive)|reliable|comfortable|brilliant|superb|relieved|proud|excited|worth)\b/gi;
+const BAD = /\b(?:hate[ds]?|terrible|awful|horrible|worst|bad|poor(?:ly)?|broken?|broke|useless|disappoint(?:ed|ing|ment)|slow|rude|waste[ds]?|refund|crash(?:es|ed)?|fail(?:s|ed|ure)?|angry|annoy(?:ed|ing)|frustrat(?:ed|ing)|never again|problem|unacceptable|scam|dirty|late|missing|sad|worried|scared|expensive|defective|ignored|painful|regret|dies|logged me out|expected (?:so much )?more)\b/gi;
 
 export function byWords(text) {
   let score = 0;
-  const count = (pattern, sign) => { for (const match of text.matchAll(pattern)) score += /\b(?:not|never|no|isn['’]t|wasn['’]t|don['’]t|didn['’]t|hardly)\s+(?:\w+\s+){0,2}$/i.test(text.slice(Math.max(0, match.index - 24), match.index)) ? -sign : sign; };
+  // "No refund" is a complaint, though "no problem" is not.
+  const count = (pattern, sign) => { for (const match of text.matchAll(pattern)) score += !/^refund$/i.test(match[0]) && /\b(?:not|never|no|isn['’]t|wasn['’]t|don['’]t|didn['’]t|hardly)\s+(?:\w+\s+){0,2}$/i.test(text.slice(Math.max(0, match.index - 24), match.index)) ? -sign : sign; };
   count(GOOD, 1);
   count(BAD, -1);
   const [good, bad] = [text.match(GOOD)?.length ?? 0, text.match(BAD)?.length ?? 0];

@@ -1,6 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
-import { cite, studies } from "../research/evidence.js";
+import { cite, gist, studies } from "../research/evidence.js";
 import { bestSentence, encyclopedia, terms } from "../search/pages.js";
 
 const RULES = `You check whether one claim is true, from the numbered sources that were just found and from what is well established.
@@ -20,10 +20,10 @@ export async function checkClaim({ claim, question = "" }, ai, now = Date.now())
   if ((plain.match(/[\p{L}\p{N}]{2,}/gu) ?? []).length < 2) throw badInput("Send the claim to check as a full sentence.");
   const [pages, papers] = await Promise.all([encyclopedia(plain).catch(() => []), SCIENCE.test(plain) ? studies(terms(plain), 3).catch(() => []) : []]);
   const sources = [
-    ...pages.slice(0, 3).map(({ title, url, text, facts, passages = [] }) => ({ name: `Wikipedia: ${title}`, url, text: `${text}${facts ? ` [Facts box: ${facts}]` : ""} ${passages.join(" ")}`.slice(0, 2600) })),
-    ...papers.map((one) => ({ name: `${one.title} (${cite(one)})`, url: one.url, text: one.text })),
+    ...pages.slice(0, 3).map(({ title, url, text, facts, passages = [] }) => ({ name: `Wikipedia: ${title}`, url, text: `${text}${passages.join(" ")}${facts ? ` [Facts box: ${facts}]` : ""}`.slice(0, 1800) })),
+    ...papers.map((one) => ({ name: `${one.title} (${cite(one)})`, url: one.url, text: gist(one.text, 700) })),
   ];
-  const listed = sources.map(({ name, text }, i) => `[${i + 1}] ${name}: ${text}`).join("\n\n").slice(0, 12_500);
+  const listed = sources.map(({ name, text }, i) => `[${i + 1}] ${name}: ${text}`).join("\n\n").slice(0, 6500);
   const extra = question && question !== claim && !question.includes(claim) ? `\n\n[The whole request: ${question}]` : "";
   const said = await ask(ai, RULES, `Claim: ${plain}${extra}\n\n[Sources]\n${listed || "None found."}\n\n[Today is ${new Date(now).toISOString().slice(0, 10)}.]`, ({ verdict, reasoning, used }) => {
     const [word, why] = [String(verdict).toLowerCase(), tidy(reasoning, 1500)];

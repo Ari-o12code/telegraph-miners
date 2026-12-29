@@ -1,7 +1,7 @@
 import { badInput, notFound } from "../../lib/errors.js";
 import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
 import { encyclopedia } from "../search/pages.js";
-import { cite, studies } from "./evidence.js";
+import { cite, gist, studies } from "./evidence.js";
 
 const RULES = `You answer a research question in one paragraph, from the numbered sources that were just found.
 - The first sentence is the answer itself: what the evidence shows, with the size of the effect or the figure where a source gives it, and how sure it is. Then three to six sentences with what the main sources found, where they disagree, and the main limit of the evidence. Answer every part of the question.
@@ -13,14 +13,14 @@ const short = (text, max = 80) => (text.length <= max ? text : `${text.slice(0, 
 
 export async function research({ question }, ai, now = Date.now()) {
   if ((question.match(/\p{L}{2,}/gu) ?? []).length < 2) throw badInput("Send the research question.");
-  const [papers, pages] = await Promise.all([studies(question), encyclopedia(question).catch(() => [])]);
+  const [papers, pages] = await Promise.all([studies(question, 5), encyclopedia(question).catch(() => [])]);
   const sources = [
-    ...papers.map((one) => ({ name: `${one.title} (${cite(one)})`, url: one.url, text: one.text, about: `study${one.cited ? `, cited ${one.cited} times` : ""}` })),
-    ...pages.slice(0, 2).map(({ title, url, text, passages = [] }) => ({ name: `Wikipedia: ${title}`, url, text: `${text} ${passages.join(" ")}`.slice(0, 2200), about: "encyclopedia" })),
+    ...papers.map((one) => ({ name: `${one.title} (${cite(one)})`, url: one.url, text: gist(one.text), about: `study${one.cited ? `, cited ${one.cited} times` : ""}` })),
+    ...pages.slice(0, 1).map(({ title, url, text, passages = [] }) => ({ name: `Wikipedia: ${title}`, url, text: `${text} ${passages.join(" ")}`.slice(0, 1600), about: "encyclopedia" })),
   ];
   if (!sources.length) throw notFound(`I found no study or article on ${question.slice(0, 100)}.`);
   const listed = sources.map(({ name, text, about }, i) => `[${i + 1}] (${about}) ${name}: ${text}`).join("\n\n");
-  const said = await ask(ai, RULES, `${question}\n\n[Sources]\n${listed.slice(0, 13_500)}\n\n[Today is ${new Date(now).toISOString().slice(0, 10)}.]`, ({ answer, used, brief }) => {
+  const said = await ask(ai, RULES, `${question}\n\n[Sources]\n${listed.slice(0, 8000)}\n\n[Today is ${new Date(now).toISOString().slice(0, 10)}.]`, ({ answer, used, brief }) => {
     const body = tidy(answer, 2600);
     const numbers = [...new Set([...(Array.isArray(used) ? used : []).map(Number), ...[...body.matchAll(/\[(\d+)\]/g)].map(([, n]) => Number(n))])].filter((n) => sources[n - 1]).sort((a, b) => a - b);
     return body.length > 60 ? { body, numbers, brief: tidy(brief, 80) } : null;

@@ -12,7 +12,7 @@ export function abstractOf(index) {
 }
 
 // place is where the source itself ranks the paper.
-const row = (place) => (title, year, author, doi, cited, text, kind = "") => ({ place, title: clean(title, 220), year: Number(year) || null, author: clean(author, 60), url: doi ? `https://doi.org/${String(doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}` : null, cited: Number(cited) || 0, text: clean(text, 1300), kind });
+const row = (place) => (title, year, author, doi, cited, text, kind = "") => ({ place, title: clean(title, 220), year: Number(year) || null, author: clean(author, 60), url: doi ? `https://doi.org/${String(doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}` : null, cited: Number(cited) || 0, text: clean(text, 2400), kind });
 
 async function openAlex(topic) {
   const query = new URLSearchParams({ search: topic, "per-page": "8", filter: "has_abstract:true,is_retracted:false", select: "title,publication_year,doi,cited_by_count,abstract_inverted_index,authorships,type" });
@@ -26,14 +26,18 @@ async function europePmc(topic) {
   return (data?.resultList?.result ?? []).map((one, place) => row(place)(one.title, one.pubYear, one.authorString?.split(",")[0], one.doi, one.citedByCount, String(one.abstractText ?? "").replace(/<[^>]+>/g, " "), (one.pubTypeList?.pubType ?? []).join(", ")));
 }
 
+// Words that shape the question but rarely stand in a paper's title, since the search wants every word.
+const SHAPE = /\b(?:rais(?:e|es|ing)|lower(?:s|ing)?|reduc(?:e|es|ing)|increas(?:e|es|ing)|chang(?:e|es|ing)|affects?|improv(?:e|es|ing)|helps?|causes?|effective(?:ness)?|effects?|evidence|stud(?:y|ies)|research|shows?|suggests?|says?|main|key|major|compar(?:e|ed|ison)|versus|vs|differences?|between|handle|works?|working|actually|really|current(?:ly)?|recent(?:ly)?|best|better|more|less|than|cost|using|used|role|impact|drinking|eating|taking|long-?term|short-?term|explain|describe|summari[sz]e|known|there|people|limits?|limitations?|challenges?)\b/gi;
+const subject = (topic) => topic.replace(SHAPE, " ").replace(/\s+/g, " ").trim();
 const roots = (text) => [...new Set(terms(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
 const REVIEW = /review|meta-analysis|guideline/i;
 
 // Papers with their abstracts, those that cover the question best first, reviews and well-cited ones ahead of the rest.
 export async function studies(question, count = 6) {
   const topic = terms(question).slice(0, 180);
-  const found = (await Promise.allSettled([openAlex(topic), europePmc(topic)])).flatMap(({ value }) => value ?? []);
-  const wanted = roots(question);
+  const narrow = subject(topic) || topic;
+  const found = (await Promise.allSettled([openAlex(narrow), europePmc(narrow), ...(narrow === topic ? [] : [openAlex(topic)])])).flatMap(({ value }) => value ?? []);
+  const wanted = roots(narrow);
   const seen = new Set();
   return found.filter(({ title, text, url }) => { const key = title.toLowerCase(); if (!url || text.length < 120 || seen.has(key)) return false; seen.add(key); return true; }).map((one) => {
     const [head, body] = [one.title.toLowerCase(), one.text.toLowerCase()];
@@ -43,4 +47,6 @@ export async function studies(question, count = 6) {
   }).filter(({ covers }) => covers >= 0.5).sort((a, b) => b.score - a.score).slice(0, count);
 }
 
+// An abstract's opening and its end, where the results stand.
+export const gist = (text, max = 950) => (text.length <= max ? text : `${text.slice(0, 250).replace(/\s+\S*$/, "")} ... ${text.slice(250 - max).replace(/^\S*\s+/, "")}`);
 export const cite = ({ title, author, year }) => [author, year].filter(Boolean).join(", ") || title;
