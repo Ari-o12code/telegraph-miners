@@ -43,6 +43,7 @@ export function standing(filings, day) {
   return { newest, next, due, kind: foreign ? newest.form : yearEnd ? "10-K" : "10-Q", current: day <= addDays(due, 5), notice: filings.find(({ form, date }) => /^NT 10-?[KQ]|^NT 20-?F/.test(form) && date > newest.date && date <= day) ?? null };
 }
 
+const asksWhen = (question) => /\b(?:when|what date|which date|what day|which day)\b[^.?!]*\b(?:latest|last|newest|most recent(?:ly)?)\b|\b(?:date|day) of (?:its|the|their|\S+) (?:latest|last|newest|most recent)\b|\b(?:latest|newest|most recent) [^.?!]*\bwhen\b/i.test(question);
 const asksWhether = (question) => /^\W*(?:did|has|have|is|are|was|were|does|any)\b|[.!?]\s*(?:did|has|have|is|are)\b/i.test(question);
 
 function body(entity, range, count, filings, answer) {
@@ -87,7 +88,7 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
     const mixed = !form && !topic && insider > 0 && own.length > 0;
     const newest = mixed ? `The newest is ${said(main[0])}. ${plural(insider, "of them is an insider share form").replace(/s$/, "").replace(/^(\S+) of them is an (.*)$/, insider === 1 ? "$1 of them is an $2" : "$1 of them are $2s")}. ${own.length > 1 ? own.length > 5 ? `The other ${own.length.toLocaleString("en")} are company filings, and the 5 newest are ${list(own.slice(0, 5).map(said))}` : `The other ${own.length}, newest first: ${list(own.map(said))}` : `The other is ${said(own[0])}`}` : main.length > 1 ? `${main.length > 5 ? "The 5 newest" : "Newest first"}: ${list(main.slice(0, 5).map(said))}` : `It is ${/^8/.test(main[0].title) ? "an" : "a"} ${said(main[0])}`;
     // The company's own filings and their links come before insider share forms.
-    return body(legal, range, main.length, mixed ? [...own, ...main.filter((one) => INSIDER.test(one.form))] : main, `${lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
+    return body(legal, range, main.length, mixed ? [...own, ...main.filter((one) => INSIDER.test(one.form))] : main, `${asksWhen(question) ? `The latest was filed on ${main[0].date}: ${main[0].title}. ` : lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
   }
   const topic = name.replace(/["]/g, "").replace(recall ? /\b(?:products?|recalls?|recalled)\b/gi : /$^/, " ").replace(/\s+/g, " ").trim() || name;
   const steps = await Promise.allSettled([recall ? recalls(topic, range) : registerDocuments(topic, range), recall ? registerDocuments(topic, range) : mentions(topic, range, form?.[2])]);
