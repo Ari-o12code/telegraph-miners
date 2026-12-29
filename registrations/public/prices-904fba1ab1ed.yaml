@@ -1,0 +1,71 @@
+version: "1"
+kind: miner
+slug: plain-crypto-prices
+protocol: generic
+name: Plain Crypto Prices
+description: >-
+  A coin's or token's price in US dollars now, read on chain from Chainlink's price feeds. Covers about 190 coins and says when the price was last updated.
+base_url: https://miner-prices.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/price
+    external_path: /v1/price
+    method: GET
+    description: The current US dollar price of a coin or token.
+    intents: [CRYPTO_PRICE_USD]
+    params:
+      query:
+        required:
+          - name: symbol
+            type: string
+            intents: ["*"]
+            description: Coin or token symbol or name, for example BTC.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CRYPTO_PRICE_USD]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [symbol]
+  properties:
+    symbol:
+      type: string
+      description: Coin or token symbol or name, for example BTC.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    symbol: { type: [string, "null"] }
+    price_usd: { type: [number, "null"] }
+    currency: { type: [string, "null"] }
+    updated_at: { type: [string, "null"] }
+    network: { type: [string, "null"] }
+    feed: { type: [string, "null"] }
+    block: { type: [integer, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CRYPTO_PRICE_USD:
+    endpoint: /v1/price
+    input:
+      symbol: { from: symbol }
+      question: { from: question }
+    output:
+      price_usd: { path: price_usd }

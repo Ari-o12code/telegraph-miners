@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-paper-search
+protocol: generic
+name: Plain Paper Search
+description: >-
+  Research papers on a topic, by title, author, year and DOI, from Crossref and arXiv. Puts papers whose title fits the topic first, then the more cited ones.
+base_url: https://miner-papers.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/papers
+    external_path: /v1/papers
+    method: GET
+    description: Papers that match a topic, title or DOI.
+    intents: [ACADEMIC_SEARCH_GENERAL]
+    params:
+      query:
+        required:
+          - name: query
+            type: string
+            intents: ["*"]
+            description: Topic, title or DOI, for example CRISPR gene editing for sickle cell disease.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [ACADEMIC_SEARCH_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [query]
+  properties:
+    query:
+      type: string
+      description: Topic, title or DOI, for example CRISPR gene editing for sickle cell disease.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    query: { type: [string, "null"] }
+    paper_titles: { type: [array, "null"], items: { type: string } }
+    dois: { type: [array, "null"], items: { type: string } }
+    total_matches: { type: [integer, "null"] }
+    brief: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  ACADEMIC_SEARCH_GENERAL:
+    endpoint: /v1/papers
+    input:
+      query: { from: query }
+      question: { from: question }
+    output:
+      paper_titles: { path: paper_titles }
+      dois: { path: dois }
+      total_matches: { path: total_matches }
+      brief: { path: brief }

@@ -1,0 +1,75 @@
+version: "1"
+kind: miner
+slug: plain-token-reserves
+protocol: generic
+name: Plain Token Reserves
+description: >-
+  The reserve reported on chain behind a wrapped, staked or dollar token, from Chainlink's proof-of-reserve feeds, with the block and date. Covers about 40 tokens. Does not audit the reserve.
+base_url: https://miner-reserves.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/reserve
+    external_path: /v1/reserve
+    method: GET
+    description: The attested reserve behind a token, in millionths of the underlying unit.
+    intents: [ASSET_RESERVE_ATTESTATION_GENERAL]
+    params:
+      query:
+        required:
+          - name: asset
+            type: string
+            intents: ["*"]
+            description: Token symbol, name or contract address, for example WBTC.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [ASSET_RESERVE_ATTESTATION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [asset]
+  properties:
+    asset:
+      type: string
+      description: Token symbol, name or contract address, for example WBTC.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    asset: { type: [string, "null"] }
+    attested_reserve: { type: [number, "null"] }
+    reserve: { type: [string, "null"] }
+    unit: { type: [string, "null"] }
+    block: { type: [integer, "null"] }
+    updated_at: { type: [string, "null"] }
+    network: { type: [string, "null"] }
+    feed: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  ASSET_RESERVE_ATTESTATION_GENERAL:
+    endpoint: /v1/reserve
+    input:
+      asset: { from: asset }
+      question: { from: question }
+    output:
+      attested_reserve: { path: attested_reserve }
+      asset: { path: asset }
+      block: { path: block }
+      source: { path: source }

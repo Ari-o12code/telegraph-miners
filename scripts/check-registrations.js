@@ -39,6 +39,11 @@ const FIELDS = {
   FX_NOW_EUR: "rate",
   FX_NOW_CAD: "rate",
   FX_NOW_SEK: "rate",
+  CRYPTO_PRICE_USD: "price_usd",
+  ASSET_RESERVE_ATTESTATION_GENERAL: "attested_reserve",
+  WEATHER_CHECK_TEMPERATURE: "temperature_c",
+  ACADEMIC_SEARCH_GENERAL: "paper_titles",
+  SANCTIONS_SCREENING_MATCH_GENERAL: "matched",
 };
 
 export function check(config, source, { ready = false } = {}) {
