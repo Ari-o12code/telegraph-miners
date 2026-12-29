@@ -61,9 +61,11 @@ export async function assess({ transaction, question = "" }, ai, keep) {
   const did = chain ? `On ${chain.chain}${chain.block ? ` in block ${chain.block}` : ""}, ${chain.from} ${chain.did}.` : "";
 
   const looked = [did, ...facts.map(({ note }) => note), clear, ...named.map((name) => `one address is the ${name}`)].filter(Boolean).join(" ");
-  const opinion = described ? await judge(ai, text, looked).catch(() => null) : null;
-  const floor = combine(facts);
-  const score = opinion ? Math.round(Math.min(0.98, Math.max(0.05, opinion.score, facts.some(({ weight }) => weight >= 0.8) ? floor : 0)) * 100) / 100 : combine([...facts, ...(described ? signs.signals : [])], signs.calms);
+  const said = described ? await judge(ai, text, looked).catch(() => null) : null;
+  // What was read on the chain or the lists settles it when it is worse than the model's view.
+  const settled = facts.some(({ weight }) => weight >= 0.8) && said && levelOf(said.score) !== levelOf(combine(facts)) && said.score < combine(facts);
+  const opinion = settled ? null : said;
+  const score = opinion ? Math.round(Math.min(0.98, Math.max(0.05, opinion.score)) * 100) / 100 : combine([...facts, ...(described ? signs.signals : [])], signs.calms);
   const level = levelOf(score);
   const seen = described && !opinion ? signs : { signals: [], calms: [] };
   const ruled = [...facts, ...seen.signals].map(({ note }) => note);

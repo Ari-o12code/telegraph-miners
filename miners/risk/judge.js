@@ -6,14 +6,17 @@ Judge only from the facts given. Facts marked "Looked up" were read from the cha
 - Medium (0.30 to 0.59): one or two mild signs, such as a new payee, a large amount or an odd hour, with nothing worse.
 - High (0.60 to 0.84): several signs together, or one strong one, such as structuring under a reporting limit, card testing, mismatched countries with a new device, an unlimited approval to an unknown contract, or changed bank details.
 - Critical (0.85 to 0.98): sanctioned parties, mixers, known scam or drainer wallets, stolen funds, or a plain scam.
+- Tornado Cash is a mixer that the US took off its sanctions list in March 2025, so call it a mixer and not sanctioned.
 - An ordinary transaction with no warning sign is low, even when little is known about it. Never invent facts, names or amounts.
 Fields: "risk_score": a number from 0 to 1. "signals": up to 6 short phrases, each one a fact from the text that raises or lowers the risk. "reason": one or two plain sentences that give the deciding facts and, when the risk is not low, what to do.`;
+
+const tidy = (text, max) => clean(text, max).replace(/\s*[\u2013-\u2015]\s*/g, ", ").replace(/[\u2010-\u2012]/g, "-");
 
 export function judge(ai, text, facts) {
   return ask(ai, RULES, facts ? `${text}\n\n[Looked up: ${facts}]` : text, ({ risk_score, signals, reason }) => {
     const score = Number(risk_score);
-    const why = clean(reason, 500);
+    const why = tidy(reason, 500);
     if (!(score >= 0 && score <= 1) || !why) return null;
-    return { score, signals: (Array.isArray(signals) ? signals : []).filter((line) => typeof line === "string").map((line) => clean(line, 140)).filter(Boolean).slice(0, 6), reason: why, model: MODEL_NAME };
+    return { score, signals: (Array.isArray(signals) ? signals : []).filter((line) => typeof line === "string").map((line) => tidy(line, 140)).filter(Boolean).slice(0, 6), reason: why, model: MODEL_NAME };
   });
 }
