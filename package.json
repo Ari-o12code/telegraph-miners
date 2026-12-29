@@ -12,7 +12,8 @@
     "live": "node scripts/live.js",
     "uptime": "node scripts/uptime.js",
     "deploy": "node scripts/deploy.js",
-    "files": "node scripts/files.js"
+    "files": "node scripts/files.js",
+    "lists": "node scripts/lists.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

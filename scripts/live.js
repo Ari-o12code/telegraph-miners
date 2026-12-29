@@ -8,7 +8,9 @@ const args = process.argv.slice(2);
 const deployed = args.includes("--deployed");
 const only = args.filter((arg) => !arg.startsWith("--"));
 const limits = { limit: async () => ({ success: true }) };
-const env = { CALLER_LIMIT: limits, TOTAL_LIMIT: limits, GITHUB_TOKEN: process.env.GITHUB_TOKEN };
+// The sanctions miner reads files that scripts/lists.js makes.
+const LISTS = { fetch: async ({ url }) => new Response(readFileSync(new URL(`../miners/sanctions/lists${new URL(url).pathname}`, import.meta.url))) };
+const env = { CALLER_LIMIT: limits, TOTAL_LIMIT: limits, GITHUB_TOKEN: process.env.GITHUB_TOKEN, LISTS };
 
 const address = (miner) => readFileSync(new URL(`../miners/${miner}/registration.yaml`, import.meta.url), "utf8").match(/^base_url: (\S+)$/m)[1];
 async function ask(miner, path, params) {

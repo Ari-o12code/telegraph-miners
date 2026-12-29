@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readCsv, readOfac, readUk, shards } from "../miners/sanctions/build.js";
+import service from "../miners/sanctions/index.js";
+import { shardOf } from "../miners/sanctions/names.js";
+import { parseName, screen } from "../miners/sanctions/screen.js";
+import { call, get, openLimits } from "./helpers.js";
+
+// Made-up entries in the lists' own layouts.
+const SDN = `101,"TESTOVICH, Boris Ivanovich","individual","TEST-EO1] [TEST2",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,"DOB 07 Oct 1952; nationality Nowhere."
+102,"EXAMPLE TRADING COMPANY ""ACME"" LLC",-0- ,"TEST",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- 
+103,"HIZBALTEST",-0- ,"TEST",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- 
+\u001a`;
+const ALT = `101,1,"aka","TESTOVITCH, Boris",-0- \n102,2,"fka","OLD ACME",-0- \n`;
+const UK = `Report Date: 23-Dec-2026
+Unique ID,UN Reference Number,Name 6,Name 1,Name 2,Name 3,Name 4,Name 5,Name type,Regime Name,Designation Type,Designation source,Date Designated,D.O.B
+TST1,,TESTOVICH,Boris,,,,,Primary Name,The Test (Sanctions) (EU Exit) Regulations 2019,Individual,UK,25/02/2022,07/10/1952
+TST1,,TESTOVICH,Borya,,,,,Alias,The Test (Sanctions) (EU Exit) Regulations 2019,Individual,UK,25/02/2022,07/10/1952
+TST2,TAe.1,"Sample Front, The",,,,,,Primary Name,The Other (Sanctions) Regulations 2020,Entity,UN,29/06/2012,
+`;
+const files = shards([...readOfac("S", SDN, ALT), ...readUk(UK)]);
+const about = { fetched: new Date().toISOString(), ofac: "2026-12-18", uk: "2026-12-23", sizes: files.map((text) => text.length) };
+const lists = (extra = {}) => ({ LISTS: { fetch: async ({ url }) => { const path = new URL(url).pathname; return new Response(path === "/about.json" ? JSON.stringify({ ...about, ...extra }) : files[Number(path.match(/\/s\/(\d+)\.txt/)[1])]); } } });
+const ask = (name, extra) => screen({ name }, lists(extra));
+
+test("reads both lists' layouts", () => {
+  assert.deepEqual([...readCsv('a,"b ""c"", d"\r\ne,f')], [["a", 'b "c", d'], ["e", "f"]]);
+  const [person, body] = readOfac("S", SDN, ALT);
+  assert.deepEqual([person.kind, person.programme, person.born, person.names], ["person", "TEST-EO1, TEST2", "1952", ["TESTOVITCH, Boris"]]);
+  assert.equal(body.kind, "body");
+  const [first, second] = readUk(UK);
+  assert.deepEqual([first.name, first.programme, first.added, first.un], ["TESTOVICH, Boris", "Test", "2022-02-25", false]);
+  assert.deepEqual([second.name, second.un], ["Sample Front, The", true]);
+});
+
+test("reports a match with the list, entry and date, and never says who it is", async () => {
+  const found = await ask("Is Boris Testovich on the OFAC list?");
+  assert.deepEqual([found.matched, found.name, found.match_score], [true, "Boris Testovich", 1]);
+  assert.deepEqual(found.lists, ["UK Sanctions List", "US OFAC SDN List"]);
+  assert.match(found.answer, /US OFAC SDN List: TESTOVICH, Boris Ivanovich/);
+  assert.match(found.answer, /UK Sanctions List: TESTOVICH, Boris \(Test, born 1952, designated 25 Feb 2022\)/);
+  assert.match(found.answer, /A name match alone doesn't show that it is the same person/);
+  assert.deepEqual(found.matches.map(({ date, date_is }) => [date, date_is]), [["2026-12-18", "list published"], ["2022-02-25", "designated"]]);
+  assert.deepEqual((await ask("The Sample Front")).lists, ["UK Sanctions List", "UN Security Council list"]);
+});
+
+test("finds other spellings and orders, and former names", async () => {
+  for (const name of ["TESTOVICH, Boris", "boris testovic", "Boris Ivanovich Testovich", "Old Acme", "Hezbaltest", "ACME Example Trading"]) assert.equal((await ask(name)).matched, true, name);
+});
+
+test("no match never reads as a clean bill", async () => {
+  for (const name of ["Maria Testovich", "Boris Smith", "Jane Doe", "Acme Bakery of Nowhere", "Testovich"]) {
+    const found = await ask(name);
+    assert.deepEqual([found.matched, found.matches, found.lists], [false, [], []], name);
+    assert.match(found.answer, /^No name match found for .* doesn't prove that a person or company is clear\.$/);
+  }
+  assert.match((await ask("Testovich")).answer, /give the full name/);
+});
+
+test("never states that someone is or isn't sanctioned", async () => {
+  for (const name of ["Boris Testovich", "Jane Doe", "Old Acme"]) assert.doesNotMatch((await ask(name)).answer, /sanctioned|\bis clear\b(?<!person or company is clear)/i);
+});
+
+test("refuses a country, an empty name and an old copy of the lists", async () => {
+  await assert.rejects(ask("Iran"), { status: 422 });
+  await assert.rejects(ask("??"), { status: 400 });
+  await assert.rejects(ask("Boris Testovich", { fetched: "2026-01-01T00:00:00Z" }), { status: 503 });
+  await assert.rejects(screen({ name: "Boris Testovich" }, { LISTS: { fetch: async () => new Response("", { status: 404 }) } }), { status: 503 });
+});
+
+test("takes the name out of a question", () => {
+  const wanted = { "Is Bank of Moscow sanctioned?": "Bank of Moscow", 'Screen "Example Oil Company" against sanctions lists': "Example Oil Company", "is there a sanctions match for Kim Jong Un?": "Kim Jong Un", "Has Roman Example been designated by the UK?": "Roman Example", "Ivan Example, born 1970": "Ivan Example" };
+  for (const [text, name] of Object.entries(wanted)) assert.equal(parseName(text), name);
+});
+
+test("files names by sound and answers over HTTP", async () => {
+  assert.equal(shardOf("hezbollah"), shardOf("hizballah"));
+  assert.equal(shardOf("osama"), shardOf("usama"));
+  const { status, body } = await call(service, get("/v1/screen?name=Boris%20Testovich"), { ...openLimits, ...lists() });
+  assert.deepEqual([status, body.matched, Object.keys(body)[0]], [200, true, "answer"]);
+});
