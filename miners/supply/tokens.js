@@ -384,6 +384,7 @@ KTA|base|0xc0634090f2fe6c6d75e61be2b949464abb498973|Keeta
 LAVA|base|0x11e969e9b3f89cb16d686a03cd8508c9fc0361af|Lava Network
 LCAP|base|0x4da9a0f397db1397902070f93a4d6ddbc0e0e6e8|Large Cap DTF
 LCX|base|0xd7468c14ae76c3fc308aeadc223d5d1f71d3c171|LCX
+LINK|base|0x88fb150bdc53a65fe94dea0c9ba0a6daf8c6e196|ChainLink Token
 LMTS|base|0x9eadbe35f3ee3bf3e28180070c429298a1b02f93|Limitless
 LMWR|base|0xe997017e0cb0ceb503565f181e9ea922cd979c35|LimeWire Token
 LQTY|base|0x5259384690acf240e9b0a8811bd0ffbfbddc125c|Liquity
