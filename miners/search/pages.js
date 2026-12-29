@@ -21,9 +21,26 @@ export function factsBox(wikitext) {
 
 const tidyText = (text, max) => clean(text.replace(/\[\[File:[^\]]*\]*\s*/g, "").replace(/\s*\([^()]*(?:[;ˈˌːɛəʊɪɑɔ]|-[A-Z]{2})[^()]*\)/, ""), max);
 
+const roots = (text) => [...new Set(terms(text).toLowerCase().split(" ").filter((word) => word.length > 2).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
+
+// The sentence in the pages that shares most words with the question. Null when none shares two that its title lacks.
+export function bestSentence(pages, text) {
+  const wanted = roots(text);
+  let best = null;
+  for (const [rank, { title, text: opening, passages: parts = [] }] of pages.slice(0, 3).entries()) {
+    const named = title.toLowerCase();
+    for (const line of [opening, ...parts].join(" ").split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+      const lower = line.toLowerCase();
+      const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * 0.5;
+      if (line.length > 30 && line.length < 500 && (!best || score > best.score)) best = { line: line.trim(), title, score };
+    }
+  }
+  return best && best.score >= 2 ? best : null;
+}
+
 // The paragraphs of an article that share most words with the question, in their own order.
 export function passages(article, text, count = 3) {
-  const wanted = [...new Set(terms(text).toLowerCase().split(" ").filter((word) => word.length > 2).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
+  const wanted = roots(text);
   let section = "";
   const scored = article.split("\n").map((line, at) => {
     const heading = line.match(/^=+\s*(.*?)\s*=+$/)?.[1];
@@ -48,7 +65,7 @@ export async function encyclopedia(text) {
   if (pages.length) {
     const box = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "parse", page: pages[0].title, prop: "wikitext", section: "0", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 5000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => factsBox(page?.parse?.wikitext ?? "")).catch(() => "");
     pages[0].facts = box;
-    await Promise.all(pages.slice(0, 3).map(async (one, at) => { one.passages = await article(one.title).then((body) => passages(body, text, at ? 2 : 3)).catch(() => []); }));
+    await Promise.all(pages.slice(0, 2).map(async (one, at) => { one.passages = await article(one.title).then((body) => passages(body, text, at ? 2 : 3)).catch(() => []); }));
   }
   return pages;
 }

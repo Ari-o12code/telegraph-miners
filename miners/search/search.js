@@ -1,7 +1,7 @@
 import { badInput, notFound } from "../../lib/errors.js";
 import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
 import { headlines, liveFigures } from "./live.js";
-import { encyclopedia, posted, terms } from "./pages.js";
+import { bestSentence, encyclopedia, posted, terms } from "./pages.js";
 
 const RULES = `You answer a question from search results that were just fetched.
 - The first sentence is the answer itself, with the exact name, figure, version or date, and as of when. Then one to three sentences with the facts that support it and which source says so. Answer every part of the question.
@@ -10,6 +10,13 @@ const RULES = `You answer a question from search results that were just fetched.
 Fields: "answer": the full reply in plain sentences. "used": the numbers of the results you used.`;
 
 const first = (text, count = 2) => (text.match(/[^.!?]+(?:[.!?](?=\s|$)|$)(?:(?<=\b(?:Inc|Ltd|Co|Dr|Mr|St|U\.S)\.)[^.!?]*[.!?])?/g) ?? [text]).slice(0, count).join("").trim();
+
+// Without the model: the sentence nearest the question, then the opening of the first page.
+function closest(wiki, text) {
+  const best = bestSentence(wiki, text);
+  const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
+  return !best || opening.includes(best.line) ? opening : `${best.line} (Wikipedia, "${best.title}") ${first(wiki[0].text, 1)}`;
+}
 
 export async function search({ query, question = "" }, env, now = Date.now()) {
   const text = question && question !== query && question.length > query.length ? question : query;
@@ -28,7 +35,7 @@ export async function search({ query, question = "" }, env, now = Date.now()) {
     return body.length > 10 ? { answer: body, used: (Array.isArray(used) ? used : []).map(Number).filter((n) => results[n - 1]), judged_by: MODEL_NAME } : null;
   }, { maxTokens: 1500 }).catch(() => null);
   const near = news.filter(({ close }) => close);
-  const plain = [figures[0], !figures.length && wiki[0] ? `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")` : "", near[0] ? `In the news: ${near.slice(0, 3).map(({ title, date }) => `"${title}"${date ? `, ${date}` : ""}`).join("; ")}.` : ""].filter(Boolean).join(" ");
+  const plain = [figures[0], !figures.length && wiki[0] ? said ? "" : closest(wiki, text) : "", near[0] ? `In the news: ${near.slice(0, 3).map(({ title, date }) => `"${title}"${date ? `, ${date}` : ""}`).join("; ")}.` : ""].filter(Boolean).join(" ");
   const order = said?.used.length ? [...said.used.map((n) => results[n - 1]), ...results.filter((_, i) => !said.used.includes(i + 1))] : results;
   return {
     query: text.slice(0, 300), answer: said?.answer ?? (plain || `The closest pages: ${results.slice(0, 3).map(({ title }) => title).join("; ")}.`),
