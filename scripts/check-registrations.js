@@ -50,6 +50,7 @@ const FIELDS = {
   TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: "total_supply",
   STOCK_PRICE_US_EQUITY: "price_usd",
   CURRENCY_EXCHANGE_CONVERT: "converted_amount",
+  URL_SCAN_VERDICT: "safe",
   ONCHAIN_METRIC_VERIFY_GENERAL: "balance_gwei",
 };
 

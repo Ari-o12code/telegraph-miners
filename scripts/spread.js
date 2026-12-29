@@ -292,6 +292,17 @@ export const FRESH = [
     ["latest", "What is the current hashprice in USD per PH/s per day?", /was \$\d+\.\d\d per PH/],
     ["100000", "Hashprice at block 100000 in sats per TH/s?", /sats per TH\/s per day/],
   ].map(([block_height, question, pattern]) => ["mining", "/v1/hashprice", { block_height, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
+  ...ask("links", "/v1/scan", "safe", is(true))(...[
+    ["https://www.wikipedia.org/"], ["https://github.com/nodejs/node", "Is it safe to open https://github.com/nodejs/node?"], ["bbc.co.uk/news"], ["https://www.gov.uk/council-tax", "Is this a real government page: https://www.gov.uk/council-tax"], ["https://www.paypal.com/signin", "My friend says https://www.paypal.com/signin is a phishing page. Is it?"],
+    ["https://accounts.google.com/v3/signin"], ["https://www.gtbank.com/", "Is https://www.gtbank.com/ the real GTBank site?"], ["https://nodejs.org/dist/v22.0.0/node-v22.0.0.pkg"], ["https://www.unilag.edu.ng"], ["http://neverssl.com/", "Is http://neverssl.com/ dangerous?"], ["hxxps://www.mozilla[.]org/en-US/"], ["https://docs.python.org/3/library/ssl.html"], ["https://apple.com/shop"], ["https://support.microsoft.com/en-us/account-billing"], ["https://www.punchng.com"], ["https://stackoverflow.com/questions"],
+  ].map(([url, question]) => ({ url, ...(question ? { question } : {}) }))),
+  ...ask("links", "/v1/scan", "safe", is(false))(...[
+    ["http://malware.testcategory.com/"], ["http://phishing.testcategory.com/", "Should I avoid http://phishing.testcategory.com/ ?"], ["https://paypa1-secure.com/login"], ["http://secure-login.paypal.com.account-verify.xyz/update", "I got this in an email, is it legit? http://secure-login.paypal.com.account-verify.xyz/update"], ["https://rnicrosoft.com/account"], ["https://faceboook.com/", "Is https://faceboook.com/ safe?"],
+    ["http://45.133.1.20/update/invoice.exe", "Is it okay to run the file at http://45.133.1.20/update/invoice.exe ?"], ["https://www.google.com@bad-host.example/login"], ["https://netflix-payment-update.web.app/"], ["https://gtbank-verify-bvn.com/"], ["https://xn--pypal-4ve.com/"], ["https://this-site-cannot-exist-zz81q.com/"], ["https://metamask-wallet-restore.io/phrase"], ["https://amazon-gift-claim.shop/"], ["https://usps-parcel-redeliver.top/track"], ["https://opay-bonus-claim.ng/"],
+  ].map(([url, question]) => ({ url, ...(question ? { question } : {}) }))),
+  ...[
+    ["https://www.paypal.com/", "Is https://www.paypal.com/ safe to visit?", /^Yes\. .*looks safe/], ["https://www.paypal.com/", "Is https://www.paypal.com/ malicious?", /^No\. .*looks safe/], ["https://paypa1.com/", "Is https://paypa1.com/ safe or malicious?", /^https:\/\/paypa1\.com\/ is not safe/], ["https://paypa1.com/", "Would you block https://paypa1.com/ as phishing?", /^Yes\. .*not safe/], ["https://paypa1.com/", "Can I trust https://paypa1.com/ with my card?", /^No\. .*look-alike/], ["https://bit.ly/3hC2q", undefined, /The short link leads to http/],
+  ].map(([url, question, pattern]) => ["links", "/v1/scan", { url, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
   ...[
     ["Viktor Bout", "Which OFAC programme is Viktor Bout listed under, and what do the remarks say?", /^Yes, .*US OFAC entry says: .*DOB/],
     ["Rosneft", "Is Rosneft on the SDN list under RUSSIA-EO14024?", /^(?:Yes|No), .*Russia/],

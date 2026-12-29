@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-link-scan
+protocol: generic
+name: Plain Link Scan
+description: >-
+  Whether a link is safe to visit, and why. Reads the address for borrowed brand names, look-alike letters, hidden hosts and program downloads, checks its domain's age and three public threat lists, and follows short links. It never opens the page.
+base_url: https://miner-links.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/scan
+    external_path: /v1/scan
+    method: GET
+    description: Whether one link is safe to visit, with the reasons.
+    intents: [URL_SCAN_VERDICT]
+    params:
+      query:
+        required:
+          - name: url
+            type: string
+            intents: ["*"]
+            description: The web address to scan, for example https://example.com/page.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [URL_SCAN_VERDICT]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      description: The web address to scan, for example https://example.com/page.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    url: { type: [string, "null"] }
+    safe: { type: [boolean, "null"] }
+    verdict: { type: [string, "null"] }
+    reasons: { type: [array, "null"], items: { type: string } }
+    notes: { type: [array, "null"], items: { type: string } }
+    listed_by: { type: [array, "null"], items: { type: string } }
+    checked: { type: [array, "null"], items: { type: string } }
+    leads_to: { type: [string, "null"] }
+    imitates: { type: [string, "null"] }
+    domain_age_days: { type: [number, "null"] }
+    checked_at: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  URL_SCAN_VERDICT:
+    endpoint: /v1/scan
+    input:
+      url: { from: url }
+      question: { from: question }
+    output:
+      safe: { path: safe }

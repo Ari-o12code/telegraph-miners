@@ -41,6 +41,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 | `convert` | `/v1/convert?from_currency=&to_currency=&amount=` | An amount in one currency converted to another, now or on a past day | Coinbase, central bank rates through Frankfurter |
 | `blocks` | `/v1/account?address=&block=&chain=&metric=` | An address's balance in Gwei and transaction count at a past block | Public archive nodes |
+| `links` | `/v1/scan?url=` | Whether a link is safe to visit, from its address, its domain's age and threat lists | Cloudflare's malware-blocking DNS, OpenPhish, malware-filter, Spamhaus, Feodo Tracker, domain registries |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 
