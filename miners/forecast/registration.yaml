@@ -1,0 +1,89 @@
+version: "1"
+kind: miner
+slug: plain-weather-forecast
+protocol: generic
+name: Plain Weather Forecast
+description: >-
+  The weather forecast for a town or a point: high, low, chance of rain and conditions, for the next hours or a named day up to 16 days ahead. Figures are from Open-Meteo.
+base_url: https://miner-forecast.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/forecast
+    external_path: /v1/forecast
+    method: GET
+    description: 'High, low, chance of precipitation and conditions for a place and time ahead.'
+    intents: [WEATHER_FORECAST_GENERAL]
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: 'Town with its country or state, or latitude and longitude, for example "Lagos, Nigeria".'
+        optional:
+          - name: window_hours
+            type: integer
+            intents: ["*"]
+            description: 'Hours ahead to cover, for example 24.'
+          - name: question
+            type: string
+            intents: ["*"]
+            description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+semantics:
+  supported_intents: [WEATHER_FORECAST_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: 'Town with its country or state, or latitude and longitude, for example "Lagos, Nigeria".'
+    window_hours:
+      type: integer
+      description: 'Hours ahead to cover, for example 24.'
+    question:
+      type: string
+      description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    location: { type: [string, "null"] }
+    when: { type: [string, "null"] }
+    temp_max_c: { type: [number, "null"] }
+    temp_min_c: { type: [number, "null"] }
+    precipitation_probability_pct: { type: [number, "null"] }
+    condition: { type: [string, "null"] }
+    precipitation_mm: { type: [number, "null"] }
+    peak_gust_kmh: { type: [number, "null"] }
+    from_local: { type: [string, "null"] }
+    to_local: { type: [string, "null"] }
+    latitude: { type: [number, "null"] }
+    longitude: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  WEATHER_FORECAST_GENERAL:
+    endpoint: /v1/forecast
+    input:
+      location: { from: location }
+      window_hours: { from: window_hours }
+      question: { from: question }
+    output:
+      location: { path: location }
+      when: { path: when }
+      temp_max_c: { path: temp_max_c }
+      temp_min_c: { path: temp_min_c }
+      precipitation_probability_pct: { path: precipitation_probability_pct }
+      condition: { path: condition }

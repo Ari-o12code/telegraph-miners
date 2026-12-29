@@ -44,6 +44,11 @@ const FIELDS = {
   WEATHER_CHECK_TEMPERATURE: "temperature_c",
   ACADEMIC_SEARCH_GENERAL: "paper_titles",
   SANCTIONS_SCREENING_MATCH_GENERAL: "matched",
+  WEATHER_FORECAST_GENERAL: "temp_max_c",
+  WEATHER_FORECAST_VERIFY_GENERAL: "temp_max_c",
+  STORM_ALERT_GENERAL: "risk_score",
+  TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: "total_supply",
+  STOCK_PRICE_US_EQUITY: "price_usd",
 };
 
 export function check(config, source, { ready = false } = {}) {

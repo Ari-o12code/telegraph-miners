@@ -1,0 +1,14 @@
+{
+  "name": "miner-history",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": { "NOTE_CALLS": "yes" },
+  "ratelimits": [
+    { "name": "CALLER_LIMIT", "namespace_id": "4811", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TOTAL_LIMIT", "namespace_id": "4812", "simple": { "limit": 300, "period": 60 } }
+  ]
+}

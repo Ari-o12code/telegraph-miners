@@ -153,7 +153,26 @@ const SCREENS = [
   ...ask("sanctions", "/v1/screen", "matched", is(false))(...["Apple Inc.", "Tornado Cash", "Serena Williams", "MTN Nigeria", "Is Toyota Motor Corporation on the OFAC list?", "World Health Organization", "Burna Boy", "Deutsche Telekom AG", "Emma Watson"].map((name) => ({ name }))),
 ];
 
-export const SPREAD = [...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
+const places = (...rows) => rows.map(([location, question, window_hours]) => ({ location, ...(question ? { question } : {}), ...(window_hours ? { window_hours: String(window_hours) } : {}) }));
+const FORECASTS = ask("forecast", "/v1/forecast", "temp_max_c", num(-60, 55))(...places(
+  ["Kano, Nigeria"], ["Paris, France", "What will the high be in Paris tomorrow?"], ["Oslo", "", 72], ["Will it rain in Manila this weekend?"], ["Denver, CO", "Denver forecast for the next 6 hours", 6], ["-33.87, 151.21"], ["Reykjavik, Iceland", "What will the weather be in Reykjavik on Friday?"],
+  ["Tokyo", "Give the forecast for Tokyo on 2 January 2027"], ["Nairobi, Kenya", "Nairobi tonight"], ["Mexico City", "7-day forecast for Mexico City", 168], ["London", "How cold will it be in London on New Year's Eve?"], ["New York, NY", "Chance of snow in New York in the next 48 hours?", 48],
+));
+const RECORDS = [
+  ...ask("history", "/v1/record", "temp_max_c", num(37, 42))({ location: "London", date: "2022-07-19" }, { location: "What was the high in London on July 19, 2022?", date: "July 19, 2022" }),
+  ...ask("history", "/v1/record", "temp_min_c", num(-34, -22))({ location: "Chicago, Illinois", date: "2019-01-31" }),
+  ...ask("history", "/v1/record", "temp_max_c", num(-60, 55))({ location: "Lagos, Nigeria", date: "yesterday" }, { location: "Berlin", date: "3 days ago" }, { location: "Delhi, India", date: "29 May 2024" }, { location: "Sydney, Australia", date: "2026-12-20" }, { location: "Moscow", date: "2010-08-06" }, { location: "35.68, 139.69", date: "2024-02-29" }, { location: "Rome", date: "2025-07-01 to 2025-07-05" }),
+  ...ask("history", "/v1/record", "precipitation_mm", num(100, 600))({ location: "Dubai", date: "2024-04-16" }),
+];
+const STORMS = ask("storms", "/v1/storm", "risk_score", num(0, 1))(...places(
+  ["Houston, Texas"], ["Manila, Philippines", "Is there a typhoon risk for Manila in the next three days?", 72], ["Oklahoma City", "", 24], ["Port-au-Prince, Haiti"], ["Tromsø, Norway", "Storm risk for Tromsø tonight"], ["Wellington, New Zealand", "", 48], ["Kolkata"], ["How severe are the storms expected in Miami, Florida this weekend?"], ["Buffalo, NY", "Any storm warnings in force in Buffalo?", 12], ["60.0, -20.0"],
+));
+const SUPPLIES = [
+  ...ask("supply", "/v1/supply", "total_supply", number)(...["USDC", "USDT on Ethereum", "usdc on base", "0x514910771AF9Ca656af840dff83E8264EcF986CA on Ethereum", "What is the total supply of ARB on Arbitrum?", "OP on Optimism", "PEPE (Ethereum)", "How many WBTC exist on Ethereum right now?", "DAI", "stETH, Ethereum", "wstETH", "cbBTC on Base", "CAKE on BNB Chain", "USDT on BSC", "LDO token on Ethereum", "AAVE on Polygon", "GMX on Avalanche", "PYUSD", "USDe", "weETH", "rETH", "FDUSD", "TUSD", "GHO", "LEO", "WLD", "PAXG", "ONDO", "ENA", "BRETT on Base", "AERO on Base", "USDC on Solana", "BONK on Solana", "JUP on Solana", "PYUSD on Solana", "WIF on Solana", "PYTH on Solana", "RAY on Solana", "SOL", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"].map((token) => ({ token }))),
+  ...ask("supply", "/v1/supply", "total_supply", num(20_000_000, 21_000_000))({ token: "bitcoin" }),
+];
+const SHARES = ask("stocks", "/v1/share", "price_usd", num(1, 10_000))(...["Apple", "What is Tesla trading at?", "NVDA", "$MSFT", "NASDAQ:AMZN", "GOOGL", "META", "Netflix (NFLX)", "AMD", "INTC", "ORCL", "PLTR", "JPM", "Morgan Stanley", "PFE", "GME", "MRNA", "COIN", "MSTR", "SPY", "QQQ", "NOW", "SNDK", "CRCL", "SHV", "TBLL", "SPCX", "STRC"].map((ticker) => ({ ticker })));
+export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHARES, ...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
 
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);

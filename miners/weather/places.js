@@ -54,6 +54,18 @@ function lookUp(parts) {
   return fitting[0] ?? null;
 }
 
+const label = (town) => ({ label: [town.name, /^(?:US|CA|AU)$/.test(town.country) ? regionName(town) : "", countryName(town.country)].filter((part, i, all) => part && all.indexOf(part) === i).join(", "), lat: town.lat, lon: town.lon });
+
+// A place written as just its name, with or without its region or country. Null when it isn't one.
+export function exactPlace(text) {
+  const parts = text.replace(/\(([^)]*)\)/g, ", $1").split(",").map(plain).filter(Boolean);
+  if (parts.length === 0) return null;
+  const words = parts[0].split(" ");
+  let town = lookUp(parts);
+  for (let cut = words.length - 1; cut > 0 && !town; cut -= 1) town = lookUp([words.slice(0, cut).join(" "), words.slice(cut).join(" "), ...parts.slice(1)]);
+  return town ? label(town) : null;
+}
+
 export function findPlace(text) {
   const point = text.replace(/\b(?:lat|lon|lng|latitude|longitude)\b[\s:=]*/gi, "").match(/(-?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?(?![\d.])/i);
   if (point && (point[1].includes(".") || point[3].includes(".") || point[2] || /^\s*-?\d+\s*,\s*-?\d+\s*$/.test(text))) {
@@ -62,7 +74,6 @@ export function findPlace(text) {
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) throw badInput("Those coordinates are off the map.");
     return { label: `${lat}, ${lon}`, lat, lon };
   }
-  const label = (town) => ({ label: [town.name, /^(?:US|CA|AU)$/.test(town.country) ? regionName(town) : "", countryName(town.country)].filter((part, i, all) => part && all.indexOf(part) === i).join(", "), lat: town.lat, lon: town.lon });
   const parts = text.replace(/\(([^)]*)\)/g, ", $1").split(",").map(plain).filter(Boolean);
   if (parts.length === 0) throw badInput("location must be a town, or latitude and longitude.");
   const direct = lookUp(parts);

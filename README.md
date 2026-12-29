@@ -31,6 +31,11 @@ Small services that answer single, checkable questions for the Telegraph network
 | `prices` | `/v1/price?symbol=` | A coin's price in US dollars, now | Chainlink price feeds, read on chain |
 | `reserves` | `/v1/reserve?asset=` | The reserve reported on chain behind a token | Chainlink proof-of-reserve feeds, read on chain |
 | `weather` | `/v1/temperature?location=` | The temperature now in a town or at a point | Open-Meteo, and airport weather reports from the US National Weather Service |
+| `forecast` | `/v1/forecast?location=&window_hours=` | High, low, chance of rain and conditions, up to 16 days ahead | Open-Meteo |
+| `history` | `/v1/record?location=&date=` | What the weather was on a past day, back to 1940 | Open-Meteo |
+| `storms` | `/v1/storm?location=&window_hours=` | Storm risk from 0 to 1, strongest gust and total rain | Open-Meteo, US National Weather Service warnings |
+| `supply` | `/v1/supply?token=` | A token's total supply in whole tokens | The token's contract, through PublicNode and dRPC. Solana's public node and Bitcoin explorers for those two |
+| `stocks` | `/v1/share?ticker=` | The price of a US share | Chainlink price feeds, read on chain |
 | `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv |
 | `sanctions` | `/v1/screen?name=` | Whether a name, ship or wallet matches an entry on a sanctions list | US OFAC, UN, EU, UK and Canadian lists |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
@@ -101,7 +106,11 @@ The sanctions lists change often. `npm run lists` fetches them and cuts them int
 - `power` covers six US grid operators and 22 European bidding zones. PJM shares prices only with registered accounts, so it is left out. European prices are converted from euros at the European Central Bank's daily rate.
 - `sensors` needs a station number. Readings are provisional.
 - `prices` and `reserves` repeat what a feed reports, with the time it was written. A feed that has gone quiet is refused. `reserves` does not audit anything.
-- `weather` gives Open-Meteo's current figure for the place, with the nearest airport reading beside it. The two can differ by a degree or two. If Open-Meteo is down, the airport reading stands in. It gives no forecasts.
+- `weather` gives Open-Meteo's current figure for the place, with the nearest airport reading beside it. The two can differ by a degree or two. If Open-Meteo is down, the airport reading stands in.
+- `storms` scores the worst hazard in the forecast by fixed steps for gusts, rain, thunder and snow. Official warnings are added in the United States only. It does not replace a public warning.
+- `history` reads a weather model's record for the place, which can differ from a station's reading by a degree or two.
+- `supply` counts one chain at a time. It knows common tokens by symbol and any other by its contract address.
+- `stocks` covers the 28 shares and funds that have a feed. While the exchange is closed it gives the last price, with its time.
 - `papers` matches titles and abstracts. It does not read or judge the papers.
 - `sanctions` compares names only. A match is not proof that it is the same person, and no match is not proof that anyone is clear. It allows for small spelling differences and says so. Wallets are checked against OFAC's published addresses. It needs Latin letters.
 - `threats` reports what public lists say. An address on no list is not proven safe.

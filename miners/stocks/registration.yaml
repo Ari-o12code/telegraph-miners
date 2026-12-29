@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-us-shares
+protocol: generic
+name: Plain US Shares
+description: >-
+  The price of a US share in dollars, read on chain from Chainlink's price feeds, with the time it was last updated. Covers 28 large companies and funds, including Apple, Microsoft, Nvidia, Tesla, Amazon, Alphabet, Meta, SPY and QQQ.
+base_url: https://miner-stocks.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/share
+    external_path: /v1/share
+    method: GET
+    description: 'The latest US dollar price of a US share.'
+    intents: [STOCK_PRICE_US_EQUITY]
+    params:
+      query:
+        required:
+          - name: ticker
+            type: string
+            intents: ["*"]
+            description: 'US share ticker, for example AAPL.'
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+semantics:
+  supported_intents: [STOCK_PRICE_US_EQUITY]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [ticker]
+  properties:
+    ticker:
+      type: string
+      description: 'US share ticker, for example AAPL.'
+    question:
+      type: string
+      description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    price_usd: { type: [number, "null"] }
+    ticker: { type: [string, "null"] }
+    company: { type: [string, "null"] }
+    currency: { type: [string, "null"] }
+    updated_at: { type: [string, "null"] }
+    network: { type: [string, "null"] }
+    feed: { type: [string, "null"] }
+    block: { type: [integer, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  STOCK_PRICE_US_EQUITY:
+    endpoint: /v1/share
+    input:
+      ticker: { from: ticker }
+      question: { from: question }
+    output:
+      price_usd: { path: price_usd }
