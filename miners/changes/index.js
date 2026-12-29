@@ -19,7 +19,8 @@ function lookUp(kind, verify, target, env) {
 
 // Words, results or code to judge, and not only the name of a change.
 const FACTS = 60;
-const hasFacts = (text) => text.length >= FACTS && /\s/.test(text.trim());
+const RESULTS = /\b(?:pass(?:ed|es)?|fail(?:ed|s|ure)?|errors?|exit(?:ed)? (?:code|with)|green|red|timed out)\b/i;
+const hasFacts = (text) => (text.length >= FACTS || RESULTS.test(text)) && /\s/.test(text.trim());
 
 // A recorded result comes first, then the results or code in the question.
 function answer(kind, verify, { gitlab, fromText, judge, open }) {

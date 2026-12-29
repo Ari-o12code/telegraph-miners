@@ -26,7 +26,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `power` | `/v1/price?node_or_zone=&interval_start=` | Day-ahead power price for one hour | CAISO, NYISO, energy-charts.info |
 | `sensors` | `/v1/reading?sensor=&metric=` | Latest reading of a river gauge, tide station or ocean buoy | USGS, NOAA |
 | `threats` | `/v1/url?url=` | Whether public threat lists flag a web address | Cloudflare DNS filter, OpenPhish |
-| `threats` | `/v1/indicator?indicator=` | The same for an IP address, domain or file hash, and whether a CVE is exploited | SANS ISC, Spamhaus, Feodo Tracker, blocklist.de, CISA data in CVE records |
+| `threats` | `/v1/indicator?indicator=` | The same for an IP address, domain or file hash, a threat group or malware name, and whether a CVE is exploited | SANS ISC, Spamhaus, Feodo Tracker, blocklist.de, CISA data in CVE records, MITRE ATT&CK |
 | `threats` | `/v1/hash?indicator=` | Whether a file hash is known malware | Team Cymru |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 
@@ -102,3 +102,5 @@ This product uses the NVD API but is not endorsed or certified by the NVD.
 Rates are repeated from the sources in the table and may be revised by them. None of them endorses this service or is liable for its use.
 
 Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from energy-charts.info, under CC BY 4.0. None of them endorses this service.
+
+© 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.

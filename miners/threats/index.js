@@ -10,7 +10,7 @@ export default createService({
   about: {
     service: "Threat list checks",
     paths: ["/v1/url?url=https://example.com", "/v1/indicator?indicator=8.8.8.8", "/v1/hash?indicator=44d88612fea8a8f36de82e1278abb02f"],
-    sources: ["Cloudflare malware-blocking DNS", "OpenPhish community feed", "SANS Internet Storm Center", "Spamhaus DROP", "Feodo Tracker", "blocklist.de", "Team Cymru Malware Hash Registry"],
+    sources: ["Cloudflare malware-blocking DNS", "OpenPhish community feed", "SANS Internet Storm Center", "Spamhaus DROP", "Feodo Tracker", "blocklist.de", "Team Cymru Malware Hash Registry", "CISA data in the CVE Program's records", "MITRE ATT&CK"],
     notice: "Reports what public lists say. It never opens the address it is asked about.",
   },
   tellsRefusals: true,

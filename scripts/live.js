@@ -2,7 +2,7 @@
 // With --deployed the questions go to the addresses in the registration files.
 import { readFileSync } from "node:fs";
 import { CASES, DEPLOYED_ONLY } from "./cases.js";
-import { SPREAD } from "./spread.js";
+import { FRESH, SPREAD } from "./spread.js";
 
 const args = process.argv.slice(2);
 const deployed = args.includes("--deployed");
@@ -44,7 +44,8 @@ async function tryOne([miner, path, params, field, passes]) {
 }
 
 // One question at a time to each miner, and all the miners side by side.
-const asked = (args.includes("--wide") ? SPREAD : CASES).filter(([miner]) => (only.length === 0 || only.includes(miner)) && (deployed || !DEPLOYED_ONLY.includes(miner)));
+const bank = args.includes("--fresh") ? FRESH : args.includes("--wide") ? SPREAD : CASES;
+const asked = bank.filter(([miner]) => (only.length === 0 || only.includes(miner)) && (deployed || !DEPLOYED_ONLY.includes(miner)));
 await Promise.all([...new Set(asked.map(([miner]) => miner))].map(async (miner) => {
   for (const one of asked.filter(([name]) => name === miner)) await tryOne(one);
 }));

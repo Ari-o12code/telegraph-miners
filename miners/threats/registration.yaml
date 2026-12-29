@@ -4,7 +4,7 @@ slug: plain-threat-lists
 protocol: generic
 name: Plain Threat Lists
 description: >-
-  Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do, and whether a CVE is exploited in real attacks. It never opens the address.
+  Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do, and whether a CVE is exploited in real attacks. Names of threat groups and malware families are looked up in MITRE ATT&CK. It never opens the address.
 base_url: https://miner-threats.plain-checks.workers.dev
 auth:
   type: none
@@ -38,7 +38,7 @@ endpoints:
           - name: indicator
             type: string
             intents: ["*"]
-            description: IPv4 address, domain, web address, file hash or CVE id.
+            description: IPv4 address, domain, web address, file hash, CVE id, or the name of a threat group or malware family.
   - path: /v1/hash
     external_path: /v1/hash
     method: GET
@@ -63,7 +63,7 @@ input_schema:
       description: "Web address, for example https://example.com/login."
     indicator:
       type: string
-      description: IPv4 address, domain, web address, file hash or CVE id.
+      description: IPv4 address, domain, web address, file hash, CVE id, or the name of a threat group or malware family.
 output_schema:
   type: object
   required: [answer]

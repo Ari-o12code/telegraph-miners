@@ -1,5 +1,6 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { isIpv4, isPublicAddress, parseName } from "../domain/names.js";
+import { GROUPS, MALWARE } from "./known.js";
 import { blockedName, exploited, blocklistDe, dshield, inBlock, knownMalware, loadFeodo, loadOpenPhish, loadSpamhaus } from "./lists.js";
 
 const HOUR = 3_600_000;
@@ -25,6 +26,20 @@ export function parseUrl(text) {
   return url;
 }
 
+const simple = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const readNames = (rows, kind) => rows.trim().split("\n").flatMap((row) => {
+  const [id, ...names] = row.split("|");
+  return names.map((name) => [simple(name), { id, kind, name: names[0], others: names.slice(1) }]);
+});
+let names;
+
+// A threat group or malware family by name, or null.
+export function knownName(text) {
+  names ??= new Map([...readNames(MALWARE, "malware"), ...readNames(GROUPS, "actor")]);
+  const bare = text.trim().replace(/^(?:is|are|who is|what is|has)\s+/i, "").replace(/^(?:the\s+)?(?:threat (?:actor|group)|hacking group|malware|ransomware|actor|group|apt group)\s*[:=]?\s+/i, "").replace(/\s*\?$/, "").replace(/\s+(?:a\s+)?(?:known\s+)?(?:malicious|threat actor|threat group|hacking group|malware|ransomware|threat|group|active)$/i, "").replace(/\s+(?:a|an|the)$/i, "");
+  return names.get(simple(text)) ?? names.get(simple(bare)) ?? null;
+}
+
 // The one indicator in a sentence.
 const INSIDE = [/\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b/i, /\bCVE-\d{4}-\d{4,7}\b/i, /\bh(?:tt|xx)ps?:\/\/[^\s"'<>]+/i, /(?<![\d.])(?:\d{1,3}(?:\.|\[\.\])){3}\d{1,3}(?![\d.])/, /(?<![\w@.-])(?:[a-z0-9-]+(?:\.|\[\.\]))+[a-z]{2,}(?![\w-])/i];
 export const pick = (text, patterns = INSIDE) => (/\s/.test(text.trim()) ? patterns.map((pattern) => text.match(pattern)?.[0]).find(Boolean)?.replace(/[.,;?!)]+$/, "") ?? text : text);
@@ -32,6 +47,8 @@ export const pick = (text, patterns = INSIDE) => (/\s/.test(text.trim()) ? patte
 export function parseIndicator(raw) {
   const text = pick(raw);
   if (CVE.test(text.trim())) return { kind: "cve", value: text.trim().toUpperCase() };
+  const known = knownName(raw);
+  if (known) return { kind: known.kind, value: known };
   const plain = refang(text).replace(/^(?:md5|sha-?1|sha-?256|hash|ip|domain|url)\s*[:=]\s*/i, "");
   const hash = plain.toLowerCase();
   if (HASH.test(hash)) return { kind: "hash", value: hash };
@@ -93,6 +110,14 @@ export async function checkHash({ indicator }) {
   };
 }
 
+function describeKnown(kind, { id, name, others }) {
+  const what = kind === "actor" ? "threat group" : "malware family";
+  return {
+    indicator: name, type: kind, malicious: true, listed_by: ["MITRE ATT&CK"], checked: ["MITRE ATT&CK"], checked_at: stamp(),
+    answer: `Yes. ${name} is a ${what} in MITRE ATT&CK (${id})${others.length > 0 ? `, also called ${others.slice(0, 5).join(", ")}` : ""}.`,
+  };
+}
+
 // For a vulnerability, "malicious" means that attackers are known to use it.
 async function checkCve(id) {
   const { used, since, exploitation } = await exploited(id);
@@ -108,6 +133,7 @@ export async function checkIndicator({ indicator }, keep, now = Date.now()) {
   const target = parseIndicator(indicator);
   if (target.kind === "hash") return checkHash({ indicator });
   if (target.kind === "cve") return checkCve(target.value);
+  if (target.kind === "actor" || target.kind === "malware") return describeKnown(target.kind, target.value);
   const value = target.kind === "url" ? target.value.href : target.value;
   if (target.kind === "ip" && !isPublicAddress(target.value)) throw notCovered(`${target.value} is a private or reserved address, so no public list covers it.`);
   const host = target.kind === "url" ? target.value.hostname : target.value;

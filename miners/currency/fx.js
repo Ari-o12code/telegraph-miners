@@ -22,7 +22,7 @@ export function parseCurrency(text) {
   const named = BY_NAME.get(plain.toLowerCase().replace(/^the /, ""));
   if (named) return named;
   if (/^[A-Z]{3}$/.test(plain)) return plain;
-  if (!/[/-]|\S+\s+\S+\s+\S/.test(text)) throw badInput("currency must be a three-letter code, for example EUR.");
+  if (!/[/()-]|\S+\s+\S+\s+\S/.test(text)) throw badInput("currency must be a three-letter code, for example EUR.");
   // A pair or a sentence: the one currency in it that isn't the US dollar.
   const lower = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;
   const codes = text.split(/[^A-Za-z]+/).filter((word) => MONEY.has(word.toUpperCase()) && !ORDINARY.has(word)).map((word) => word.toUpperCase());

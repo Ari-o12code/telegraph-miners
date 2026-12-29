@@ -13,6 +13,8 @@ const ADVISORY = /\bCVE-\d{4}-\d{4,}\b|\bGHSA(?:-[0-9a-z]{4}){3}\b/gi;
 const REPOSITORY = /\bhttps?:\/\/(?:www\.)?(?:github|gitlab)\.com\/[\w.-]+\/[\w.-]+/i;
 
 const CONTRACT = /\b0x[0-9a-f]{40}\b/i;
+// A script or build file that only mentions a web address.
+const BUILD_STEPS = /\b(?:FROM|RUN|ADD|COPY|ENTRYPOINT)\s+\S|\b(?:curl|wget)\s+\S|\bfetch\(|<script/;
 const MAX_PACKAGES = 8;
 const wordy = (text) => text.trim().length >= 25 && /\s/.test(text.trim());
 
@@ -58,7 +60,7 @@ export async function review(target, ai) {
     const [, host, path] = repository[0].match(/(github\.com|gitlab\.com)\/([\w.-]+\/[\w.-]+)/i);
     return cache.get(`repository ${path.toLowerCase()}`, 60 * MINUTE, () => reviewRepository(host.toLowerCase(), path.replace(/(?:\.git|\.)$/i, "")));
   }
-  const site = repository ? null : parseSite(target);
+  const site = repository || BUILD_STEPS.test(target) ? null : parseSite(target);
   const packages = site ? [] : await findPackages(target);
   if (packages.length > 0) return cache.get(JSON.stringify([packages, advisories[0]]), 60 * MINUTE, () => reviewPackages(packages, advisories[0]?.toUpperCase()));
   if (site) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));

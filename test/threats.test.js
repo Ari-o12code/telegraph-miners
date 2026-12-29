@@ -32,7 +32,7 @@ function lists({ blocked = [], phish = ["https://bad.test/login"], feeds = {}, b
 test("reads indicators, also when written so they can't be clicked", () => {
   const cases = { "8.8.8.8": "ip", "8[.]8[.]8[.]8": "ip", "example.com": "domain", "hxxps://bad[.]test/login": "url", [MD5]: "hash", [`md5: ${MD5.toUpperCase()}`]: "hash", ["a".repeat(64)]: "hash", "me@example.com": "domain", "Is 8.8.8.8 a known attacker?": "ip", "Has CVE-2021-44228 been exploited?": "cve" };
   for (const [text, kind] of Object.entries(cases)) assert.equal(parseIndicator(text).kind, kind, text);
-  for (const text of ["", "hello", "a".repeat(33)]) assert.throws(() => parseIndicator(text), { status: 400 }, text);
+  for (const text of ["", "hello there", "a".repeat(33)]) assert.throws(() => parseIndicator(text), { status: 400 }, text);
   assert.throws(() => parseIndicator("2001:db8::1"), { status: 422 });
   for (const text of ["ftp://x.test", "javascript:alert(1)", "http://", "localhost"]) assert.throws(() => parseUrl(text), { status: 400 }, text);
 });
@@ -95,4 +95,12 @@ test("answers over HTTP", async () => {
   lists();
   const { status, body } = await call(service, get("/v1/url?url=https://example.com"));
   assert.deepEqual([status, body.verdict], [200, "Safe"]);
+});
+
+test("knows threat groups and malware families by name", async () => {
+  for (const [text, kind, id] of [["APT28", "actor", "G0007"], ["Fancy Bear", "actor", "G0007"], ["Is Lazarus Group a threat actor?", "actor", "G0032"], ["malware: Emotet", "malware", "S0367"]]) {
+    const found = parseIndicator(text);
+    assert.deepEqual([found.kind, found.value.id], [kind, id], text);
+  }
+  assert.equal((await checkIndicator({ indicator: "APT28" }, keep, NOW)).malicious, true);
 });

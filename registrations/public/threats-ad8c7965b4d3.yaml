@@ -1,0 +1,108 @@
+version: "1"
+kind: miner
+slug: plain-threat-lists
+protocol: generic
+name: Plain Threat Lists
+description: >-
+  Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do, and whether a CVE is exploited in real attacks. Names of threat groups and malware families are looked up in MITRE ATT&CK. It never opens the address.
+base_url: https://miner-threats.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/url
+    external_path: /v1/url
+    method: GET
+    description: Whether public threat lists flag a web address, with a verdict and how many do.
+    intents: [URL_SAFE_GENERAL]
+    params:
+      query:
+        required:
+          - name: url
+            type: string
+            intents: ["*"]
+            description: Web address, for example https://example.com/login.
+  - path: /v1/indicator
+    external_path: /v1/indicator
+    method: GET
+    description: Whether an IPv4 address, domain, web address or file hash is on a public threat list, or a CVE is known to be exploited.
+    intents: [THREAT_INTELLIGENCE_INDICATOR]
+    params:
+      query:
+        required:
+          - name: indicator
+            type: string
+            intents: ["*"]
+            description: IPv4 address, domain, web address, file hash, CVE id, or the name of a threat group or malware family.
+  - path: /v1/hash
+    external_path: /v1/hash
+    method: GET
+    description: Whether a file hash is known malware.
+    intents: [MALWARE_DETECTION_HASH]
+    params:
+      query:
+        required:
+          - name: indicator
+            type: string
+            intents: ["*"]
+            description: MD5, SHA-1 or SHA-256 file hash.
+semantics:
+  supported_intents: [URL_SAFE_GENERAL, THREAT_INTELLIGENCE_INDICATOR, MALWARE_DETECTION_HASH]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  properties:
+    url:
+      type: string
+      description: "Web address, for example https://example.com/login."
+    indicator:
+      type: string
+      description: IPv4 address, domain, web address, file hash, CVE id, or the name of a threat group or malware family.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    url: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    detections: { type: [number, "null"] }
+    listed_by: { type: [array, "null"] }
+    checked: { type: [array, "null"] }
+    summary: { type: [string, "null"] }
+    checked_at: { type: [string, "null"] }
+    answer: { type: string }
+    indicator: { type: [string, "null"] }
+    type: { type: [string, "null"] }
+    malicious: { type: [boolean, "null"] }
+    detection_pct: { type: [number, "null"] }
+    last_seen: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    exploitation: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  URL_SAFE_GENERAL:
+    endpoint: /v1/url
+    input:
+      url: { from: url }
+    output:
+      verdict: { path: verdict }
+      detections: { path: detections }
+      summary: { path: summary }
+  THREAT_INTELLIGENCE_INDICATOR:
+    endpoint: /v1/indicator
+    input:
+      indicator: { from: indicator }
+    output:
+      malicious: { path: malicious }
+  MALWARE_DETECTION_HASH:
+    endpoint: /v1/hash
+    input:
+      indicator: { from: indicator }
+    output:
+      malicious: { path: malicious }

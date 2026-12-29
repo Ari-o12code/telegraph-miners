@@ -134,13 +134,13 @@ test("reads old receipts that carry no status only when gas was left over", asyn
   await assert.rejects(look(), { status: 503 });
 });
 
-test("says how many nodes have no such transaction", async () => {
+test("says not found only when every node agrees", async () => {
   const none = { eth_getTransactionByHash: null, eth_getTransactionReceipt: null };
   node([FIRST, none], [SECOND, none]);
   assert.equal((await look()).status, "not_found");
   mock.restoreAll();
   node([FIRST, none]);
-  assert.match((await look()).answer, /One Ethereum node has no transaction .* another didn't answer/);
+  await assert.rejects(look(), { status: 503 });
   mock.restoreAll();
   node();
   await assert.rejects(look(), { status: 503 });

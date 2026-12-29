@@ -84,10 +84,9 @@ export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
       return { tx, receipt };
     });
   } catch (error) {
-    // Say how many nodes looked.
-    if (missing === 0) throw error;
-    const said = missing < chain.hosts.length ? `One ${chain.name} node has no transaction ${hash}, and another didn't answer` : `Every ${chain.name} node I ask has no transaction ${hash}`;
-    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. ${said}. It may be on another chain, or never have been sent.` };
+    // Only say it isn't there when every node says so.
+    if (missing < chain.hosts.length) throw missing > 0 ? unavailable(`One ${chain.name} node doesn't have that transaction and another didn't answer, so I can't tell.`) : error;
+    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. Every ${chain.name} node I ask has no transaction ${hash}. It may be on another chain, or never have been sent.` };
   }
   const { tx, receipt, node } = found;
   const value = inUnits(toBig(tx.value, chain.name), 18);

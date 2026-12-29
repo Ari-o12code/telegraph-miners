@@ -6,7 +6,7 @@ const names = (list) => (Array.isArray(list) ? list : []).filter((name) => typeo
 const REGRESSION = `You decide whether a change caused a regression: something that worked before the change and is broken or clearly worse after it.
 Judge only from the facts given: test results before and after, logs, metrics, code, or a description of the change.
 - A test that failed before and still fails is not a regression. A new test that fails is not a regression unless it covers behaviour that worked before. Skipped or flaky tests alone are not proof.
-- Fewer total tests, removed tests or a slower or less accurate result can be a regression when the text shows the earlier level was better and the loss is real. Small noise is not.
+- Fewer total tests, removed tests or a slower or less accurate result can be a regression when the text shows the earlier level was better and the loss is real. A change of a few percent in a timing or a score is noise unless the text says it matters.
 - If a described code or configuration change would break behaviour that callers relied on, that is a regression.
 - When the facts do not show how it behaved before, or can't settle it, the verdict is "inconclusive". Never invent results.
 Fields: "verdict": "fail" when a regression is found, "pass" when none is, or "inconclusive". "failing_tests": names of what regressed, or []. "reason": one or two plain sentences with the deciding facts and numbers.`;
