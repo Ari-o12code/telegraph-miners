@@ -8,10 +8,10 @@ Small services that answer single, checkable questions for the Telegraph network
 | `domain` | `/v1/dns?name=&record_type=` | Whether a DNS record exists | Cloudflare DNS and Google Public DNS |
 | `domain` | `/v1/email?domain=&record_type=` | Whether a mail lookup succeeds, with SPF and DMARC | The same two resolvers |
 | `certificate` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection |
-| `rates` | `/v1/rate?rate=` | Published US interest rates, today or on a past date | Federal Reserve, New York Fed, US Treasury, Freddie Mac |
-| `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, or results in the question |
-| `changes` | `/v1/regression?change=` | Whether a change broke a check that passed before | GitHub, or results in the question |
-| `review` | `/v1/review?target=` | Findings and a verdict for a package, code or site | OSV.dev, pattern checks, response headers |
+| `rates` | `/v1/rate?rate=` | Published interest rates, today or for a past day, month or year | Federal Reserve, New York Fed, US Treasury, Freddie Mac, FRED, European Central Bank, Bank of England, Bank of Canada, BIS, World Bank |
+| `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, GitLab, or the question's own text |
+| `changes` | `/v1/regression?change=` | Whether a change broke something that worked before | GitHub, GitLab, or the question's own text |
+| `review` | `/v1/review?target=` | Findings and a verdict for packages, code, a contract, a repository or a site | OSV.dev, deps.dev, Sourcify, OpenSSF Scorecard, response headers, a language model |
 | `economy` | `/v1/indicator?indicator=&country=&year=` | Unemployment, inflation and GDP growth by country and year | World Bank |
 | `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block | mempool.space, blockstream.info |
 | `company` | `/v1/company?company=&jurisdiction=` | Whether a company is active, with its register details | National registers of France, Norway, Finland and Czechia; GLEIF elsewhere |
@@ -30,7 +30,9 @@ Small services that answer single, checkable questions for the Telegraph network
 | `threats` | `/v1/hash?indicator=` | Whether a file hash is known malware | Team Cymru |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 
-Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service returns an error that says so. It does not guess.
+Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. `rates`, `changes` and `review` give an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
+
+`changes` and `review` use a language model, gpt-oss-120b on Workers AI, when a question holds text, logs or code that no public record settles. The reply names its source.
 
 ```sh
 curl "https://miner-cve.plain-checks.workers.dev/v1/cvss?cve_id=CVE-2021-44228"
@@ -52,7 +54,7 @@ npm run check
 
 ## Deploy
 
-Cloudflare builds `cve`, `domain`, `rates`, `changes` and `review` on each push to `main`. The deploy workflow handles the rest. It runs the tests first, deploys one miner at a time, and goes back to the previous version when a miner stops answering. It needs two repository secrets: `CLOUDFLARE_API_TOKEN`, limited to Workers in one account, and `CLOUDFLARE_ACCOUNT_ID`.
+Cloudflare builds `cve` and `domain` on each push to `main`. The deploy workflow handles the rest. It runs the tests first, deploys one miner at a time, and goes back to the previous version when a miner stops answering. It needs two repository secrets: `CLOUDFLARE_API_TOKEN`, limited to Workers in one account, and `CLOUDFLARE_ACCOUNT_ID`.
 
 To deploy one miner by hand and set the two optional keys:
 
@@ -73,14 +75,15 @@ The network reads each registration file from a public address. `npm run files -
 - The certificate check resolves the host first and refuses private and reserved addresses.
 - Each caller is limited to 120 requests a minute, and each miner to 300, per Cloudflare location. The limits are approximate.
 - `changes` checks that a repository is public on every lookup, so it never describes a private one.
-- Requests are not logged or stored. Error messages never include internal details.
+- Questions are never logged or stored. `rates`, `changes` and `review` log the path, status, refusal code and input lengths of each call. Error messages never include internal details.
+- Text sent to the language model is treated as material to judge. Its reply is checked against fixed values and stripped of markup.
 
 ## Limits
 
 - `certificate` can't check certificates for hosts on Cloudflare's own network, because Workers can't open direct connections to it. It says it can't tell.
-- `rates` covers US rates only and gives no forecasts. It needs a full date for past values. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
-- `changes` reads the results GitHub recorded. When GitHub has none, it reads exit codes and pass or fail counts written in the question. It does not run any code itself.
-- `review` reads one package and version at a time, and does not read a contract from its address. It finds published advisories and common patterns. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
+- `rates` gives no forecasts. Coverage outside the US is central bank rates, euro area and World Bank series. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
+- `changes` reads the results GitHub or GitLab recorded. When there are none, a language model judges the text in the question. It does not run any code itself.
+- `review` reads a contract only when its source is verified on Sourcify. Its reading of code is a language model's opinion, not an audit. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
 - `economy` gives yearly figures only, usually a year or more behind.
 - `company` reads the national register in four countries. Elsewhere it covers companies that hold a Legal Entity Identifier. When it finds none, it says that this is no proof the company is unregistered.
 - `airports` shows airport-wide delays. For a flight it finds the usual route and checks both airports, but it can't see that flight's own delay.
@@ -96,6 +99,6 @@ The network reads each registration file from a public address. `npm run files -
 
 This product uses the NVD API but is not endorsed or certified by the NVD.
 
-Rates are repeated from the Federal Reserve Board, the Federal Reserve Bank of New York, the US Treasury and Freddie Mac's Primary Mortgage Market Survey, and may be revised by them. None of them endorses this service or is liable for its use.
+Rates are repeated from the sources in the table and may be revised by them. None of them endorses this service or is liable for its use.
 
 Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from energy-charts.info, under CC BY 4.0. None of them endorses this service.

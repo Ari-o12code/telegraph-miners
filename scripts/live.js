@@ -2,6 +2,7 @@
 // With --deployed the questions go to the addresses in the registration files.
 import { readFileSync } from "node:fs";
 import { CASES, DEPLOYED_ONLY } from "./cases.js";
+import { SPREAD } from "./spread.js";
 
 const args = process.argv.slice(2);
 const deployed = args.includes("--deployed");
@@ -19,7 +20,9 @@ async function ask(miner, path, params) {
 
 const results = {};
 let bad = 0;
-for (const [miner, path, params, field, passes] of CASES) {
+// A refusal can come back as 200 with its code in the body.
+const REFUSED = { 400: "bad_input", 404: "not_found", 422: "not_covered" };
+for (const [miner, path, params, field, passes] of args.includes("--wide") ? SPREAD : CASES) {
   if ((only.length > 0 && !only.includes(miner)) || (!deployed && DEPLOYED_ONLY.includes(miner))) continue;
   const started = Date.now();
   let status = 0;
@@ -32,7 +35,7 @@ for (const [miner, path, params, field, passes] of CASES) {
     body = { error: error.name };
   }
   const took = Date.now() - started;
-  const good = typeof field === "number" ? status === field : status === 200 && passes(body[field]);
+  const good = typeof field === "number" ? status === field || (status === 200 && body.code === REFUSED[field]) : status === 200 && passes(body[field]);
   if (!good) bad += 1;
   const row = (results[miner] ??= { asked: 0, right: 0, times: [] });
   row.asked += 1;

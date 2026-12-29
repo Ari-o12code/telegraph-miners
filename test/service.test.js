@@ -31,7 +31,7 @@ test("bad input is refused with a clear status", async () => {
   assert.equal((await call(service, post("[]"))).status, 400);
   assert.equal((await call(service, post('{"word":{}}'))).status, 400);
   assert.equal((await call(service, post('{"word":"a"}', "text/plain"))).status, 400);
-  assert.equal((await call(service, post(JSON.stringify({ word: "x".repeat(5000) })))).status, 413);
+  assert.equal((await call(service, post(JSON.stringify({ word: "x".repeat(20000) })))).status, 413);
   assert.equal((await call(service, get(`/echo?word=${"x".repeat(3000)}`))).status, 400);
   assert.equal((await call(service, get("/nope"))).status, 404);
   assert.equal((await call(service, new Request("https://miner.test/echo", { method: "DELETE" }))).status, 405);

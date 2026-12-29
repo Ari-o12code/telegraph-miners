@@ -1,9 +1,10 @@
-import { notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { PublicError, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { DEBT_NAMES } from "./debt.js";
-import { matchRate } from "./match.js";
+import { matchRate, matchSeries } from "./match.js";
+import { averageOf, matchMore, quoteMore } from "./more.js";
 import { pastValue } from "./past.js";
 import { SOURCES } from "./sources.js";
-import { DAY_MS } from "./when.js";
+import { DAY_MS, plainDates, readWhen, readYear } from "./when.js";
 
 const TITLES = {
   prime: ["h15", "The US bank prime loan rate"],
@@ -48,9 +49,86 @@ function checkAge({ date }, { name, maxAgeDays }, now) {
   }
 }
 
+const refused = (error) => error instanceof PublicError && error.status !== 503;
+const tidy = (input) => input.toLowerCase().replace(/\bfreddie mac\b(?!.*mortgage)/, "freddie mac mortgage").replace(/[‐‑–—]/g, "-").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+
+// Vague names that people use for one well-known rate. The answer says which one it is.
+const USUAL = [
+  [/\bfed(?:eral reserve)?(?:'s)? (?:policy |interest |key |benchmark |target )*rate\b|\bfed(?:eral)? funds target\b(?!.*\b(?:upper|lower)\b)|\b(?:us|united states|american?) (?:policy|benchmark|key|central bank|interest) (?:interest )?rate\b/, "upper limit of the fed funds target range"],
+  [/\bmortgage\b(?!.*\b(?:15|fifteen|30|thirty|arm|adjustable)\b)/, "30-year mortgage"],
+  [/\b(?:us )?treasury (?:yield|rate)s?\b(?!.*\b(?:\d+|two|three|five|seven|ten|twenty|thirty)[- ]?(?:mo|y))/, "10-year treasury yield"],
+];
+
+async function widen(input, loadSource, loadPast, now, reason) {
+  let text = plainDates(tidy(input), now);
+  let year;
+  const read = (from) => { const { when, rest } = readWhen(from, now); return { ...when, rest: rest.replace(/\s+/g, " ").trim() }; };
+  let when;
+  try {
+    when = read(text);
+  } catch (error) {
+    ({ year, rest: text } = readYear(text, now));
+    if (!year) throw error;
+    when = read(text);
+  }
+  const more = matchMore(when.rest);
+  if (more) return quoteMore(more, { ...when, year }, now);
+  const seriesOf = (words) => { try { return matchSeries(words, {}); } catch { return null; } };
+  const series = seriesOf(when.rest) ?? seriesOf(USUAL.find(([pattern]) => pattern.test(when.rest))?.[1] ?? "");
+  if (!series) throw reason;
+  if (year || (when.month && !series.startsWith("debt_"))) return quoteMore(averageOf(series, titleOf(series)[1]), { month: when.month, year }, now);
+  return publish({ series, date: when.date, month: when.month }, loadSource, loadPast, now);
+}
+
+// Two rates in one question get an answer each.
+async function both(input, loadSource, loadPast, now) {
+  const halves = tidy(input).split(/\s+(?:and|vs\.?|versus|compared (?:to|with))\s+(?:the\s+)?/);
+  if (halves.length !== 2) return null;
+  const found = [];
+  for (const half of halves) found.push(await one(half, loadSource, loadPast, now));
+  return { ...found[0], others: [found[1]], answer: found.map(({ answer }) => answer).join(" ") };
+}
+
+async function one(input, loadSource, loadPast, now) {
+  let matched;
+  try {
+    matched = matchRate(input, now);
+  } catch (error) {
+    if (!refused(error)) throw error;
+    return widen(input, loadSource, loadPast, now, error);
+  }
+  return publish(matched, loadSource, loadPast, now);
+}
+
 // Answer with the newest published value, or the one for the date asked about.
 export async function quote(input, loadSource, loadPast, now = Date.now()) {
-  const { series, date, month, weekly } = matchRate(input, now);
+  try {
+    return await one(input, loadSource, loadPast, now);
+  } catch (error) {
+    if (!refused(error)) throw error;
+    const pair = await both(input, loadSource, loadPast, now).catch(() => null);
+    if (pair) return pair;
+    throw error;
+  }
+}
+
+// FRED republishes most of these rates, so it stands in when the first source can't answer.
+async function publish(matched, loadSource, loadPast, now) {
+  try {
+    return await fromPublisher(matched, loadSource, loadPast, now);
+  } catch (error) {
+    if (!(error instanceof PublicError) || matched.weekly || matched.month) throw error;
+    let stand;
+    try {
+      stand = averageOf(matched.series, titleOf(matched.series)[1]);
+    } catch {
+      throw error;
+    }
+    return quoteMore(stand, { date: matched.date }, now).catch(() => { throw error; });
+  }
+}
+
+async function fromPublisher({ series, date, month, weekly }, loadSource, loadPast, now) {
   if (weekly && !date && !series.startsWith("pmms")) throw notCovered("Say which week, for example the week ending 2026-12-16.");
   const [sourceKey, title] = titleOf(series);
   const asked = date || month;

@@ -71,7 +71,8 @@ export function check(config, source, { ready = false } = {}) {
     }
     for (const param of endpoint.params?.query?.optional ?? []) {
       only(param, KEYS.param, `${endpoint.path} ${param.name}`);
-      if (!new RegExp(`\\b${param.name}: \\{(?! required: true)`).test(source)) problems.push(`${endpoint.path}: ${param.name} is not an optional parameter in the code`);
+      const whole = param.name === "question" && /\breads: "/.test(source);
+      if (!whole && !new RegExp(`\\b${param.name}: \\{(?! required: true)`).test(source)) problems.push(`${endpoint.path}: ${param.name} is not an optional parameter in the code`);
     }
   }
   for (const intent of supported) if (!declared.has(intent)) problems.push(`${intent}: no endpoint serves it`);

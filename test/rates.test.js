@@ -98,10 +98,11 @@ test("won't call an old value current", async () => {
   await assert.rejects(quote("prime rate", load, fresh, Date.parse("2027-01-15")), { status: 503 });
 });
 
-test("the endpoint reports a dead source as 503 and an unknown rate as 422", async () => {
+test("the endpoint reports a dead source as 503 and says plainly when a rate is unknown", async () => {
   mockFetch({});
   assert.equal((await call(service, get("/v1/rate?rate=SOFR"))).status, 503);
-  assert.equal((await call(service, get("/v1/rate?rate=UK%20prime"))).status, 422);
+  const { status, body } = await call(service, get("/v1/rate?rate=student%20loan%20rate"));
+  assert.deepEqual([status, body.code, body.in_scope, body.found], [200, "not_covered", false, false]);
 });
 
 test("reads one exact date or month, however it is written", () => {

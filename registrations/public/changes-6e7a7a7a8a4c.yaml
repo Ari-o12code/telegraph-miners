@@ -1,0 +1,101 @@
+version: "1"
+kind: miner
+slug: plain-change-check
+protocol: generic
+name: Plain Change Check
+description: >-
+  Whether a code change passed its build and tests, and whether it broke something that worked before. Reads the recorded results of public GitHub pull requests, commits and Actions runs and GitLab pipelines. Test results, logs, metrics, diffs or a described change written in the question are judged by a language model. It runs no code.
+base_url: https://miner-changes.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/patch
+    external_path: /v1/patch
+    method: GET
+    description: Whether a change passed its build and tests, with the failing checks.
+    intents: [CODE_PATCH_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: patch
+            type: string
+            intents: ["*"]
+            description: The change to check, copied whole. A public GitHub change as owner/repo#123, owner/repo@commit or its address, a GitLab pipeline, commit or merge request address, or the test results, logs, metrics, diff or description given in the question.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+  - path: /v1/regression
+    external_path: /v1/regression
+    method: GET
+    description: Whether a change broke a check that passed before it, with the names of those checks.
+    intents: [REGRESSION_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: change
+            type: string
+            intents: ["*"]
+            description: The change to check, copied whole. A public GitHub change as owner/repo#123, owner/repo@commit or its address, a GitLab pipeline, commit or merge request address, or the test results, logs, metrics, diff or description given in the question.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CODE_PATCH_VERIFY_GENERAL, REGRESSION_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  properties:
+    patch:
+      type: string
+      description: "The change to check, copied whole. A public GitHub change as owner/repo#123, owner/repo@commit or its address, a GitLab pipeline, commit or merge request address, or the test results, logs, metrics, diff or description given in the question."
+    change:
+      type: string
+      description: "The change to check, copied whole. A public GitHub change as owner/repo#123, owner/repo@commit or its address, a GitLab pipeline, commit or merge request address, or the test results, logs, metrics, diff or description given in the question."
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    passed: { type: [boolean, "null"] }
+    conclusion: { type: string }
+    commit: { type: string }
+    pipeline: { type: string }
+    failing_checks: { type: array }
+    answer: { type: string }
+    regression_found: { type: [boolean, "null"] }
+    verdict: { type: string }
+    failing_tests: { type: array }
+    summary: { type: string }
+intent_mapping:
+  CODE_PATCH_VERIFY_GENERAL:
+    endpoint: /v1/patch
+    input:
+      patch: { from: patch, how: "Copy it exactly as asked, with every name, number, date and detail. Do not shorten it." }
+      question: { from: question, how: "The complete question, copied word for word, with every name, number, date, log line and piece of code in it. Do not shorten or rephrase it." }
+    output:
+      passed: { path: passed }
+      conclusion: { path: conclusion }
+      commit: { path: commit }
+      pipeline: { path: pipeline }
+  REGRESSION_VERIFY_GENERAL:
+    endpoint: /v1/regression
+    input:
+      change: { from: change, how: "Copy it exactly as asked, with every name, number, date and detail. Do not shorten it." }
+      question: { from: question, how: "The complete question, copied word for word, with every name, number, date, log line and piece of code in it. Do not shorten or rephrase it." }
+    output:
+      regression_found: { path: regression_found }
+      verdict: { path: verdict }
+      summary: { path: summary }

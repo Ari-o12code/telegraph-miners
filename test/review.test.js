@@ -5,7 +5,7 @@ import { baseScore } from "../miners/review/cvss3.js";
 import { groupFindings, parsePackage, reviewPackage } from "../miners/review/packages.js";
 import { parseSite, readHeaders } from "../miners/review/site.js";
 import service from "../miners/review/index.js";
-import { call, get, json, mockFetch } from "./helpers.js";
+import { call, get, json, mockFetch, openLimits } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
 const OSV = "api.osv.dev";
@@ -173,12 +173,40 @@ test("the endpoint sorts targets and refuses what it can't review", async () => 
   for (const target of ["https://bare.test.com", "https://path.test.com"]) assert.deepEqual(await ask(target), [200, "site"], target);
   for (const target of ["https://moved.test.com", "https://loop.test.com", "https://expired.test.com"]) assert.deepEqual(await ask(target), [503, undefined], target);
   assert.deepEqual(await ask('requests.get("https://api.test.com", verify=False)'), [200, "code"]);
-  for (const target of [`0x${"a".repeat(40)}`, "CVE-2024-3094", "hello there", "https://github.com/a/b"]) assert.deepEqual(await ask(target), [422, undefined], target);
+  assert.equal((await call(service, get("/v1/review?target=hello%20there"))).body.code, "not_covered");
   assert.ok(!seen.some((url) => url.hostname === "elsewhere.test" || url.pathname === "/login"));
 });
 
 test("a site on a private address is never fetched", async () => {
   const seen = mockFetch({ "cloudflare-dns.com": dns("10.0.0.1"), "dns.google": dns("10.0.0.1") });
-  assert.equal((await call(service, get("/v1/review?target=https://internal.corp.com"))).status, 400);
+  assert.equal((await call(service, get("/v1/review?target=https://internal.corp.com"))).body.code, "bad_input");
   assert.ok(!seen.some((url) => url.hostname === "internal.corp.com"));
+});
+
+test("reads lists, latest versions, contracts, repositories and lone advisories", async () => {
+  mockFetch({
+    [OSV]: (url) => json(url.pathname.startsWith("/v1/vulns/") ? { id: "CVE-2021-44228", summary: "Remote code injection in Log4j", affected: [{ package: { name: "log4j-core", ecosystem: "Maven" }, ranges: [{ type: "ECOSYSTEM", events: [{ fixed: "2.15.0" }] }] }] } : { vulns: [{ id: "GHSA-aaaa-bbbb-cccc", database_specific: { severity: "HIGH" } }] }),
+    "api.deps.dev": (url) => (url.pathname.includes("/npm/packages/lodash") ? json({ versions: [{ versionKey: { version: "4.17.21" }, isDefault: true }, { versionKey: { version: "4.17.15" } }] }) : json({}, 404)),
+    "sourcify.dev": (url) => (url.pathname.includes("/1/0xaaaa") ? json({ compilation: { name: "Vault" }, sources: { "Vault.sol": { content: "contract Vault { function f() public { require(tx.origin == owner); } }" } }, proxyResolution: { isProxy: true } }) : json({}, 404)),
+    "api.securityscorecards.dev": () => json({ date: "2026-12-20", score: 5.1, checks: [{ name: "Vulnerabilities", score: 0, reason: "7 existing vulnerabilities detected" }, { name: "Dangerous-Workflow", score: 10, reason: "none" }] }),
+  });
+  const ask = async (target) => (await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`))).body;
+  assert.deepEqual(Object.values(await ask("django==2.2.0\nrequests==2.19.0")).slice(0, 3), ["packages", "Insecure", 2]);
+  assert.match((await ask("Is the lodash package on npm safe to use?")).summary, /lodash 4\.17\.21/);
+  assert.match((await ask("lodash 4.17.15 has any known holes?")).summary, /lodash 4\.17\.15 \(npm\)/);
+  const contract = await ask(`0x${"a".repeat(40)}`);
+  assert.deepEqual([contract.kind, contract.issues, /proxy/.test(contract.answer)], ["contract", ["CWE-477"], true]);
+  assert.equal((await ask(`0x${"b".repeat(40)} on Base`)).code, "not_found");
+  assert.deepEqual([(await ask("https://github.com/a/b")).vulnerability_count, (await ask("https://github.com/a/b")).verdict], [7, "Needs changes"]);
+  assert.match((await ask("CVE-2021-44228")).summary, /fixed in 2\.15\.0/);
+});
+
+test("uses the model for code, and refuses a reply it can't check", async () => {
+  mockFetch({});
+  const env = (reply) => ({ ...openLimits, AI: { run: async () => reply } });
+  const target = encodeURIComponent('query = "SELECT * FROM users WHERE id = " + request.args["id"]; db.execute(query)');
+  const judged = await call(service, get(`/v1/review?target=${target}`), env({ choices: [{ message: { content: '{"verdict":"Insecure","issues":["cwe-89","nonsense"],"vulnerability_count":1,"reason":"Input <b>joins</b> the query."}' } }] }));
+  assert.deepEqual([judged.body.verdict, judged.body.issues, judged.body.vulnerability_count, /<b>/.test(judged.body.answer)], ["Insecure", ["CWE-89"], 1, false]);
+  const bad = await call(service, get(`/v1/review?target=${encodeURIComponent('q = "SELECT * FROM t WHERE id = " + request.args["x"]; db.execute(q)')}`), env({ response: "I can't say" }));
+  assert.equal(bad.body.source, "pattern checks");
 });

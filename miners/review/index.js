@@ -2,7 +2,9 @@ import { TtlCache } from "../../lib/cache.js";
 import { notCovered } from "../../lib/errors.js";
 import { createService } from "../../lib/service.js";
 import { looksLikeCode, reviewCode } from "./code.js";
-import { parsePackage, reviewPackage } from "./packages.js";
+import { judgeSecurity } from "./judge.js";
+import { reviewAdvisory, reviewContract, reviewRepository } from "./others.js";
+import { complete, jsonPins, listPackages, namedPackage, parsePackage, reviewPackages } from "./packages.js";
 import { parseSite, reviewSite } from "./site.js";
 
 const MINUTE = 60_000;
@@ -10,27 +12,69 @@ const cache = new TtlCache();
 const ADVISORY = /\bCVE-\d{4}-\d{4,}\b|\bGHSA(?:-[0-9a-z]{4}){3}\b/gi;
 const REPOSITORY = /\bhttps?:\/\/(?:www\.)?(?:github|gitlab)\.com\/[\w.-]+\/[\w.-]+/i;
 
-export function review(target) {
-  if (/^(0x[0-9a-f]{40})$/i.test(target)) throw notCovered("I can't read a contract from its address. Send the part of its source you want checked.");
-  if (/^CVE-\d{4}-\d+$/i.test(target)) throw notCovered("That is a vulnerability, not something to review. Send a package, some code or a site.");
-  const site = parseSite(target);
-  if (site && !REPOSITORY.test(target)) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
-  if (site) throw notCovered("I don't scan whole repositories. Send one package and version, or a piece of code.");
-  const advisories = [...new Set((target.match(ADVISORY) ?? []).map((id) => id.toUpperCase()))];
-  const found = target.length <= 500 && !/[;{}]|=>|\n/.test(target) ? parsePackage(target.replace(ADVISORY, " ")) : null;
-  if (found && advisories.length > 1) throw notCovered("Ask about one advisory at a time.");
-  if (found) return cache.get(JSON.stringify([found, advisories]), 60 * MINUTE, () => reviewPackage(found, advisories[0]));
-  if (looksLikeCode(target)) return reviewCode(target);
-  throw notCovered("Send a package with its version, a piece of code or a site address.");
+const CONTRACT = /\b0x[0-9a-f]{40}\b/i;
+const MAX_PACKAGES = 8;
+const wordy = (text) => text.trim().length >= 25 && /\s/.test(text.trim());
+
+// Known packages first: a published record beats a reading of the text.
+async function findPackages(target) {
+  const text = target.replace(ADVISORY, " ");
+  if (target.length > 1500 || (/[;{}]|=>/.test(target) && !/==|"\s*:\s*"/.test(target))) return [];
+  const pins = jsonPins(target).slice(0, MAX_PACKAGES);
+  if (pins.length > 0) return pins;
+  let one = null;
+  try {
+    one = target.length <= 500 && !/\n/.test(target.trim()) ? parsePackage(text) : null;
+  } catch (error) {
+    if (error.code !== "not_covered") throw error;
+  }
+  if (one) return [one];
+  const listed = (await Promise.all(listPackages(text).slice(0, MAX_PACKAGES).map((item) => (item.ecosystem ? item : complete(item))))).filter(Boolean);
+  if (listed.length > 0) return listed;
+  const named = looksLikeCode(target) ? null : namedPackage(text);
+  const latest = named ? await complete(named) : null;
+  return latest ? [latest] : [];
+}
+
+async function readCode(target, ai) {
+  const known = looksLikeCode(target) ? reviewCode(target) : null;
+  if (ai && wordy(target)) {
+    try {
+      return await judgeSecurity(ai, target, { known: known?.issues.join(", ") });
+    } catch (error) {
+      if (!known) throw error;
+    }
+  }
+  if (known) return known;
+  throw notCovered("Send a package with its version, a contract address, a repository, a site address or the code to check.");
+}
+
+export async function review(target, ai) {
+  const advisories = [...new Set((target.match(ADVISORY) ?? []).map((id) => id.toUpperCase()))].map((id) => (id.startsWith("GHSA") ? `GHSA${id.slice(4).toLowerCase()}` : id));
+  const contract = target.match(CONTRACT)?.[0];
+  if (contract && !/[;{}]/.test(target)) return cache.get(`contract ${target.toLowerCase()}`, 60 * MINUTE, () => reviewContract(contract, target, ai));
+  const repository = target.match(REPOSITORY);
+  if (repository && !/[;{}]/.test(target)) {
+    const [, host, path] = repository[0].match(/(github\.com|gitlab\.com)\/([\w.-]+\/[\w.-]+)/i);
+    return cache.get(`repository ${path.toLowerCase()}`, 60 * MINUTE, () => reviewRepository(host.toLowerCase(), path.replace(/(?:\.git|\.)$/i, "")));
+  }
+  const site = repository ? null : parseSite(target);
+  const packages = site ? [] : await findPackages(target);
+  if (packages.length > 0) return cache.get(JSON.stringify([packages, advisories[0]]), 60 * MINUTE, () => reviewPackages(packages, advisories[0]?.toUpperCase()));
+  if (site) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
+  if (advisories.length > 0 && target.length < 200) return cache.get(advisories[0], 60 * MINUTE, () => reviewAdvisory(advisories[0]));
+  return cache.get(`text ${target}`, 60 * MINUTE, () => readCode(target, ai));
 }
 
 export default createService({
   about: {
     service: "Code and package security review",
     paths: ["/v1/review?target=npm%20lodash%204.17.15"],
-    sources: ["OSV.dev", "pattern checks on the code you send", "the response headers of a site you name"],
+    sources: ["OSV.dev", "deps.dev", "Sourcify", "OpenSSF Scorecard", "the response headers of a site you name", "code judged by gpt-oss-120b on Workers AI, with pattern checks"],
   },
+  tellsRefusals: true,
+  kinds: { package: /\d+\.\d+/, advisory: /CVE-|GHSA-/i, address: /\b0x[0-9a-f]{40}\b/i, repository: /github\.com|gitlab\.com/i, site: /https?:/i, code: /[{};]|=>|\w\(/, lines: /\n/, sentence: /\?/ },
   routes: {
-    "/v1/review": { params: { target: { required: true, max: 2000, multiline: true } }, handle: ({ target }) => review(target) },
+    "/v1/review": { reads: "target", params: { target: { required: true, max: 6000, multiline: true } }, handle: ({ target }, env) => review(target, env.AI) },
   },
 });

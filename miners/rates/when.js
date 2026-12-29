@@ -59,3 +59,46 @@ export function readWhen(text, now = Date.now()) {
   if ((date ?? month ?? "") > (date ? today : today.slice(0, 7))) throw no("That date hasn't happened yet, so there is no published rate for it.");
   return { when: { date, month, weekly }, rest };
 }
+
+const monthsBack = (iso, count) => {
+  const [year, number] = iso.split("-").map(Number);
+  const at = year * 12 + number - 1 - count;
+  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`;
+};
+const COUNTS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+// Turn words like "yesterday" or "last month" into dates, and give a day with no year its latest one.
+export function plainDates(text, now) {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const back = (count, unit) => {
+    if (unit === "day") return addDays(today, -count);
+    if (unit === "week") return addDays(today, -7 * count);
+    const there = monthsBack(today.slice(0, 7), unit === "year" ? 12 * count : count);
+    const day = today.slice(8);
+    return day > lastDayOf(there).slice(8) ? lastDayOf(there) : `${there}-${day}`;
+  };
+  const latest = (month, day) => {
+    const year = Number(today.slice(0, 4));
+    const iso = isoDate(year, month, day);
+    return iso > today ? isoDate(year - 1, month, day) : iso;
+  };
+  return text
+    .replace(/\b(\d{1,2}|an?|one|two|three|four|five|six) (day|week|month|year)s? ago\b/g, (_, count, unit) => back(COUNTS[count] ?? Number(count), unit))
+    .replace(/\b(?:today|tomorrow)?\s*(?:this time |today )last year\b/g, back(1, "year"))
+    .replace(/\byesterday(?:'s)?\b/g, addDays(today, -1))
+    .replace(/\blast week(?:'s)?\b/g, addDays(today, -7))
+    .replace(/\blast month(?:'s)?\b/g, monthsBack(today.slice(0, 7), 1))
+    .replace(/\blast year(?:'s)?\b/g, String(Number(today.slice(0, 4)) - 1))
+    .replace(/\b(?:this|the current) (?:week|month|year)(?:'s)?\b|\b(?:today|right now|currently|now)(?:'s)?\b/g, " ")
+    .replace(new RegExp(`\\b${MONTH} ${DAY}\\b(?!,? ?\\d{4})`, "g"), (whole, month, day) => (Number(day) > 31 ? whole : latest(monthNumber(month), Number(day))))
+    .replace(new RegExp(`\\b${DAY} (?:of )?${MONTH}(?!\\w)(?!,? ?\\d{4})`, "g"), (whole, day, month) => (Number(day) > 31 ? whole : latest(monthNumber(month), Number(day))))
+    .replace(new RegExp(`\\b${today.slice(0, 4)}-${today.slice(5, 7)}\\b(?!-)`, "g"), " ");
+}
+
+// A bare year, once no day or month is left in the text.
+export function readYear(text, now) {
+  const years = [...new Set([...text.matchAll(new RegExp(`\\b${YEAR}\\b(?!-)`, "g"))].map(([, year]) => year))];
+  const thisYear = new Date(now).toISOString().slice(0, 4);
+  if (years.length !== 1 || years[0] > thisYear) return { rest: text };
+  return { year: years[0], rest: text.replace(new RegExp(`\\b${years[0]}\\b`, "g"), " ") };
+}

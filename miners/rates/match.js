@@ -25,7 +25,7 @@ export function matchRate(input, now) {
   return { series, ...when };
 }
 
-function matchSeries(text, when) {
+export function matchSeries(text, when) {
   if (OTHER_PLACE.test(text)) throw no("That rate is outside the United States or no longer published.");
   const debt = matchDebt(text);
   if (debt) return debt;

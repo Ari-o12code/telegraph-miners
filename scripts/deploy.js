@@ -1,10 +1,10 @@
-// Deploy the miners that no Cloudflare build is connected to, one at a time.
+// Deploy every miner but the two that only Cloudflare builds, one at a time.
 // A miner that doesn't answer afterwards goes back to its previous version.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
 // Cloudflare deploys these itself on each push, so this script never touches them.
-export const CONNECTED = ["cve", "domain", "rates", "changes", "review"];
+export const CONNECTED = ["cve", "domain"];
 
 export function choose(names, asked = []) {
   const refused = asked.filter((name) => CONNECTED.includes(name) || !names.includes(name));

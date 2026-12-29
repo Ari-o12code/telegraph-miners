@@ -1,6 +1,8 @@
 import { TtlCache } from "../../lib/cache.js";
 import { createService } from "../../lib/service.js";
 import { createGitHub } from "./github.js";
+import { gitlabPatch, gitlabRegression, parseGitLab } from "./gitlab.js";
+import { judgePatch, judgeRegression } from "./judge.js";
 import { patchFromText, regressionFromText } from "./results.js";
 import { parseTarget } from "./target.js";
 import { verifyPatch, verifyRegression } from "./verify.js";
@@ -15,30 +17,46 @@ function lookUp(kind, verify, target, env) {
   return cache.get(key, keepFor, () => verify(createGitHub(env.GITHUB_TOKEN), target));
 }
 
-// GitHub's record comes first. Results in the question count only when GitHub gives none.
-function answer(kind, verify, fromText) {
+// Words, results or code to judge, and not only the name of a change.
+const FACTS = 60;
+const hasFacts = (text) => text.length >= FACTS && /\s/.test(text.trim());
+
+// A recorded result comes first, then the results or code in the question.
+function answer(kind, verify, { gitlab, fromText, judge }) {
   return async (text, env) => {
+    let lookup;
     try {
-      return await lookUp(kind, verify, parseTarget(text), env);
+      const target = parseGitLab(text);
+      return target ? await cache.get(`${kind} gitlab ${JSON.stringify(target)}`, keepFor, () => gitlab(target)) : await lookUp(kind, verify, parseTarget(text), env);
     } catch (error) {
       if (!["bad_input", "not_found", "source_unavailable"].includes(error.code)) throw error;
       const read = fromText(text);
+      if (error.code !== "bad_input") lookup = error.message;
+      if (hasFacts(text) && env.AI) {
+        try {
+          return await cache.get(`${kind} ${text}`, 30 * MINUTE, () => judge(env.AI, text, lookup));
+        } catch {
+          // Without the model, the plain reading below still stands.
+        }
+      }
       if (read) return read;
       throw error;
     }
   };
 }
-const patch = answer("patch", verifyPatch, patchFromText);
-const regression = answer("regression", verifyRegression, regressionFromText);
+const patch = answer("patch", verifyPatch, { gitlab: gitlabPatch, fromText: patchFromText, judge: judgePatch });
+const regression = answer("regression", verifyRegression, { gitlab: gitlabRegression, fromText: regressionFromText, judge: judgeRegression });
 
 export default createService({
   about: {
     service: "Patch and regression check",
     paths: ["/v1/patch?patch=owner/repo%23123", "/v1/regression?change=owner/repo@1a2b3c4"],
-    sources: ["GitHub check runs, commit statuses and Actions jobs for public repositories", "test results written in the question"],
+    sources: ["GitHub check runs, commit statuses and Actions jobs for public repositories", "GitLab.com pipelines", "test results, logs or code in the question, judged by gpt-oss-120b on Workers AI"],
   },
+  tellsRefusals: true,
+  kinds: { github: /github\.com|[\w-]+\/[\w.-]+[@#]/i, gitlab: /gitlab/i, results: /\b(?:pass|fail)/i, code: /[{};]|^[+-]\s/m, metric: /\d(?:\.\d+)?\s*(?:%|ms|s\b|mb)/i, before_after: /before|after|baseline|previous/i, sentence: /\?/ },
   routes: {
-    "/v1/patch": { params: { patch: { required: true, max: 2000, multiline: true } }, handle: (params, env) => patch(params.patch, env) },
-    "/v1/regression": { params: { change: { required: true, max: 2000, multiline: true } }, handle: (params, env) => regression(params.change, env) },
+    "/v1/patch": { reads: "patch", params: { patch: { required: true, max: 6000, multiline: true } }, handle: (params, env) => patch(params.patch, env) },
+    "/v1/regression": { reads: "change", params: { change: { required: true, max: 6000, multiline: true } }, handle: (params, env) => regression(params.change, env) },
   },
 });

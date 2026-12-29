@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-security-review
+protocol: generic
+name: Plain Security Review
+description: >-
+  Security review of one package or a list of packages, an advisory, a verified smart contract, a public repository, a website's home page, or code, configuration or a design written in the question. Packages are counted against OSV.dev. Code and designs are judged by a language model. Gives a verdict of Secure, Needs changes or Insecure, with the number of findings.
+base_url: https://miner-review.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/review
+    external_path: /v1/review
+    method: GET
+    description: Security verdict and number of findings for a package, contract, repository, site or piece of code.
+    intents: [SECURITY_REVIEW_GENERAL]
+    params:
+      query:
+        required:
+          - name: target
+            type: string
+            intents: ["*"]
+            description: >-
+              What to review, copied whole: packages with their registry and versions, such as "npm lodash 4.17.15",
+              a CVE or GHSA id, a contract address and chain, a repository or site address, or the code, configuration or design itself.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SECURITY_REVIEW_GENERAL]
+  signal_mapping:
+    label_field: verdict
+    reason_field: answer
+input_schema:
+  type: object
+  required: [target]
+  properties:
+    target:
+      type: string
+      description: "What to review, copied whole: packages with their registry and versions, a CVE or GHSA id, a contract address and chain, a repository or site address, or the code, configuration or design itself."
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    kind: { type: string }
+    verdict: { type: string }
+    vulnerability_count: { type: number }
+    issues: { type: array }
+    summary: { type: string }
+    source: { type: string }
+    answer: { type: string }
+    advisory: { type: [string, "null"] }
+    affected: { type: [boolean, "null"] }
+intent_mapping:
+  SECURITY_REVIEW_GENERAL:
+    endpoint: /v1/review
+    input:
+      target: { from: target, how: "Copy it exactly as asked, with every name, number, date and detail. Do not shorten it." }
+      question: { from: question, how: "The complete question, copied word for word, with every name, number, date, log line and piece of code in it. Do not shorten or rephrase it." }
+    output:
+      vulnerability_count: { path: vulnerability_count }
+      verdict: { path: verdict }
+      summary: { path: summary }
