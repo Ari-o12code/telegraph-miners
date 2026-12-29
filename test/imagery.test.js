@@ -3,6 +3,7 @@ import { deflateSync } from "node:zlib";
 import test from "node:test";
 import { levels, readWindow, toUtm } from "../miners/imagery/raster.js";
 import { firstSentence } from "../miners/imagery/place.js";
+import { asksMethod, guide } from "../miners/imagery/guide.js";
 import { compare, readWhen, report } from "../miners/imagery/scene.js";
 import { mockFetch } from "./helpers.js";
 
@@ -69,4 +70,11 @@ test("measures change between two views and leads with what was asked", () => {
 
 test("keeps one clean sentence about the place", () => {
   assert.equal(firstSentence("Lake Mead (/miːd/) is a reservoir formed by the Hoover Dam on the Colorado River. It is large."), "Lake Mead is a reservoir formed by the Hoover Dam on the Colorado River.");
+});
+
+test("answers a question on method from standard facts when the model is away", async () => {
+  assert.equal(asksMethod("What does the latest satellite image of Abuja show?"), false);
+  const said = await guide("How is burn severity calculated after a fire?", null, "");
+  assert.match(said.text, /dNBR/);
+  assert.equal(await guide("Why is the sky blue?", null, ""), null);
 });
