@@ -48,6 +48,19 @@ test("puts the paper everyone cites first, and does without that source when it 
   assert.equal((await searchPapers({ query: "retrieval-augmented generation" })).source, "Crossref");
 });
 
+test("finds the classic by citations, in journals and on arXiv", async () => {
+  const classic = [work("Random Forests", "10.1000/old", { "is-referenced-by-count": 130_000 }), work("Random walks", "10.1000/walk", { "is-referenced-by-count": 200_000 })];
+  let asked = "";
+  mockFetch({
+    "api.crossref.org": (url) => crossref(url.searchParams.has("query.title") ? classic : [work("Banzhaf random forests", "10.1000/new")])(), "export.arxiv.org": feed([]), "api.openalex.org": () => json({}, 429),
+    "api.datacite.org": (url) => { asked = url.searchParams.get("query"); return json({ data: [{ id: "10.48550/arxiv.1502.03167", attributes: { titles: [{ title: "Random forests for normal people" }], citationCount: 13, publicationYear: 2015, creators: [{ name: "Ioffe, Sergey" }] } }] }); },
+  });
+  const found = await searchPapers({ query: "random forests" });
+  assert.deepEqual(found.dois, ["10.1000/old", "10.48550/arXiv.1502.03167", "10.1000/new"]);
+  assert.equal(asked, "titles.title:random AND titles.title:forests AND prefix:10.48550");
+  assert.match(found.answer, /Ioffe, 2015/);
+});
+
 test("asks for new papers when the question does", async () => {
   let asked = "";
   const calls = mockFetch({ "api.crossref.org": crossref([work("Small modular reactors", "10.1000/x")]), "export.arxiv.org": feed([]), "api.openalex.org": (url) => { asked = url.searchParams.get("filter"); return json({ results: [] }); } });

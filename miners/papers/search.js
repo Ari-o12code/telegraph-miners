@@ -4,6 +4,7 @@ import { edgeCache, fetchJson, fetchText, whenFree } from "../../lib/upstream.js
 const CROSSREF = "api.crossref.org";
 const ARXIV = "export.arxiv.org";
 const OPENALEX = "api.openalex.org";
+const DATACITE = "api.datacite.org";
 const KINDS = "filter=type:journal-article,type:proceedings-article,type:posted-content";
 const FIELDS = "select=title,DOI,issued,type,score,is-referenced-by-count,author,container-title";
 export const waits = { pauses: [2000, 5000], help: [1500], enough: 20_000 };
@@ -38,14 +39,22 @@ export function readTopic(text, now = new Date().getUTCFullYear()) {
 
 const year = (item) => item.issued?.["date-parts"]?.[0]?.[0] ?? null;
 
-async function crossref({ topic, from, to }) {
+async function askCrossref({ from, to }, search, timeoutMs, pauses) {
   const dates = `${from ? `,from-pub-date:${from}` : ""}${to ? `,until-pub-date:${to}` : ""}`;
-  const { data } = await whenFree(() => fetchJson(`https://${CROSSREF}/works?query.bibliographic=${encodeURIComponent(topic)}&rows=40&${KINDS}${dates}&${FIELDS}`, { hosts: [CROSSREF], name: "Crossref", timeoutMs: 25_000 }), waits.pauses);
+  const { data } = await whenFree(() => fetchJson(`https://${CROSSREF}/works?${search}&${KINDS}${dates}&${FIELDS}`, { hosts: [CROSSREF], name: "Crossref", timeoutMs, cf: edgeCache(86_400) }), pauses);
   const items = (data?.message?.items ?? []).map((item) => ({
     title: tidy(item.title?.[0]), doi: String(item.DOI ?? ""), year: year(item), cited: item["is-referenced-by-count"] ?? 0, score: item.score ?? 0,
     author: tidy(item.author?.[0]?.family), venue: tidy(item["container-title"]?.[0]), from: "Crossref",
   }));
   return { total: data?.message?.["total-results"] ?? 0, items };
+}
+const crossref = (asked) => askCrossref(asked, `query.bibliographic=${encodeURIComponent(asked.topic)}&rows=40`, 25_000, waits.pauses);
+
+// The most cited titles with any of the topic's words, kept only when they hold them all.
+async function classics(asked) {
+  const { items } = await askCrossref(asked, `query.title=${encodeURIComponent(plain(asked.topic))}&sort=is-referenced-by-count&order=desc&rows=200`, 15_000, waits.help);
+  const wanted = wordsOf(asked.topic);
+  return items.map((item) => ({ ...item, score: 0 })).filter(({ title }) => { const words = new Set(wordsOf(title)); return wanted.every((word) => words.has(word)); });
 }
 
 async function arxiv({ topic, from, to }, query) {
@@ -72,6 +81,17 @@ async function openAlex({ topic, from, to }) {
   return (data?.results ?? []).map((item) => ({
     title: tidy(item.title), doi: String(item.doi ?? "").replace(/^https:\/\/doi\.org\//, "").replace(/^10\.48550\/arxiv\./, "10.48550/arXiv."), year: item.publication_year ?? null, cited: item.cited_by_count ?? 0, score: 0,
     author: tidy(item.authorships?.[0]?.author?.display_name).split(" ").at(-1), venue: tidy(item.primary_location?.source?.display_name), from: "OpenAlex",
+  }));
+}
+
+// arXiv papers again, by citation, from the registry of their DOIs. It counts few of the citations, so weigh each more.
+async function dataCite({ topic, from, to }) {
+  const words = plain(topic).split(" ").filter((word) => word.length > 1 && !SMALL.has(word)).slice(0, 8);
+  const query = [...words.map((word) => `titles.title:${word}`), "prefix:10.48550", ...(from || to ? [`publicationYear:[${from ?? "*"} TO ${to ?? "*"}]`] : [])].join(" AND ");
+  const { data } = await fetchJson(`https://${DATACITE}/dois?${new URLSearchParams({ query, "page[size]": "10", sort: "-citation-count", "fields[dois]": "titles,citationCount,publicationYear,creators" })}`, { hosts: [DATACITE], name: "DataCite", timeoutMs: 18_000, cf: edgeCache(86_400) });
+  return (data?.data ?? []).map(({ id, attributes }) => ({
+    title: tidy(attributes?.titles?.[0]?.title), doi: String(id ?? "").replace(/^10\.48550\/arxiv\./, "10.48550/arXiv."), year: attributes?.publicationYear ?? null, cited: (attributes?.citationCount ?? 0) * 100, score: 0,
+    author: tidy(attributes?.creators?.[0]?.familyName ?? attributes?.creators?.[0]?.name?.split(",")[0]), venue: "arXiv", from: "DataCite",
   }));
 }
 
@@ -124,9 +144,10 @@ export async function searchPapers({ query }) {
   else {
     const asked = readTopic(query);
     topic = asked.topic;
-    const [cross, archive, cited] = await settleSoon([crossref(asked), arxiv(asked, query), openAlex(asked)], () => ({ status: "rejected", reason: unavailable("Crossref did not answer in time. Try again shortly.") }));
-    if (cross.status === "rejected" && (archive.status === "rejected" || archive.value.items.length === 0) && !(cited.value?.length > 0)) throw cross.reason;
-    found = rank(topic, [...(cross.value?.items ?? []), ...(archive.value?.items ?? []), ...(cited.value ?? [])], query);
+    const [cross, archive, ...cited] = await settleSoon([crossref(asked), arxiv(asked, query), openAlex(asked), classics(asked), dataCite(asked)], () => ({ status: "rejected", reason: unavailable("Crossref did not answer in time. Try again shortly.") }));
+    const more = cited.flatMap(({ value }) => value ?? []);
+    if (cross.status === "rejected" && (archive.status === "rejected" || archive.value.items.length === 0) && more.length === 0) throw cross.reason;
+    found = rank(topic, [...(cross.value?.items ?? []), ...(archive.value?.items ?? []), ...more], query);
     // A paper that shares few words with the topic is not a match worth naming.
     const close = found.filter(({ covers, same }) => same || covers >= 0.5);
     found = close.length > 0 ? close : found.filter(({ covers }) => covers >= 0.3);

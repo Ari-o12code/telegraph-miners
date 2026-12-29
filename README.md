@@ -36,7 +36,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `storms` | `/v1/storm?location=&window_hours=` | Storm risk from 0 to 1, strongest gust and total rain | Open-Meteo, US National Weather Service warnings |
 | `supply` | `/v1/supply?token=` | A token's total supply in whole tokens | The token's contract, through PublicNode and dRPC. Solana's public node and Bitcoin explorers for those two |
 | `stocks` | `/v1/share?ticker=` | The price of a US share | Chainlink price feeds, read on chain |
-| `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv, OpenAlex |
+| `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv, OpenAlex, DataCite |
 | `sanctions` | `/v1/screen?name=` | Whether a name, ship or wallet matches an entry on a sanctions list | US OFAC, UN, EU, UK and Canadian lists |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 
