@@ -1,14 +1,16 @@
-import { badInput, notFound } from "../../lib/errors.js";
-import { fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
+import { badInput, notFound, unavailable } from "../../lib/errors.js";
+import { edgeCache, fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
 
 const CROSSREF = "api.crossref.org";
 const ARXIV = "export.arxiv.org";
+const OPENALEX = "api.openalex.org";
 const KINDS = "filter=type:journal-article,type:proceedings-article,type:posted-content";
 const FIELDS = "select=title,DOI,issued,type,score,is-referenced-by-count,author,container-title";
-export const waits = { pauses: [2000, 5000] };
+export const waits = { pauses: [2000, 5000], help: [1500], enough: 20_000 };
+const RECENT_YEARS = 2;
 
 // Words that ask for papers but say nothing about the topic.
-const ASKING = /\b(?:please|can you|could you|find|search(?: for)?|list|show|give|get|me|i need|i want|look(?:ing)? for|what are|what is|which|are there|is there|any|some|the|most|top|best|key|relevant|important|influential|seminal|notable|recent(?:ly)?|latest|new|newest|published|peer[- ]reviewed|academic|scholarly|scientific|research|papers?|articles?|publications?|studies|study|literature|preprints?|journal|dois?|titles?|names?|cited|highly|about|regarding|concerning|related to|that (?:discuss|cover|address|study|examine)|discussing|covering|topic|subject|with their|and their|on arxiv|in crossref)\b/gi;
+const ASKING = /\b(?:please|can you|could you|find|search(?: for)?|list|show|give|get|me|i need|i want|look(?:ing)? for|what are|what is|which|are there|is there|any|some|the|most|top|best|key|relevant|important|influential|seminal|notable|recent(?:ly)?|latest|new(?= (?:papers?|articles?|research|stud(?:y|ies)|publications?|preprints?|work)\b)|newest|published|peer[- ]reviewed|academic|scholarly|scientific|research|papers?|articles?|publications?|studies|study|literature|preprints?|journal|dois?|titles?|names?|cited|highly|about|regarding|concerning|related to|that (?:discuss|cover|address|study|examine)|discussing|covering|topic|subject|with their|and their|on arxiv|in crossref)\b/gi;
 const SMALL = new Set("a an the of in on for and or to with by from at as is are was be how do does what which their its it this that via using based into between among than".split(" "));
 
 const plain = (text) => String(text ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -19,7 +21,7 @@ const decode = (text) => text.replace(/&(?:amp|lt|gt|quot|#39|apos|ndash|mdash);
 // Some titles arrive escaped twice.
 const tidy = (text) => decode(decode(String(text ?? ""))).replace(/<[^>]{1,60}>/g, "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, 300);
 
-export function readTopic(text) {
+export function readTopic(text, now = new Date().getUTCFullYear()) {
   const quoted = text.match(/["“]([^"”]{6,250})["”]/)?.[1];
   const years = [...text.matchAll(/\b(19[5-9]\d|20[0-4]\d)\b/g)].map(([year]) => Number(year));
   let from = null;
@@ -28,6 +30,7 @@ export function readTopic(text) {
   if (/\bbefore\s+(?:19|20)\d\d\b/i.test(text)) to = years.at(-1);
   if (!from && !to && years.length === 2) [from, to] = [Math.min(...years), Math.max(...years)];
   else if (!from && !to && years.length === 1 && /\b(?:in|published|during|year)\s+(?:19|20)\d\d\b/i.test(text)) [from, to] = [years[0], years[0]];
+  if (!from && !to && /\b(?:recent(?:ly)?|latest|newest)\b/i.test(text)) from = now - RECENT_YEARS;
   const topic = (quoted ?? text.replace(ASKING, " ").replace(from || to ? /\b(?:since|after|from|before|in|during|year|between|and)?\s*(?:19|20)\d\d\b/gi : /$^/, " ")).replace(/[?!.;]+(?=\s|$)/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "").replace(/\s+/g, " ").replace(/^(?:on|of|for|in|into|to|and)\s+/i, "").replace(/\s+(?:on|of|for|in|and|with)$/i, "");
   if (wordsOf(topic).length === 0) throw badInput("query must name a topic, a title or an author.");
   return { topic: topic.slice(0, 250), from, to };
@@ -62,6 +65,27 @@ async function askArxiv(query) {
   return { total: Number(text.match(/totalResults[^>]*>(\d+)</)?.[1] ?? 0), items };
 }
 
+// The most cited papers with the topic in their title. This source is a help and never a need.
+async function openAlex({ topic, from, to }) {
+  const filter = [`title.search:${plain(topic)}`, "is_paratext:false", from && `publication_year:>${from - 1}`, to && `publication_year:<${to + 1}`].filter(Boolean).join(",");
+  const { data } = await whenFree(() => fetchJson(`https://${OPENALEX}/works?filter=${encodeURIComponent(filter)}&sort=cited_by_count:desc&per-page=15&select=title,doi,publication_year,cited_by_count,authorships,primary_location`, { hosts: [OPENALEX], name: "OpenAlex", timeoutMs: 8000, cf: edgeCache(86_400) }), waits.help);
+  return (data?.results ?? []).map((item) => ({
+    title: tidy(item.title), doi: String(item.doi ?? "").replace(/^https:\/\/doi\.org\//, "").replace(/^10\.48550\/arxiv\./, "10.48550/arXiv."), year: item.publication_year ?? null, cited: item.cited_by_count ?? 0, score: 0,
+    author: tidy(item.authorships?.[0]?.author?.display_name).split(" ").at(-1), venue: tidy(item.primary_location?.source?.display_name), from: "OpenAlex",
+  }));
+}
+
+// Wait for every source, but once some have answered don't hold them up for a slow one.
+async function settleSoon(calls, late) {
+  const done = calls.map(() => null);
+  const each = calls.map((call, i) => call.then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })).then((result) => { done[i] = result; }));
+  let timer;
+  await Promise.race([Promise.all(each), new Promise((resolve) => { timer = setTimeout(resolve, waits.enough); })]);
+  clearTimeout(timer);
+  while (!done.some((result) => result?.status === "fulfilled") && done.includes(null)) await Promise.race(each.filter((_, i) => !done[i]));
+  return done.map((result) => result ?? late());
+}
+
 // Put papers whose title covers the topic first, then the more cited ones.
 export function rank(topic, items, query = topic) {
   const wanted = wordsOf(topic);
@@ -73,7 +97,7 @@ export function rank(topic, items, query = topic) {
     const covers = wanted.filter((word) => words.has(word)).length / wanted.length;
     const same = exact.includes(plain(item.title));
     // Copies of a famous title turn up under other DOIs. The arXiv one is the authors' own.
-    return { ...item, covers, same, rank: covers * 10 + Math.log10(1 + item.cited) * 1.2 + (item.score / top) * 2 + (item.from === "arXiv" ? 1.2 - place * 0.02 : 0) + (same ? (item.from === "arXiv" ? 20 : 10) : 0) };
+    return { ...item, covers, same, rank: covers * 10 + Math.log10(1 + item.cited) * 1.2 + (item.score / top) * 2 + (item.from === "arXiv" ? 1.2 - place * 0.02 : 0) + (same ? (item.doi.startsWith("10.48550/") ? 20 : 10) : 0) };
   }).sort((a, b) => b.rank - a.rank).filter(({ title }) => { const key = plain(title); return !seen.has(key) && seen.add(key); });
 }
 
@@ -100,9 +124,9 @@ export async function searchPapers({ query }) {
   else {
     const asked = readTopic(query);
     topic = asked.topic;
-    const [cross, archive] = await Promise.allSettled([crossref(asked), arxiv(asked, query)]);
-    if (cross.status === "rejected" && (archive.status === "rejected" || archive.value.items.length === 0)) throw cross.reason;
-    found = rank(topic, [...(cross.value?.items ?? []), ...(archive.value?.items ?? [])], query);
+    const [cross, archive, cited] = await settleSoon([crossref(asked), arxiv(asked, query), openAlex(asked)], () => ({ status: "rejected", reason: unavailable("Crossref did not answer in time. Try again shortly.") }));
+    if (cross.status === "rejected" && (archive.status === "rejected" || archive.value.items.length === 0) && !(cited.value?.length > 0)) throw cross.reason;
+    found = rank(topic, [...(cross.value?.items ?? []), ...(archive.value?.items ?? []), ...(cited.value ?? [])], query);
     // A paper that shares few words with the topic is not a match worth naming.
     const close = found.filter(({ covers, same }) => same || covers >= 0.5);
     found = close.length > 0 ? close : found.filter(({ covers }) => covers >= 0.3);
@@ -111,7 +135,7 @@ export async function searchPapers({ query }) {
   if (found.length === 0) throw notFound(`No paper found on ${cut(topic, 80)}.`);
   const papers = found.slice(0, 5);
   const line = ({ title, author, year: when, doi: id }) => `"${title}" (${[author, when].filter(Boolean).join(", ")}, DOI ${id})`;
-  const sources = [...new Set(papers.map(({ from }) => from))].join(" and ");
+  const sources = [...new Set(papers.map(({ from }) => from))].join(", ").replace(/, (?=\w+$)/, " and ");
   return {
     query: topic, paper_titles: papers.map(({ title }) => title), dois: papers.map(({ doi: id }) => id), total_matches: total,
     brief: cut(papers.length === 1 ? `Best match: ${papers[0].title}` : `${papers.length} papers, led by ${papers[0].title}`, 79),

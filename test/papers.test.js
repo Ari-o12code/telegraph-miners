@@ -4,14 +4,15 @@ import service from "../miners/papers/index.js";
 import { rank, readTopic, searchPapers, waits } from "../miners/papers/search.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
-waits.pauses = [1];
+Object.assign(waits, { pauses: [1], help: [1], enough: 40 });
 afterEach(() => mock.restoreAll());
 const work = (title, DOI, extra) => ({ title: [title], DOI, issued: { "date-parts": [[2020]] }, score: 10, "is-referenced-by-count": 5, author: [{ family: "Ada" }], ...extra });
 const crossref = (items, total = items.length) => () => json({ message: { "total-results": total, items } });
 const feed = (entries) => () => new Response(`<feed><opensearch:totalResults>${entries.length}</opensearch:totalResults>${entries.map(([id, title]) => `<entry><id>http://arxiv.org/abs/${id}v2</id><title>${title}</title><published>2017-06-12T00:00:00Z</published><author><name>A. Vaswani</name></author></entry>`).join("")}</feed>`);
 
 test("finds the topic and years in a question", () => {
-  assert.deepEqual(readTopic("Find recent papers on graph neural networks for drug discovery"), { topic: "graph neural networks for drug discovery", from: null, to: null });
+  assert.deepEqual(readTopic("Find recent papers on graph neural networks for drug discovery", 2026), { topic: "graph neural networks for drug discovery", from: 2024, to: null });
+  assert.deepEqual(readTopic("papers on new york air quality", 2026), { topic: "new york air quality", from: null, to: null });
   assert.deepEqual(readTopic("What are the most cited papers about CRISPR off-target effects published since 2020?"), { topic: "CRISPR off-target effects", from: 2020, to: null });
   assert.deepEqual(readTopic("papers in 2023 on quantum error correction"), { topic: "quantum error correction", from: 2023, to: 2023 });
   assert.equal(readTopic('Who wrote "Deep Residual Learning for Image Recognition"?').topic, "Deep Residual Learning for Image Recognition");
@@ -32,6 +33,34 @@ test("answers with titles and DOIs in the same order", async () => {
   assert.deepEqual([found.paper_titles, found.dois, found.total_matches], [["Malaria – diagnosis with machine learning"], ["10.1000/x"], 321]);
   assert.ok(found.brief.length <= 80);
   assert.match(found.answer, /^The closest paper on machine learning for malaria diagnosis: "Malaria/);
+});
+
+const cited = (rows) => () => json({ results: rows.map(([title, doi, cited_by_count]) => ({ title, doi: `https://doi.org/${doi}`, publication_year: 2020, cited_by_count, authorships: [{ author: { display_name: "Pat Lewis" } }] })) });
+
+test("puts the paper everyone cites first, and does without that source when it is busy", async () => {
+  const rows = cited([["Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", "10.48550/arxiv.2005.11401", 35_000]]);
+  const others = { "api.crossref.org": crossref([work("Retrieval-Augmented Generation", "10.1000/x"), work("Why Retrieval Augmented Generation?", "10.1000/y")]), "export.arxiv.org": feed([]) };
+  mockFetch({ ...others, "api.openalex.org": rows });
+  const found = await searchPapers({ query: "papers on retrieval-augmented generation in language tasks" });
+  assert.equal(found.dois[0], "10.48550/arXiv.2005.11401");
+  assert.match(found.answer, /Lewis, 2020.*Crossref/);
+  mockFetch({ ...others, "api.openalex.org": () => json({}, 429) });
+  assert.equal((await searchPapers({ query: "retrieval-augmented generation" })).source, "Crossref");
+});
+
+test("asks for new papers when the question does", async () => {
+  let asked = "";
+  const calls = mockFetch({ "api.crossref.org": crossref([work("Small modular reactors", "10.1000/x")]), "export.arxiv.org": feed([]), "api.openalex.org": (url) => { asked = url.searchParams.get("filter"); return json({ results: [] }); } });
+  await searchPapers({ query: "latest papers on small, modular reactors" });
+  assert.match(asked, new RegExp(`^title.search:small modular reactors,.*publication_year:>${new Date().getUTCFullYear() - 3}$`));
+  assert.ok(calls.some(({ hostname, search }) => hostname === "api.crossref.org" && search.includes(`from-pub-date:${new Date().getUTCFullYear() - 2}`)));
+});
+
+test("does not hold up an answer for one slow source", async () => {
+  mockFetch({ "api.crossref.org": () => new Promise((resolve) => { setTimeout(() => resolve(json({ message: { items: [] } })), 400).unref(); }), "export.arxiv.org": feed([["1706.03762", "Attention Is All You Need"]]), "api.openalex.org": () => json({ results: [] }) });
+  const started = Date.now();
+  assert.deepEqual((await searchPapers({ query: "attention is all you need" })).dois, ["10.48550/arXiv.1706.03762"]);
+  assert.ok(Date.now() - started < 300);
 });
 
 test("looks up a DOI, and carries on when one source is down", async () => {

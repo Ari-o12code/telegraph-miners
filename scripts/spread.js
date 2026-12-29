@@ -177,6 +177,12 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
+  ...[
+    ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
+    ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],
+    ["proximal policy optimization", /^proximal policy optimization algorithms/i], ["random forests", /^random forests?$/i], ["single-cell RNA sequencing", /single.cell/i], ["adversarial examples in neural networks", /adversarial examples/i],
+  ].map(([query, wanted]) => ["papers", "/v1/papers", { query }, "paper_titles", (value) => Array.isArray(value) && value.some((title) => wanted.test(title))]),
+  ["papers", "/v1/papers", { query: "latest papers on small modular reactors" }, "years", (years) => years?.filter((year) => year >= new Date().getUTCFullYear() - 3).length >= 3],
   ...pct(...["what's the going rate on a 30 year fixed mortgage", "US prime lending rate as of today", "average APR on new car loans at US banks", "interest rate charged on credit cards by commercial banks", "current SOFR", "fed funds effective rate in March 2024", "yield on the 2-year Treasury note", "five year treasury yield on 2025-06-16", "What is the discount rate at the Fed's discount window?", "15-yr fixed mortgage average this week", "FHA loan interest rate", "personal loan interest rate, 24 months", "ECB main refinancing rate", "Bank of Canada overnight rate", "What rate do banks charge on loans in Kenya?", "lending interest rate in Brazil 2023", "mortgage rate in Spain", "prime rate in 2019", "Moody's Baa corporate bond yield", "1-year T-bill rate"].map((rate) => ({ rate }))),
   change("Release 4.2 returned 200 for GET /health. After upgrading to 4.3 the same call returns 500 in all three regions. Regression?", "fail"),
   change("Memory use before: 410 MB. Memory use after: 1.9 GB under the same load test. All functional tests pass.", "fail"),
