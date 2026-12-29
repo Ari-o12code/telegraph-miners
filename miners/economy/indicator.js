@@ -11,26 +11,82 @@ const INDICATORS = [
   { id: "SL.UEM.1524.ZS", pattern: /\byouth\b.*\bunemploy|\bunemploy.*\b(?:youth|15[- ]?(?:to|-)[- ]?24)\b/, title: "Youth unemployment rate", unit: "of the labour force aged 15 to 24" },
   { id: "SL.UEM.TOTL.ZS", pattern: /\b(?:un|jobless)[a-z]*ment\b|\bjobless(?:ness)?\b|\bsl\.uem\.totl\.zs\b/, title: "Unemployment rate", unit: "of the total labour force" },
   { id: "FP.CPI.TOTL.ZG", pattern: /\binflation\b|\bcpi\b|\bconsumer prices?\b|\bfp\.cpi\.totl\.zg\b/, title: "Consumer price inflation", unit: "a year" },
-  { id: "NY.GDP.MKTP.KD.ZG", pattern: /\b(?:gdp|economic|output) growth\b|\bgrowth (?:rate )?(?:of|in) (?:real )?gdp\b|\bny\.gdp\.mktp\.kd\.zg\b/, title: "Real GDP growth", unit: "a year" },
+  { id: "NY.GDP.MKTP.KD.ZG", pattern: /\b(?:gdp|economy)\b.*\b(?:grow|grew|grown|expand(?:ed)?|contract(?:ed)?)\b|\bhow (?:much|fast) did (?:the )?(?:gdp|economy)\b|\b(?:gdp|economic|output) growth\b|\bgrowth (?:rate )?(?:of|in) (?:real )?gdp\b|\bny\.gdp\.mktp\.kd\.zg\b/, title: "Real GDP growth", unit: "a year" },
 ];
-const NARROWER = /\b(?:core|food|producer|ppi|quarter\w*|per capita|rural|urban|black|hispanic|graduates?)\b/;
+const [PERCENT, DOLLARS, COUNT] = ["percent", "US dollars", "people"];
+const GDP = "(?:gdp|gross domestic product)";
+const of = (words) => new RegExp(`(?:${words})(?:[^,;]*(?:%|percent|per cent|percentage|share|ratio)|[^,;]*(?:to|of) ${GDP})|(?:%|percent|per cent|percentage|share|ratio)[^,;]*(?:${words})`);
+// Other yearly figures of the World Bank, the narrower ones first.
+const MORE = [
+  { id: "NY.GDP.PCAP.KD.ZG", pattern: new RegExp(`\\b${GDP} per (?:capita|head|person) growth|growth (?:of|in) (?:real )?${GDP} per (?:capita|head|person)`), title: "Growth of real GDP per person", measure: PERCENT, unit: "a year" },
+  { id: "NY.GDP.PCAP.PP.CD", pattern: new RegExp(`\\b${GDP} per (?:capita|head|person)\\b.*\\b(?:ppp|purchasing power)|\\b(?:ppp|purchasing power)\\b.*\\b${GDP} per (?:capita|head|person)`), title: "GDP per person at purchasing power parity", measure: "international dollars" },
+  { id: "NY.GDP.PCAP.CD", pattern: new RegExp(`\\b${GDP} \\(?(?:nominal\\)? )?per[ -](?:capita|head|person)|per[ -]capita ${GDP}`), title: "GDP per person (current US dollars)", measure: DOLLARS },
+  { id: "NY.GNP.PCAP.CD", pattern: /\b(?:gni|gross national income|income) per (?:capita|head|person)|per capita (?:gni|income)/, title: "Gross national income per person (Atlas method)", measure: DOLLARS },
+  { id: "NY.GDP.DEFL.KD.ZG", pattern: /\bdeflator\b/, title: "Inflation by the GDP deflator", measure: PERCENT, unit: "a year" },
+  { id: "GC.DOD.TOTL.GD.ZS", pattern: /\b(?:government|public|national|sovereign|central government) debt\b|\bdebt[- ]to[- ]gdp\b/, title: "Central government debt", measure: PERCENT, unit: "of GDP" },
+  { id: "BN.CAB.XOKA.GD.ZS", pattern: of("current account"), title: "The current account balance", measure: PERCENT, unit: "of GDP" },
+  { id: "BN.CAB.XOKA.CD", pattern: /\bcurrent account\b/, title: "The current account balance", measure: DOLLARS },
+  { id: "NE.RSB.GNFS.ZS", pattern: of("trade balance|trade (?:deficit|surplus)|net exports"), title: "The trade balance in goods and services", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.RSB.GNFS.CD", pattern: /\btrade (?:balance|deficit|surplus)\b|\bnet exports\b|\bbalance of trade\b/, title: "The trade balance in goods and services", measure: DOLLARS },
+  { id: "NE.EXP.GNFS.ZS", pattern: of("exports"), title: "Exports of goods and services", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.EXP.GNFS.CD", pattern: /\bexports\b/, title: "Exports of goods and services", measure: DOLLARS },
+  { id: "NE.IMP.GNFS.ZS", pattern: of("imports"), title: "Imports of goods and services", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.IMP.GNFS.CD", pattern: /\bimports\b/, title: "Imports of goods and services", measure: DOLLARS },
+  { id: "NE.TRD.GNFS.ZS", pattern: /\btrade (?:openness|\(?% of gdp|as a (?:share|percentage))/, title: "Trade in goods and services", measure: PERCENT, unit: "of GDP" },
+  { id: "BX.KLT.DINV.WD.GD.ZS", pattern: of("foreign direct investment|fdi"), title: "Net inflow of foreign direct investment", measure: PERCENT, unit: "of GDP" },
+  { id: "BX.KLT.DINV.CD.WD", pattern: /\b(?:foreign direct investment|fdi)\b/, title: "Net inflow of foreign direct investment", measure: DOLLARS },
+  { id: "BX.TRF.PWKR.DT.GD.ZS", pattern: of("remittances?"), title: "Personal remittances received", measure: PERCENT, unit: "of GDP" },
+  { id: "BX.TRF.PWKR.CD.DT", pattern: /\bremittances?\b/, title: "Personal remittances received", measure: DOLLARS },
+  { id: "FI.RES.TOTL.CD", pattern: /\b(?:foreign|international|total|fx|currency|exchange|official) (?:exchange |currency )?reserves\b|\breserves? (?:assets|including gold)\b/, title: "Total reserves, with gold", measure: DOLLARS },
+  { id: "PA.NUS.FCRF", pattern: /\b(?:official )?exchange rate\b/, title: "The official exchange rate, year average", measure: "units of local currency per US dollar" },
+  { id: "FR.INR.RINR", pattern: /\breal interest rate\b/, title: "The real interest rate", measure: PERCENT, unit: "" },
+  { id: "FR.INR.DPST", pattern: /\bdeposit (?:interest )?rate\b/, title: "The deposit interest rate", measure: PERCENT, unit: "" },
+  { id: "FR.INR.LEND", pattern: /\blending (?:interest )?rate\b/, title: "The lending interest rate", measure: PERCENT, unit: "" },
+  { id: "GC.TAX.TOTL.GD.ZS", pattern: /\btax (?:revenue|to[- ]gdp|take)\b/, title: "Tax revenue", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.CON.GOVT.ZS", pattern: /\bgovernment (?:consumption|spending|expenditure)\b/, title: "Government consumption", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.CON.PRVT.ZS", pattern: /\b(?:household|private|consumer) (?:final )?(?:consumption|spending|expenditure)\b/, title: "Household consumption", measure: PERCENT, unit: "of GDP" },
+  { id: "NE.GDI.TOTL.ZS", pattern: /\bcapital formation\b|\bgross (?:domestic )?investment\b/, title: "Gross capital formation", measure: PERCENT, unit: "of GDP" },
+  { id: "NY.GNS.ICTR.ZS", pattern: /\bsavings?(?: rate)?\b/, title: "Gross savings", measure: PERCENT, unit: "of GDP" },
+  { id: "NV.IND.MANF.ZS", pattern: /\bmanufacturing\b/, title: "Manufacturing, value added", measure: PERCENT, unit: "of GDP" },
+  { id: "NV.AGR.TOTL.ZS", pattern: /\bagricultur\w*\b/, title: "Agriculture, forestry and fishing, value added", measure: PERCENT, unit: "of GDP" },
+  { id: "NV.SRV.TOTL.ZS", pattern: /\bservices? (?:sector|value added|share)\b/, title: "Services, value added", measure: PERCENT, unit: "of GDP" },
+  { id: "NV.IND.TOTL.ZS", pattern: /\bindustry\b|\bindustrial (?:sector|value added|share)\b/, title: "Industry with construction, value added", measure: PERCENT, unit: "of GDP" },
+  { id: "SL.TLF.CACT.ZS", pattern: /\bparticipation(?: rate)?\b/, title: "Labour force participation", measure: PERCENT, unit: "of people aged 15 and over" },
+  { id: "SL.TLF.TOTL.IN", pattern: /^(?:total |size of )?(?:the )?(?:labou?r force|workforce)(?: size| total)?$/, title: "The labour force", measure: COUNT },
+  { id: "SI.POV.GINI", pattern: /\bgini\b|\bincome inequality\b/, title: "The Gini index", measure: "points" },
+  { id: "SP.POP.GROW", pattern: /\bpopulation growth\b|\bgrowth (?:of|in) (?:the )?population\b/, title: "Population growth", measure: PERCENT, unit: "a year" },
+  { id: "SP.POP.TOTL", pattern: /\bpopulation\b/, title: "The population", measure: COUNT },
+  { id: "NY.GDP.MKTP.PP.CD", pattern: new RegExp(`\\b${GDP}\\b(?!.*growth).*\\b(?:ppp|purchasing power)|\\b(?:ppp|purchasing power)\\b.*\\b${GDP}\\b(?!.*growth)`), title: "GDP at purchasing power parity", measure: "international dollars" },
+  { id: "NY.GDP.MKTP.KD", pattern: new RegExp(`\\b(?:real|constant[- ]price|inflation[- ]adjusted) ${GDP}\\b(?!.*growth)|\\b${GDP}\\b(?!.*growth).*\\bconstant\\b`), title: "Real GDP (constant 2015 US dollars)", measure: DOLLARS },
+  { id: "NY.GNP.MKTP.CD", pattern: /\b(?:gni|gnp|gross national (?:income|product))\b/, title: "Gross national income (current US dollars)", measure: DOLLARS },
+  { id: "NY.GDP.MKTP.CD", pattern: new RegExp(`\\b${GDP}\\b(?!.*(?:growth|grew|grow|change))`), title: "GDP (current US dollars)", measure: DOLLARS },
+];
+const NARROWER = /\b(?:core|food|producer|ppi|quarter\w*|per capita (?:un|infl)\w*|rural|urban|black|hispanic|graduates?)\b/;
 
 const REGIONS = {
   world: ["WLD", "the world"], global: ["WLD", "the world"], "european union": ["EUU", "the European Union"], eu: ["EUU", "the European Union"], "euro area": ["EMU", "the euro area"], eurozone: ["EMU", "the euro area"],
   oecd: ["OED", "OECD members"], "oecd members": ["OED", "OECD members"], "sub-saharan africa": ["SSF", "Sub-Saharan Africa"], "south asia": ["SAS", "South Asia"], "arab world": ["ARB", "the Arab World"],
   "latin america and caribbean": ["LCN", "Latin America and the Caribbean"], "latin america and the caribbean": ["LCN", "Latin America and the Caribbean"], "north america": ["NAC", "North America"],
+  "middle east and north africa": ["MEA", "the Middle East and North Africa"], mena: ["MEA", "the Middle East and North Africa"], "east asia and pacific": ["EAS", "East Asia and the Pacific"], "east asia and the pacific": ["EAS", "East Asia and the Pacific"], "europe and central asia": ["ECS", "Europe and Central Asia"],
+  "high income countries": ["HIC", "high-income countries"], "middle income countries": ["MIC", "middle-income countries"], "low income countries": ["LIC", "low-income countries"], "least developed countries": ["LDC", "the least developed countries"],
 };
 
 export function parseIndicator(text) {
+  const code = text.trim().toUpperCase().match(/^[A-Z]{2}\.[A-Z0-9]{2,5}(?:\.[A-Z0-9]{1,5}){0,4}$/)?.[0];
+  const known = code && [...INDICATORS, ...MORE].find(({ id }) => id === code);
+  if (known) return known;
   const words = plain(text);
+  const more = NARROWER.test(words) ? null : MORE.find(({ pattern }) => pattern.test(words) || pattern.test(text.toLowerCase()));
+  if (more) return more;
   const found = INDICATORS.filter(({ pattern }) => pattern.test(words));
-  if (found.length === 0 || NARROWER.test(words)) throw notCovered("I have the yearly unemployment rate, youth unemployment rate, consumer price inflation and real GDP growth.");
+  if (found.length === 0 || NARROWER.test(words)) throw notCovered("I have yearly unemployment, inflation, GDP (nominal, real, per person, at purchasing power parity and its growth), population, trade, debt, investment, reserves and the shares of industry from the World Bank.");
   if (found.length > 1 && !found.every(({ id }) => id.startsWith("SL.UEM."))) throw notCovered("Ask for one indicator at a time.");
   return found[0];
 }
 
 export function parsePlace(text) {
-  const region = Object.hasOwn(REGIONS, plain(text)) ? REGIONS[plain(text)] : null;
+  const named = plain(text).replace(/^the /, "");
+  const region = Object.hasOwn(REGIONS, named) ? REGIONS[named] : null;
   if (region) return { code: region[0], name: region[1] };
   const code = findCountry(text) ?? findCountry(text.replace(/\s*\([^)]*\)|,.*$/g, "").replace(/^in\s+/i, ""));
   if (!code) throw badInput(`I don't recognise "${text.slice(0, 60)}" as a country. Send its name or its two or three-letter code.`);
@@ -93,6 +149,15 @@ async function yearSoFar(place, year) {
   };
 }
 
+const SCALES = [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]];
+
+function amount(value, measure) {
+  const [scale, word] = SCALES.find(([size]) => Math.abs(value) >= size) ?? [1, ""];
+  const digits = scale > 1 ? Number((value / scale).toFixed(2)) : Number(value.toFixed(Math.abs(value) >= 1000 ? 0 : 2));
+  const said = `${Math.abs(digits).toLocaleString("en-US")}${word ? ` ${word}` : ""}`;
+  return `${digits < 0 ? "-" : ""}${measure === "US dollars" ? "$" : ""}${said}${measure === "US dollars" ? "" : ` ${measure}`}`;
+}
+
 async function loadSeries(indicator, place) {
   const { data } = await fetchJson(`https://${HOST}/v2/country/${place.code}/indicator/${indicator.id}?format=json&per_page=200`, {
     name: "The World Bank", hosts: [HOST], timeoutMs: 9000, cf: edgeCache(86_400),
@@ -126,6 +191,13 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
   }
   if (values[year] === undefined) throw notFound(`The World Bank has no ${indicator.title.toLowerCase()} for ${place.name} in ${year}. It covers ${years[0]} to ${years.at(-1)}.`);
   const value = values[year];
+  if (indicator.measure && indicator.measure !== PERCENT) {
+    const said = amount(value, indicator.measure);
+    return {
+      rate_pct: null, value, unit: indicator.measure, indicator: indicator.id, country: place.name, country_code: place.code, year: Number(year), source: "World Bank, World Development Indicators", source_updated: updated,
+      answer: `${said}. ${indicator.title} in ${place.name} was ${said}${Math.abs(value) >= 1e6 ? ` (${Math.round(value).toLocaleString("en-US")})` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).`,
+    };
+  }
   const shown = Number(value.toFixed(3));
   return {
     rate_pct: value,
@@ -136,6 +208,6 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
     year: Number(year),
     source: "World Bank, World Development Indicators",
     source_updated: updated,
-    answer: `${shown}%. ${indicator.title} in ${place.name} was ${shown}% ${indicator.unit} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).`,
+    answer: `${shown}%. ${indicator.title} in ${place.name} was ${shown}%${indicator.unit ? ` ${indicator.unit}` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).`,
   };
 }

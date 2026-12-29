@@ -12,9 +12,9 @@ const bank = { "api.worldbank.org": () => json([{ page: 1, total: 4, lastupdated
 const ask = (indicator, country, year) => readIndicator({ indicator, country, year }, fresh, NOW);
 
 test("maps words to one yearly series", () => {
-  const cases = { "unemployment rate": "SL.UEM.TOTL.ZS", "Unemployment, total (% of total labor force)": "SL.UEM.TOTL.ZS", "jobless rate": "SL.UEM.TOTL.ZS", "female unemployment": "SL.UEM.TOTL.FE.ZS", "monthly unemployment rate": "SL.UEM.TOTL.ZS", "youth unemployment": "SL.UEM.1524.ZS", "CPI inflation": "FP.CPI.TOTL.ZG", "real GDP growth": "NY.GDP.MKTP.KD.ZG" };
+  const cases = { "unemployment rate": "SL.UEM.TOTL.ZS", "Unemployment, total (% of total labor force)": "SL.UEM.TOTL.ZS", "jobless rate": "SL.UEM.TOTL.ZS", "female unemployment": "SL.UEM.TOTL.FE.ZS", "monthly unemployment rate": "SL.UEM.TOTL.ZS", "youth unemployment": "SL.UEM.1524.ZS", "CPI inflation": "FP.CPI.TOTL.ZG", "real GDP growth": "NY.GDP.MKTP.KD.ZG", "GDP per capita growth": "NY.GDP.PCAP.KD.ZG", population: "SP.POP.TOTL", "nominal GDP": "NY.GDP.MKTP.CD", "GDP per capita, PPP": "NY.GDP.PCAP.PP.CD", "exports as a share of GDP": "NE.EXP.GNFS.ZS", "NE.IMP.GNFS.CD": "NE.IMP.GNFS.CD" };
   for (const [text, id] of Object.entries(cases)) assert.equal(parseIndicator(text).id, id, text);
-  for (const text of ["employment rate", "core inflation", "GDP per capita growth", "unemployment and inflation", "population"]) assert.throws(() => parseIndicator(text), { status: 422 }, text);
+  for (const text of ["employment rate", "core inflation", "quarterly GDP", "unemployment and inflation", "policy rate"]) assert.throws(() => parseIndicator(text), { status: 422 }, text);
 });
 
 test("reads countries by name or code, and refuses the rest", () => {
@@ -58,4 +58,11 @@ test("answers over HTTP, with a number or text for the year", async () => {
   assert.equal((await call(service, post)).body.rate_pct, 3.075);
   assert.equal(calls.length, 1);
   assert.equal((await call(service, get("/v1/indicator?country=Ghana"))).status, 400);
+});
+
+test("gives a sum of money in words and in full, not as a percentage", async () => {
+  mockFetch({ "api.worldbank.org": () => json([{ page: 1, total: 1, lastupdated: "2026-12-10" }, [row("2021", -1234567890123, "NE.RSB.GNFS.CD"), row("2020", 987654321, "NE.RSB.GNFS.CD")]]) });
+  const found = await ask("trade balance", "Chile", "2021");
+  assert.deepEqual([found.rate_pct, found.unit], [null, "US dollars"]);
+  assert.match(found.answer, /^-\$1\.23 trillion\. The trade balance in goods and services in Chile was -\$1\.23 trillion \(-1,234,567,890,123\) in 2021/);
 });
