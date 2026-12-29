@@ -5,6 +5,9 @@ import { CASES } from "./cases.js";
 const firsts = new Map();
 for (const [miner, path, params, field] of CASES) if (!firsts.has(miner) && typeof field === "string") firsts.set(miner, [path, params, field]);
 
+// These use a daily allowance of a language model, so only their front page is asked.
+for (const miner of ["review", "changes"]) firsts.set(miner, ["/", {}, "service"]);
+
 console.log(`\n${new Date().toISOString().slice(0, 16)}Z\n\n| Miner | Status | Time | Answered |\n| --- | --- | --- | --- |`);
 for (const [miner, [path, params, field]] of firsts) {
   const base = readFileSync(new URL(`../miners/${miner}/registration.yaml`, import.meta.url), "utf8").match(/^base_url: (\S+)$/m)[1];

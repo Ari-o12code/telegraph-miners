@@ -7,6 +7,9 @@ import { FRESH, SPREAD } from "./spread.js";
 const args = process.argv.slice(2);
 const deployed = args.includes("--deployed");
 const only = args.filter((arg) => !arg.startsWith("--"));
+// --skip=11 --take=3 asks only a part of each miner's list.
+const number = (name, other) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1] ?? other);
+const [skip, take] = [number("skip", 0), number("take", Infinity)];
 const limits = { limit: async () => ({ success: true }) };
 // The sanctions miner reads files that scripts/lists.js makes.
 const LISTS = { fetch: async ({ url }) => new Response(readFileSync(new URL(`../miners/sanctions/lists${new URL(url).pathname}`, import.meta.url))) };
@@ -51,7 +54,7 @@ async function tryOne([miner, path, params, field, passes]) {
 const bank = args.includes("--fresh") ? FRESH : args.includes("--wide") ? SPREAD : CASES;
 const asked = bank.filter(([miner]) => (only.length === 0 || only.includes(miner)) && (deployed || !DEPLOYED_ONLY.includes(miner)));
 await Promise.all([...new Set(asked.map(([miner]) => miner))].map(async (miner) => {
-  const rows = asked.filter(([name]) => name === miner);
+  const rows = asked.filter(([name]) => name === miner).slice(skip, skip + take);
   // --some asks six questions spread over the list, to spare the language model.
   const step = args.includes("--some") ? Math.max(1, rows.length / 6) : 1;
   for (let at = 0; at < rows.length; at += step) await tryOne(rows[Math.floor(at)]);

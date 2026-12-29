@@ -45,4 +45,6 @@ jobs:
       - name: Ask the deployed miners real questions
         if: steps.deploy.outputs.done == 'true'
         continue-on-error: true
-        run: npm run live -- --deployed
+        run: npm run live -- --deployed $MINERS
+        env:
+          MINERS: ${{ inputs.miners }}
