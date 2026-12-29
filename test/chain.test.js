@@ -140,7 +140,7 @@ test("says how many nodes have no such transaction", async () => {
   assert.equal((await look()).status, "not_found");
   mock.restoreAll();
   node([FIRST, none]);
-  assert.match((await look()).answer, /One Ethereum node has no transaction .* the other didn't answer/);
+  assert.match((await look()).answer, /One Ethereum node has no transaction .* another didn't answer/);
   mock.restoreAll();
   node();
   await assert.rejects(look(), { status: 503 });

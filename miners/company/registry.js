@@ -1,6 +1,6 @@
 import { PublicError, badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { countryName, findCountry, plain } from "../../lib/countries.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { FORM_WORDS, normalName, otherForm, withoutForm } from "./names.js";
 import { REGISTERS, searchNational } from "./national.js";
 
@@ -34,7 +34,7 @@ const inPlace = ({ country, region }, entity) => {
 };
 
 const ask = async (path) => {
-  const { data } = await fetchJson(`https://${HOST}/api/v1/${path}`, { name: "GLEIF", hosts: [HOST], headers: { accept: "application/vnd.api+json" } });
+  const { data } = await whenFree(() => fetchJson(`https://${HOST}/api/v1/${path}`, { name: "GLEIF", hosts: [HOST], headers: { accept: "application/vnd.api+json" } }), [1000, 3000]);
   return data;
 };
 

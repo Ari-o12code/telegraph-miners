@@ -1,5 +1,5 @@
 import { PublicError, unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HEX = /^0x[0-9a-f]*$/i;
 // Both free nodes take at least this many calls in one batch.
@@ -30,7 +30,9 @@ async function send(host, name, calls) {
 
 // Ask the first node, and the next one too when it fails or is slow. The first usable
 // answer wins. usable() can throw to leave the answer to the other node.
-export function read(chain, calls, usable = (results) => results, headStart = HEAD_START_MS) {
+export const read = (chain, calls, usable, headStart) => whenFree(() => race(chain, calls, usable, headStart), [1000]);
+
+export function race(chain, calls, usable = (results) => results, headStart = HEAD_START_MS) {
   return new Promise((resolve, reject) => {
     let next = 0;
     let failed = 0;

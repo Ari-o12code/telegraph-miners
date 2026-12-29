@@ -1,7 +1,7 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { findWallet, parseAddress } from "./address.js";
 import { parseChain } from "./chains.js";
-import { LATEST, inUnits, read, readBlock, toBig } from "./rpc.js";
+import { LATEST, inUnits, race, read, readBlock, toBig } from "./rpc.js";
 
 const NATIVE = /^(?:native(?: coin| token)?|coin|gas token)$/i;
 
@@ -73,7 +73,7 @@ export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
   let missing = 0;
   let found;
   try {
-    found = await read(chain, calls, ([tx, receipt]) => {
+    found = await race(chain, calls, ([tx, receipt]) => {
       if (tx === null && receipt === null) {
         missing += 1;
         throw unavailable("missing");
@@ -86,7 +86,7 @@ export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
   } catch (error) {
     // Say how many nodes looked.
     if (missing === 0) throw error;
-    const said = missing < chain.hosts.length ? `One ${chain.name} node has no transaction ${hash}, and the other didn't answer` : `Two ${chain.name} nodes have no transaction ${hash}`;
+    const said = missing < chain.hosts.length ? `One ${chain.name} node has no transaction ${hash}, and another didn't answer` : `Every ${chain.name} node I ask has no transaction ${hash}`;
     return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. ${said}. It may be on another chain, or never have been sent.` };
   }
   const { tx, receipt, node } = found;

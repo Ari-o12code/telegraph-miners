@@ -128,4 +128,16 @@ const CHAIN = [
 
 const VALIDATORS = ask("validator", "/v1/validator", "effective_balance", number)(...["1000", "0", "1", "500000", "validator 12345", "#777", "1,000,000", "What is the effective balance of validator index 654321?", "250000", "1500000", "42", "888888"].map((validator_index) => ({ validator_index })));
 
-export const SPREAD = [...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
+const AIRPORTS = ask("airports", "/v1/disruption", "disrupted", bool)(
+  ...["ATL", "JFK", "Chicago O'Hare", "Los Angeles International Airport", "KSFO", "Denver to Seattle", "JFK-LAX", "JFK to LHR", "DL404", "United 1", "AA100", "Newark", "Victoria line", "London Underground Central line", "Elizabeth line", "LHR", "London Heathrow", "Paris to New York", "BA117", "Eurostar", "I-95", "Amtrak Acela", "Tokyo Haneda", "Lagos to London", "Dallas Fort Worth"].map((route_or_flight) => ({ route_or_flight })),
+);
+const HOUR = "2026-12-28T18:00:00Z";
+const POWER = ask("power", "/v1/price", "lmp_usd_per_mwh", number)(
+  ...["TH_NP15_GEN-APND", "TH_SP15_GEN-APND", "NP15", "SP15", "ZP26", "CAISO SP15", "N.Y.C.", "NYC", "LONGIL", "WEST", "NYISO Zone J", "CAPITL", "DE-LU", "Germany", "FR", "NL", "SE3", "NO1", "Spain", "AT", "GB", "HB_NORTH", "ERCOT Houston Hub", "PJM Western Hub", "MISO Indiana Hub", "ISO-NE Internal Hub"].map((node_or_zone) => ({ node_or_zone, interval_start: HOUR })),
+  { node_or_zone: "NP15", interval_start: "2026-12-28 10:00" }, { node_or_zone: "NP15", interval_start: "2026-12-28T10:00:00-08:00" }, { node_or_zone: "N.Y.C.", interval_start: "2026-12-20T00:00:00Z" },
+);
+const POOLS = ask("pools", "/v1/liquidity", "liquidity_usd", number)(
+  ...[["USDC/WETH 0.05%", "Ethereum"], ["0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "ethereum"], ["WBTC/WETH", "Ethereum"], ["Uniswap V3 USDC/ETH", "Base"], ["SOL/USDC", "Solana"], ["WETH-USDC", "arbitrum"], ["CAKE/WBNB", "BSC"], ["0xd0b53d9277642d899df5c87a3966a349a798f224", "base"], ["DAI/USDC", "Ethereum"], ["Curve 3pool", "Ethereum"], ["WPOL/USDC", "Polygon"], ["AERO/USDC", "Base"]].map(([pool, chain]) => ({ pool, chain })),
+);
+
+export const SPREAD = [...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];

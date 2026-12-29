@@ -1,5 +1,5 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchJson, fetchText } from "../../lib/upstream.js";
+import { fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
 
 // What people call each quantity, then its name in each network. Longest match wins.
 const METRICS = [
@@ -100,7 +100,7 @@ export async function readSensor({ sensor, metric: rawMetric }, now = Date.now()
   const { network, id } = parseSensor(sensor);
   const metric = parseMetric(rawMetric);
   if (!metric[network]) throw notCovered(`I can't read ${metric.name} from a ${TITLES[network]}. I can read ${METRICS.filter((item) => item[network]).map(({ name }) => name).join(", ")}.`);
-  const { value: raw, unit, time, place, provisional } = await READERS[network](id, metric[network], metric);
+  const { value: raw, unit, time, place, provisional } = await whenFree(() => READERS[network](id, metric[network], metric), [1000, 4000]);
   const value = Number(raw);
   if (!Number.isFinite(value) || Number.isNaN(time)) throw unavailable(`${TITLES[network]} ${id} sent an unreadable value. Try again shortly.`);
   const at = new Date(time).toISOString();

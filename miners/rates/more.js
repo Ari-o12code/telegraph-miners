@@ -188,9 +188,9 @@ export async function quoteMore(match, when, now = Date.now()) {
     return await quoteFrom(match, when, now);
   } catch (error) {
     if (error.status !== 503) throw error;
-    const spare = match.spare ? { from: "fred", id: match.spare } : { ecb: { from: "dbnomics", id: match.id }, boe: { from: "bis", id: "GB" } }[match.from];
+    const spare = match.spare ? { from: "fred", id: match.spare } : { ecb: { from: "dbnomics", id: match.id }, boe: { from: "bis", id: "GB" }, bis: { from: "fred", id: `IRSTCI01${match.id}M156N`, title: match.title.replace("The central bank policy rate", "The overnight interbank rate, which follows the policy rate,") } }[match.from];
     if (!spare) throw error;
-    return quoteFrom({ title: match.title, ...spare }, when, now);
+    return quoteFrom({ title: match.title, ...spare }, when, now).catch(() => { throw error; });
   }
 }
 

@@ -61,7 +61,7 @@ export async function checkVat({ vendor, vat_number }) {
   if (!FORMATS[code].test(number)) {
     return { ...result, valid: false, registered_name: null, registered_address: null, name_matches: null, source: "number format", checked_at: new Date().toISOString(), answer: `No. ${full.slice(0, 24)} is not a valid ${place(code)} VAT number: it doesn't have that country's format.` };
   }
-  const { data, verdict } = await whenFree(() => askVies(code, number), [1500, 4000]);
+  const { data, verdict } = await whenFree(() => askVies(code, number), [1500, 4000, 10_000]);
   const name = verdict ? shown(data.name) : null;
   const matches = verdict ? sameName(vendor, name) : null;
   const holder = !verdict ? "" : name === null ? ` ${place(code)} doesn't share the holder's name.` : ` It is registered to ${name}${matches === false ? `, which doesn't look like ${vendor.slice(0, 80)}` : ""}.`;

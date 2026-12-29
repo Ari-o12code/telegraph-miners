@@ -1,5 +1,5 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { inUnits } from "./rpc.js";
 
 const EXPLORERS = ["mempool.space", "blockstream.info"];
@@ -34,7 +34,7 @@ async function explorer(path) {
 
 async function solana(method, params) {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const { data } = await fetchJson(`https://${SOLANA}/`, { name: "Solana", hosts: [SOLANA], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 9000 });
+  const { data } = await whenFree(() => fetchJson(`https://${SOLANA}/`, { name: "Solana", hosts: [SOLANA], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 9000 }), [1000, 3000, 6000]);
   if (!data || data.error || !("result" in data)) throw data?.error?.code === -32602 ? badInput("Solana can't read that address or signature.") : unavailable("Solana could not answer that. Try again shortly.");
   return data.result;
 }

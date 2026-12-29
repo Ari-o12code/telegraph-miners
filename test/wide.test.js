@@ -67,6 +67,12 @@ test("stands in for a rate source that is down", async () => {
   assert.deepEqual([got.rate_pct, got.as_of, got.source], [2.7875, "2026-11", "European Central Bank, through DBnomics"]);
 });
 
+test("names the interbank rate as such when it stands in for a policy rate", async () => {
+  mockFetch({ "stats.bis.org": () => json({}, 503), "fred.stlouisfed.org": () => text("observation_date,X\n2026-11-01,4.83\n") });
+  const got = await quoteMore({ title: "The central bank policy rate in Australia", from: "bis", id: "AU" }, {}, NOW);
+  assert.match(got.answer, /^4\.83%\. The overnight interbank rate, which follows the policy rate, in Australia/);
+});
+
 test("tells an exploited vulnerability from one that isn't", async () => {
   const record = (metrics) => json({ cveMetadata: { state: "PUBLISHED" }, containers: { adp: [{ metrics }] } });
   mockFetch({ "cveawg.mitre.org": (url) => (url.pathname.endsWith("1111") ? record([{ other: { type: "kev", content: { dateAdded: "2021-12-10" } } }]) : record([{ other: { type: "ssvc", content: { options: [{ Exploitation: "poc" }] } } }])) });
@@ -74,18 +80,18 @@ test("tells an exploited vulnerability from one that isn't", async () => {
 });
 
 test("reads the certificate logs only for a host behind Cloudflare", async () => {
-  const dns = (address) => (url) => json({ Status: 0, Answer: [{ name: url.searchParams.get("name"), type: 1, data: address }] });
-  const logs = [{ not_before: "2026-10-01T00:00:00Z", not_after: "2027-01-09T00:00:00Z", revoked: false, issuer: { friendly_name: "Let's Encrypt" } }];
-  const world = (address, found) => mockFetch({ "cloudflare-dns.com": dns(address), "dns.google": dns(address), "a.test": () => new Response(null, { status: 200 }), "api.certspotter.com": () => json(found) });
-  world("104.16.1.1", logs);
+  const good = { not_before: "2026-10-01T00:00:00Z", not_after: "2027-01-09T00:00:00Z", revoked: false, issuer: { friendly_name: "Let's Encrypt" } };
+  const world = (found, headers = { "cf-ray": "1" }, status = 200) => {
+    mock.restoreAll();
+    mockFetch({ "a.test": () => new Response(null, { status, headers }), "api.certspotter.com": () => json(found) });
+  };
+  world([good]);
   assert.deepEqual([(await fromLogs("a.test", NOW)).certificate_valid, (await fromLogs("a.test", NOW)).valid_until], [true, "2027-01-09"]);
   assert.equal(await fromLogs("a.test", NOW + 400 * 86_400_000), null);
-  mock.restoreAll();
-  world("104.16.1.1", [{ ...logs[0], revoked: true }]);
-  assert.equal(await fromLogs("a.test", NOW), null);
-  mock.restoreAll();
-  world("203.0.114.1", logs);
-  assert.equal(await fromLogs("a.test", NOW), null);
+  for (const args of [[[{ ...good, revoked: true }]], [[]], [[good], {}], [[good], { "cf-ray": "1" }, 526]]) {
+    world(...args);
+    assert.equal(await fromLogs("a.test", NOW), null);
+  }
 });
 
 test("notes the kind of a call and never its words", async () => {

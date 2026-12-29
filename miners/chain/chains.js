@@ -1,6 +1,6 @@
 import { notCovered } from "../../lib/errors.js";
 
-const at = (id, name, coin, node, drpc, tokens) => ({ id, name, coin, hosts: [`${node}.publicnode.com`, `${drpc}.drpc.org`], tokens });
+const at = (id, name, coin, node, drpc, tokens, more = []) => ({ id, name, coin, hosts: [`${node}.publicnode.com`, `${drpc}.drpc.org`, ...more], tokens });
 
 // Contract addresses are checked against the contract's own symbol on every read.
 export const CHAINS = {
@@ -16,7 +16,7 @@ export const CHAINS = {
   }),
   optimism: at(10, "OP Mainnet", "ETH", "optimism-rpc", "optimism", { USDC: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", OP: "0x4200000000000000000000000000000000000042", WETH: "0x4200000000000000000000000000000000000006" }),
   polygon: at(137, "Polygon", "POL", "polygon-bor-rpc", "polygon", { USDC: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", USDT: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", WETH: "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619" }),
-  bsc: at(56, "BNB Smart Chain", "BNB", "bsc-rpc", "bsc", { USDT: "0x55d398326f99059ff775485246999027b3197955", USDC: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", CAKE: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82" }),
+  bsc: at(56, "BNB Smart Chain", "BNB", "bsc-rpc", "bsc", { USDT: "0x55d398326f99059ff775485246999027b3197955", USDC: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", CAKE: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82" }, ["bsc-dataseed.bnbchain.org"]),
   avalanche: at(43114, "Avalanche C-Chain", "AVAX", "avalanche-c-chain-rpc", "avalanche", { USDC: "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e", USDT: "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7" }),
   gnosis: at(100, "Gnosis Chain", "xDAI", "gnosis-rpc", "gnosis", {}),
   sepolia: at(11155111, "Ethereum Sepolia", "ETH", "ethereum-sepolia-rpc", "sepolia", {}),

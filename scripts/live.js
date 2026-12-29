@@ -13,7 +13,7 @@ const env = { CALLER_LIMIT: limits, TOTAL_LIMIT: limits, GITHUB_TOKEN: process.e
 const address = (miner) => readFileSync(new URL(`../miners/${miner}/registration.yaml`, import.meta.url), "utf8").match(/^base_url: (\S+)$/m)[1];
 async function ask(miner, path, params) {
   const query = `${path}?${new URLSearchParams(params)}`;
-  if (deployed) return fetch(`${address(miner)}${query}`, { signal: AbortSignal.timeout(30_000) });
+  if (deployed) return fetch(`${address(miner)}${query}`, { signal: AbortSignal.timeout(90_000) });
   const { default: service } = await import(`../miners/${miner}/index.js`);
   return service.fetch(new Request(`https://miner.test${query}`), env);
 }
@@ -22,8 +22,7 @@ const results = {};
 let bad = 0;
 // A refusal can come back as 200 with its code in the body.
 const REFUSED = { 400: "bad_input", 404: "not_found", 422: "not_covered" };
-for (const [miner, path, params, field, passes] of args.includes("--wide") ? SPREAD : CASES) {
-  if ((only.length > 0 && !only.includes(miner)) || (!deployed && DEPLOYED_ONLY.includes(miner))) continue;
+async function tryOne([miner, path, params, field, passes]) {
   const started = Date.now();
   let status = 0;
   let body = {};
@@ -43,6 +42,12 @@ for (const [miner, path, params, field, passes] of args.includes("--wide") ? SPR
   row.times.push(took);
   console.log(`${good ? "ok  " : "FAIL"} ${miner} ${JSON.stringify(params)} ${status} ${took} ms ${typeof field === "number" ? "" : `${field}=${body[field]}`} | ${body.answer ?? body.error}`);
 }
+
+// One question at a time to each miner, and all the miners side by side.
+const asked = (args.includes("--wide") ? SPREAD : CASES).filter(([miner]) => (only.length === 0 || only.includes(miner)) && (deployed || !DEPLOYED_ONLY.includes(miner)));
+await Promise.all([...new Set(asked.map(([miner]) => miner))].map(async (miner) => {
+  for (const one of asked.filter(([name]) => name === miner)) await tryOne(one);
+}));
 for (const [miner, { asked, right, times }] of Object.entries(results)) {
   const sorted = times.sort((a, b) => a - b);
   console.log(`${miner}: ${right} of ${asked} right, median ${sorted[Math.floor(sorted.length / 2)]} ms, slowest ${sorted.at(-1)} ms`);
