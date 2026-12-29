@@ -91,7 +91,7 @@ The network reads each registration file from a public address. `npm run files -
 - `vat` depends on each country's register, and some are down at times. Germany and Spain don't share the holder's name.
 - `pools` picks the deepest pool when several fit a name. It refuses when two different tokens share that name.
 - `lending` finds pools of $400,000 or more in `lib/listed.js`, which `node scripts/listed.js` refreshes. It keeps reward tokens apart from the plain yield. On Bitcoin and Solana, `chain` reads the native coin only.
-- `power` covers six US grid operators and most European bidding zones. PJM shares prices only with registered accounts, so it is left out. European prices are converted from euros at the European Central Bank's daily rate.
+- `power` covers six US grid operators and 22 European bidding zones. PJM shares prices only with registered accounts, so it is left out. European prices are converted from euros at the European Central Bank's daily rate.
 - `sensors` needs a station number. Readings are provisional.
 - `threats` reports what public lists say. An address on no list is not proven safe.
 

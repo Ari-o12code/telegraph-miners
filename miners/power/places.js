@@ -52,4 +52,4 @@ export function findPlace(text) {
   return /^[A-Z0-9][A-Z0-9_.-]{4,38}-(?:APND|[A-Z]?\d*)$|^[A-Z0-9]+(?:_[A-Z0-9.-]+){2,5}$/.test(node) ? { market: "CAISO", id: node } : null;
 }
 
-export const needsAccount = (text) => (/\bpjm\b/i.test(text) ? "PJM shares its prices only with registered accounts, so I can't read them. I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and most European bidding zones." : null);
+export const needsAccount = (text) => (/\bpjm\b/i.test(text) ? "PJM shares its prices only with registered accounts, so I can't read them. I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones." : null);

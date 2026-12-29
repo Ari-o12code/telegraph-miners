@@ -4,7 +4,7 @@ slug: plain-power-prices
 protocol: generic
 name: Plain Power Prices
 description: >-
-  Day-ahead power prices by hour, in US dollars per MWh, for California (CAISO), Texas (ERCOT), New York (NYISO), New England (ISO-NE), MISO, SPP and European bidding zones.
+  Day-ahead power prices by hour, in US dollars per MWh, for California (CAISO), Texas (ERCOT), New York (NYISO), New England (ISO-NE), MISO, SPP and 22 European bidding zones, from France and Germany to Norway and Hungary.
 base_url: https://miner-power.plain-checks.workers.dev
 auth:
   type: none

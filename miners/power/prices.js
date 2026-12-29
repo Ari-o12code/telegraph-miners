@@ -79,7 +79,7 @@ const MARKETS = {
 
 export async function dayAheadPrice({ node_or_zone, interval_start }, keep = (key, work) => work(), now = Date.now()) {
   const place = findPlace(node_or_zone);
-  if (!place) throw notCovered(needsAccount(node_or_zone) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and most European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
+  if (!place) throw notCovered(needsAccount(node_or_zone) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
   const { hour, assumedUtc } = parseHour(interval_start, now);
   const found = await keep(`${place.market} ${place.id} ${hour}`, async () => {
     if (place.market !== "CAISO") return MARKETS[place.market].read(place.id, hour);
