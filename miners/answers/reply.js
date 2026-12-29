@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { lookUp } from "./wiki.js";
 
 const RULES = `You answer one question correctly and briefly.
@@ -19,6 +19,6 @@ export async function reply({ question }, ai, now = Date.now()) {
     if (!body) return null;
     const titles = new Set((Array.isArray(used) ? used : []).map(String));
     return { answer: body, short_answer: tidy(short, 200) || null, confidence: sure >= 0 && sure <= 1 ? sure : null, sources: notes.filter(({ title }) => titles.has(title)).map(({ title }) => `Wikipedia: ${title}`) };
-  }, { maxTokens: 2200 });
-  return { ...said, judged_by: MODEL_NAME };
+  }, { model: MODEL_SMALL, maxTokens: 2200 });
+  return { ...said, judged_by: SMALL_NAME };
 }

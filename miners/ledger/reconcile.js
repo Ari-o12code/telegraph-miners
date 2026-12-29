@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { addUp, figuresIn, findMoney, sayMoney, toCents } from "../../lib/money.js";
 
 const RULES = `You reconcile an invoice, or a set of invoices, with ledger, bank or payment records, as a careful accountant would.
@@ -60,12 +60,12 @@ export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
     return { billed, posted, said, explanation, sure: [...billed, ...posted].filter((value) => known.has(Math.abs(toCents(value)))).length };
   };
   try {
-    const found = await askAbout(ai, RULES, parts.join("\n\n"), read, { maxTokens: 2200 });
+    const found = await askAbout(ai, RULES, parts.join("\n\n"), read, { model: MODEL_SMALL, maxTokens: 2200 });
     if (found.general) return explained(found);
     const { billed, posted, said, explanation, reply } = found;
     const issues = phrases(said.issues);
     const currency = /^[A-Z]{3,4}$/.test(said.currency ?? "") ? said.currency : findMoney(whole)[0]?.[1];
-    return report({ invoice: addUp(billed), ledger: addUp(posted), currency, issues, explanation, reply, blocking: Boolean(said.blocking && issues.length) || said.invoice_error === true, judgedBy: MODEL_NAME });
+    return report({ invoice: addUp(billed), ledger: addUp(posted), currency, issues, explanation, reply, blocking: Boolean(said.blocking && issues.length) || said.invoice_error === true, judgedBy: SMALL_NAME });
   } catch (error) {
     const split = ledger ? [invoice, ledger] : whole.split(/\b(?:ledger|bank (?:statement|record)|payments? (?:record|received)|general ledger|journal)\b/i);
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;

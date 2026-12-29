@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You grade one answer that a language model gave to a task.
 First solve the task yourself, step by step, and check every fact, sum, name and instruction in the answer against it. Then grade.
@@ -19,12 +19,12 @@ export async function evaluate({ task, output = "", question = "" }, ai) {
     const why = tidy(reason, 600);
     if (score === null || !(mark >= 0 && mark <= 10) || !why) return null;
     return { score: Math.round(mark * 10) / 10, strengths: phrases(strengths, 5, 200), errors: phrases(errors, 5, 200), why };
-  }, { maxTokens: 2400 });
+  }, { model: MODEL_SMALL, maxTokens: 2400 });
   if (found.general) return explained(found);
   const rating = ratingOf(found.score);
   const list = (label, items) => (items.length ? ` ${label}: ${items.join("; ")}.` : "");
   return {
-    rating, score: found.score, strengths: found.strengths, errors: found.errors, judged_by: MODEL_NAME,
+    rating, score: found.score, strengths: found.strengths, errors: found.errors, judged_by: SMALL_NAME,
     answer: `${found.reply ? `${found.reply} ` : ""}${rating.replace(/^./, (letter) => letter.toUpperCase())}, ${found.score} out of 10. ${found.why}${list("Strengths", found.strengths)}${found.errors.length ? list("Errors", found.errors) : " No errors found."}`,
   };
 }

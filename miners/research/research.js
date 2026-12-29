@@ -1,5 +1,5 @@
 import { badInput, notFound } from "../../lib/errors.js";
-import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { encyclopedia } from "../search/pages.js";
 import { cite, gist, studies } from "./evidence.js";
 
@@ -24,10 +24,10 @@ export async function research({ question }, ai, now = Date.now()) {
     const body = tidy(answer, 2600);
     const numbers = [...new Set([...(Array.isArray(used) ? used : []).map(Number), ...[...body.matchAll(/\[(\d+)\]/g)].map(([, n]) => Number(n))])].filter((n) => sources[n - 1]).sort((a, b) => a - b);
     return body.length > 60 ? { body, numbers, brief: tidy(brief, 80) } : null;
-  }, { maxTokens: 2400 }).catch(() => null);
+  }, { model: MODEL_SMALL, maxTokens: 2400 }).catch(() => null);
   if (said) {
     const cited = said.numbers.map((n) => sources[n - 1]);
-    return { answer: `${said.body}${cited.length ? ` Sources: ${said.numbers.map((n) => `[${n}] ${sources[n - 1].name}`).join("; ")}.` : ""}`, brief: said.brief || short(said.body), sources: cited.map(({ url, name }) => url ?? name), source_count: cited.length, judged_by: MODEL_NAME };
+    return { answer: `${said.body}${cited.length ? ` Sources: ${said.numbers.map((n) => `[${n}] ${sources[n - 1].name}`).join("; ")}.` : ""}`, brief: said.brief || short(said.body), sources: cited.map(({ url, name }) => url ?? name), source_count: cited.length, judged_by: SMALL_NAME };
   }
   const best = sources.slice(0, 4);
   const line = ({ name, text }) => `${name}: ${(text.match(/[^.!?]+[.!?](?=\s|$)/g) ?? [text]).slice(-2).join("").trim()}`;

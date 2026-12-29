@@ -1,5 +1,5 @@
 import { badInput, notFound } from "../../lib/errors.js";
-import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { headlines, liveFigures } from "./live.js";
 import { bestSentence, encyclopedia, posted, terms } from "./pages.js";
 
@@ -32,8 +32,8 @@ export async function search({ query, question = "" }, env, now = Date.now()) {
   const listed = results.map(({ title, date, body, from }, i) => `${i + 1}. (${from}${date ? `, ${date}` : ""}) ${title}${body ? `: ${body}` : ""}`).join("\n").slice(0, 13_000);
   const said = await ask(env?.AI, RULES, `${text}\n\n${figures.length ? `[Live figures]\n${figures.join("\n")}\n\n` : ""}[Results]\n${listed}\n\n[Today is ${today}.]`, ({ answer, used }) => {
     const body = tidy(answer, 1800);
-    return body.length > 10 ? { answer: body, used: (Array.isArray(used) ? used : []).map(Number).filter((n) => results[n - 1]), judged_by: MODEL_NAME } : null;
-  }, { maxTokens: 1500 }).catch(() => null);
+    return body.length > 10 ? { answer: body, used: (Array.isArray(used) ? used : []).map(Number).filter((n) => results[n - 1]), judged_by: SMALL_NAME } : null;
+  }, { model: MODEL_SMALL, maxTokens: 1500 }).catch(() => null);
   const near = news.filter(({ close }) => close);
   const plain = [figures[0], !figures.length && wiki[0] ? said ? "" : closest(wiki, text) : "", near[0] ? `In the news: ${near.slice(0, 3).map(({ title, date }) => `"${title}"${date ? `, ${date}` : ""}`).join("; ")}.` : ""].filter(Boolean).join(" ");
   const order = said?.used.length ? [...said.used.map((n) => results[n - 1]), ...results.filter((_, i) => !said.used.includes(i + 1))] : results;

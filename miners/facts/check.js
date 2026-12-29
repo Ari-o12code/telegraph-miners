@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { cite, gist, studies } from "../research/evidence.js";
 import { bestSentence, encyclopedia, terms } from "../search/pages.js";
 
@@ -30,10 +30,10 @@ export async function checkClaim({ claim, question = "" }, ai, now = Date.now())
     if (!VERDICTS.includes(word) || why.length < 20) return null;
     const numbers = [...new Set([...(Array.isArray(used) ? used : []).map(Number), ...[...why.matchAll(/\[(\d+)\]/g)].map(([, n]) => Number(n))])].filter((n) => sources[n - 1]).sort((a, b) => a - b);
     return { verdict: word, why, numbers };
-  }, { maxTokens: 2000 }).catch(() => null);
+  }, { model: MODEL_SMALL, maxTokens: 2000 }).catch(() => null);
   if (said) {
     const cited = said.numbers.map((n) => sources[n - 1]);
-    return { claim: plain, verdict: said.verdict, reasoning: said.why, sources: cited.map(({ url, name }) => url ?? name), judged_by: MODEL_NAME, answer: `${LEAD[said.verdict]}. ${said.why}${cited.length ? ` Sources: ${said.numbers.map((n) => `[${n}] ${sources[n - 1].name}`).join("; ")}.` : ""}` };
+    return { claim: plain, verdict: said.verdict, reasoning: said.why, sources: cited.map(({ url, name }) => url ?? name), judged_by: SMALL_NAME, answer: `${LEAD[said.verdict]}. ${said.why}${cited.length ? ` Sources: ${said.numbers.map((n) => `[${n}] ${sources[n - 1].name}`).join("; ")}.` : ""}` };
   }
   const near = bestSentence(pages, plain);
   const why = near ? `I can't weigh the claim right now. The closest passage I found, in Wikipedia's "${near.title}", says: ${near.line}` : "I can't weigh the claim right now, and I found no passage that settles it.";
