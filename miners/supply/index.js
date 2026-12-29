@@ -12,7 +12,7 @@ export default createService({
     "/v1/supply": {
       params: { token: { required: true, max: 300 } },
       reads: "token",
-      handle: (params) => cache.get(params.token.trim(), 20_000, () => totalSupply(params)),
+      handle: (params) => cache.get(JSON.stringify([params.token.trim(), params.question]), 20_000, () => totalSupply(params)),
     },
   },
 });

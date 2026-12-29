@@ -2,7 +2,7 @@ import { notCovered } from "../../lib/errors.js";
 
 const at = (id, name, coin, node, drpc, tokens, more = []) => ({ id, name, coin, hosts: [`${node}.publicnode.com`, `${drpc}.drpc.org`, ...more], tokens });
 
-// Two free node services for every chain, then the chain's own public node where it runs one.
+// Two free node services for every chain, then other public nodes where there are any.
 // Contract addresses are checked against the contract's own symbol on every read.
 export const CHAINS = {
   ethereum: at(1, "Ethereum", "ETH", "ethereum-rpc", "eth", {
@@ -10,7 +10,7 @@ export const CHAINS = {
     WBTC: "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599", LINK: "0x514910771af9ca656af840dff83e8264ecf986ca", UNI: "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984", AAVE: "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9",
     SHIB: "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce", PEPE: "0x6982508145454ce325ddbe47a25d4ec3d2311933", STETH: "0xae7ab96520de3a18e5e111b5eaab095312d7fe84", LDO: "0x5a98fcbea516cf06857215779fd812ca3bef1b32",
     ENS: "0xc18360217d8f7ab5e7c516566761ea12ce7f9d72", PYUSD: "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
-  }),
+  }, ["cloudflare-eth.com", "rpc.mevblocker.io"]),
   base: at(8453, "Base", "ETH", "base-rpc", "base", { USDC: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", WETH: "0x4200000000000000000000000000000000000006", CBBTC: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf" }, ["mainnet.base.org"]),
   arbitrum: at(42161, "Arbitrum One", "ETH", "arbitrum-one-rpc", "arbitrum", {
     USDC: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", USDT: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", ARB: "0x912ce59144191c1204e64559fe8253a0e49e6548", WETH: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",

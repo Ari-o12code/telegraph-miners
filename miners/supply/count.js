@@ -94,18 +94,35 @@ export function parseToken(text) {
 const written = (exact) => Number(exact).toLocaleString("en-US", { maximumFractionDigits: Number(exact) >= 1000 ? 2 : 6 });
 const minute = (iso) => iso.slice(0, 16).replace("T", " ");
 
-async function fromContract({ chain, address, symbol }, ask = read) {
+const DEAD = "0x000000000000000000000000000000000000dead";
+const ZERO = `0x${"0".repeat(40)}`;
+// The addresses whose holding a question asks about: any it names, or the two that tokens are burned to.
+export function heldAt(text, contract) {
+  const named = [...new Set((text.match(/(?<![0-9a-z])0x[0-9a-f]{40}(?![0-9a-z])/gi) ?? []).map((one) => one.toLowerCase()))].filter((one) => one !== contract);
+  if (/0x0+(?:\.{2,}|…)?0*dead\b/i.test(text)) named.push(DEAD);
+  if (/\b(?:burn(?:s|t|ed|ing)?|dead|null|zero|destroyed)\b/i.test(text) && !named.length) named.push(DEAD, ZERO);
+  return [...new Set(named)].slice(0, 2);
+}
+const nameOf = (holder) => (holder === DEAD ? "the burn address 0x...dEaD" : holder === ZERO ? "the zero address" : holder);
+
+async function fromContract({ chain, address, symbol, text = "" }, ask = read) {
+  const holders = heldAt(text, address);
   const call = (data) => ["eth_call", [{ to: address, data }, "latest"]];
-  const found = await ask(chain, [call("0x18160ddd"), call("0x313ce567"), call("0x95d89b41"), LATEST], ([supply, places, name, block]) => {
+  const found = await ask(chain, [call("0x18160ddd"), call("0x313ce567"), call("0x95d89b41"), LATEST, ...holders.map((one) => call(`0x70a08231${one.slice(2).padStart(64, "0")}`))], ([supply, places, name, block, ...held]) => {
     if (supply === "0x" || places === "0x") throw notFound(`${address} is not a token contract on ${chain.name}.`);
     const decimals = toBig(places, chain.name);
     if (decimals > 36n) throw notFound(`${address} is not a token contract on ${chain.name}.`);
-    return { exact: inUnits(toBig(supply, chain.name), Number(decimals)), decimals: Number(decimals), name: readSymbol(name), block: readBlock(block, chain.name) };
+    return { exact: inUnits(toBig(supply, chain.name), Number(decimals)), decimals: Number(decimals), name: readSymbol(name), block: readBlock(block, chain.name), units: toBig(supply, chain.name), held: held.map((amount) => toBig(amount, chain.name)) };
   });
   const label = found.name ?? symbol ?? "tokens";
+  const kept = found.held.reduce((sum, amount) => sum + amount, 0n);
+  const share = found.units ? Number((kept * 1_000_000n) / found.units) / 10_000 : 0;
+  const parts = holders.map((one, i) => `${nameOf(one)} holds ${written(inUnits(found.held[i], found.decimals))} ${label}`).join(" and ");
+  const lead = holders.length ? `At block ${found.block.number}, ${parts}${kept ? `, ${share}% of the supply. The contract's totalSupply still counts them, because sending tokens to an address doesn't lower it. Without them, ${written(inUnits(found.units - kept, found.decimals))} ${label} are left` : ""}. ` : "";
   return {
+
     token: label, chain: chain.name, total_supply: Number(found.exact), total_supply_exact: found.exact, decimals: found.decimals, contract: address, block_number: found.block.number, as_of: found.block.time, source: found.node,
-    answer: `The total supply of ${label} on ${chain.name} is ${written(found.exact)} ${label}, read from contract ${address} at block ${found.block.number}, ${minute(found.block.time)} UTC. This counts ${chain.name} only.`,
+    answer: `${lead}The total supply of ${label} on ${chain.name} is ${written(found.exact)} ${label}, read from contract ${address} at block ${found.block.number}, ${minute(found.block.time)} UTC. This counts ${chain.name} only.`,
   };
 }
 
@@ -177,8 +194,8 @@ async function ofBitcoin() {
   throw unavailable("No Bitcoin explorer answered. Try again shortly.");
 }
 
-export async function totalSupply({ token: text }) {
-  const token = parseToken(text);
+export async function totalSupply({ token: asked, question = "" }) {
+  const token = { ...parseToken(asked), text: `${asked} ${question}` };
   if (token.chain === "bitcoin") return ofBitcoin();
   if (token.chain === "solana") return onSolana(token);
   return token.chain ? fromContract(token) : anywhere(token);
