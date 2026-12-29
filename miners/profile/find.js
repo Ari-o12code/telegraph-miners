@@ -4,6 +4,8 @@ export const plain = (text) => text.toLowerCase().normalize("NFKD").replace(/[\u
 const LEGAL = /[,.]?\s+(?:inc|incorporated|corp|corporation|co|company|ltd|limited|llc|plc|ag|gmbh|sa|s\.a|nv|n\.v|se|ab|oyj?|asa|as|spa|s\.p\.a|bv|b\.v|kg|pty|holdings?|group)\.?$/i;
 export const bare = (name) => { let text = name.trim(); for (let turn = 0; turn < 3 && LEGAL.test(text); turn += 1) text = text.replace(LEGAL, ""); return text; };
 
+export const SIZE = COMPANIES.split("\n").length - 2;
+
 // Each row starts with its search keys, own name first, and rows are sorted by how well known the company is.
 function row(at) {
   const start = COMPANIES.lastIndexOf("\n", at) + 1;
@@ -32,7 +34,7 @@ export function fromTable({ name, domain }) {
   if (short.length < 2) return null;
   for (const one of new Set([key, short, key.replace(/^the /, ""), short.replace(/^the /, "")])) {
     const named = rows(`,${one},`).sort((a, b) => (b.main === one ? 1 : 0) - (a.main === one ? 1 : 0));
-    if (named.length) return named[0];
+    if (named.length) return named[0].name.length < one.length && one.startsWith(`${named[0].main} `) ? { ...named[0], name: bare(name) } : named[0];
   }
   return null;
 }

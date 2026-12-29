@@ -1,5 +1,5 @@
 import { badInput, notFound, unavailable } from "../../lib/errors.js";
-import { bare, fromTable, plain } from "./find.js";
+import { bare, fromTable, plain, SIZE } from "./find.js";
 import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HOST = "www.wikidata.org";
@@ -82,7 +82,13 @@ export async function profile({ company, question = "" }) {
   let listed = fromTable(asked);
   if (!listed && question && !asked.domain) try { listed = fromTable(readAsk(question)); } catch { /* the question names no company */ }
   if (listed) return tell({ ...listed, domain: asked.domain && listed.sites.includes(asked.domain) ? asked.domain : listed.sites[0] ?? asked.domain, source: "Wikidata and Wikipedia" });
-  let found = await findCompany(asked);
+  let found;
+  try {
+    found = await findCompany(asked);
+  } catch (error) {
+    if (error.status !== 503) throw error;
+    throw notFound(`I found no company called ${word(asked.domain ?? asked.name, 60)} among the ${SIZE.toLocaleString("en")} I hold, and Wikidata is too busy to search further right now.`);
+  }
   if (!found && question) found = await findCompany(readAsk(question)).catch(() => null);
   if (!found) throw notFound(`I found no company called ${word(asked.domain ?? asked.name, 60)} in Wikidata.`);
   const { claims } = found;
