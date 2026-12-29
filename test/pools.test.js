@@ -76,10 +76,11 @@ test("works a pool out from its own balances when the lists are busy", async () 
     const url = new URL(input);
     if (url.hostname === "coins.llama.fi") return json({ coins: { [`ethereum:${USDC}`]: { price: 1, decimals: 6, symbol: "USDC", confidence: 0.99 }, [`ethereum:${WETH}`]: { price: 3000, decimals: 18, symbol: "WETH", confidence: 0.99 } } });
     if (!url.hostname.endsWith("publicnode.com")) return json({}, 429);
-    return json(JSON.parse(init.body).map(({ id, method, params }) => ({ id, result: method === "eth_getBlockByNumber" ? { number: "0x1", timestamp: "0x1" } : params[0].data.startsWith("0x70a08231") ? word(params[0].to === USDC ? 5_000_000n : 10n ** 18n) : nodes[params[0].data] })));
+    return json(JSON.parse(init.body).map(({ id, method, params }) => ({ id, result: method === "eth_getBlockByNumber" ? { number: "0x1", timestamp: "0x1" } : method === "eth_getCode" ? (params[0] === at(1) ? "0x60" : "0x") : params[0].to === at(2) ? "0x" : params[0].data.startsWith("0x70a08231") ? word(params[0].to === USDC ? 5_000_000n : 10n ** 18n) : nodes[params[0].data] })));
   });
   const found = await readPool({ pool: at(1), chain: "Ethereum" });
   assert.deepEqual([found.liquidity_usd, found.name], [3005, "USDC / WETH"]);
+  await assert.rejects(readPool({ pool: at(2), chain: "Ethereum" }), { status: 404, message: /no contract/ });
 });
 
 test("refuses unreadable figures and bad addresses", async () => {

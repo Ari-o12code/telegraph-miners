@@ -21,9 +21,9 @@ Small services that answer single, checkable questions for the Telegraph network
 | `chain` | `/v1/gas?chain=` | The current gas price | The same sources |
 | `validator` | `/v1/validator?validator_index=` | An Ethereum validator's effective balance | A beacon node run by PublicNode |
 | `vat` | `/v1/vat?vendor=&vat_number=` | Whether an EU VAT number is valid, and who holds it | European Commission VIES |
-| `pools` | `/v1/liquidity?pool=&chain=` | Liquidity in a trading pool, by address or name | GeckoTerminal, DexScreener |
-| `lending` | `/v1/yield?project=&symbol=&chain=` | Supply APY on Aave, Spark, Compound, Sky or Maker, and staking yield on Lido, Rocket Pool or Ethena | The protocols' contracts, or their own services for staking |
-| `power` | `/v1/price?node_or_zone=&interval_start=` | Day-ahead power price for one hour | CAISO, NYISO, energy-charts.info |
+| `pools` | `/v1/liquidity?pool=&chain=` | Liquidity in a trading pool, by address or name | DefiLlama, GeckoTerminal, DexScreener, the pool's own balances |
+| `lending` | `/v1/yield?project=&symbol=&chain=` | Supply or staking APY for an asset on a project and chain | DefiLlama, then the protocols' own contracts or services |
+| `power` | `/v1/price?node_or_zone=&interval_start=` | Day-ahead power price for one hour | CAISO, ERCOT, NYISO, ISO New England, MISO, SPP, SMARD.de and Nordic sources |
 | `sensors` | `/v1/reading?sensor=&metric=` | Latest reading of a river gauge, tide station or ocean buoy | USGS, NOAA |
 | `threats` | `/v1/url?url=` | Whether public threat lists flag a web address | Cloudflare DNS filter, OpenPhish |
 | `threats` | `/v1/indicator?indicator=` | The same for an IP address, domain or file hash, a threat group or malware name, and whether a CVE is exploited | SANS ISC, Spamhaus, Feodo Tracker, blocklist.de, CISA data in CVE records, MITRE ATT&CK |
@@ -90,8 +90,8 @@ The network reads each registration file from a public address. `npm run files -
 - `chain` reads the chains listed in `miners/chain/chains.js`. It knows common tokens by symbol and any other by its contract address.
 - `vat` depends on each country's register, and some are down at times. Germany and Spain don't share the holder's name.
 - `pools` picks the deepest pool when several fit a name. It refuses when two different tokens share that name.
-- `lending` leaves out reward tokens. On Bitcoin and Solana, `chain` reads the native coin only.
-- `power` covers California nodes, New York zones and most European bidding zones. European prices are converted from euros at the European Central Bank's daily rate.
+- `lending` finds pools of $400,000 or more in `lib/listed.js`, which `node scripts/listed.js` refreshes. It keeps reward tokens apart from the plain yield. On Bitcoin and Solana, `chain` reads the native coin only.
+- `power` covers six US grid operators and most European bidding zones. PJM shares prices only with registered accounts, so it is left out. European prices are converted from euros at the European Central Bank's daily rate.
 - `sensors` needs a station number. Readings are provisional.
 - `threats` reports what public lists say. An address on no list is not proven safe.
 
@@ -101,6 +101,6 @@ This product uses the NVD API but is not endorsed or certified by the NVD.
 
 Rates are repeated from the sources in the table and may be revised by them. None of them endorses this service or is liable for its use.
 
-Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from energy-charts.info, under CC BY 4.0. None of them endorses this service.
+Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from Bundesnetzagentur | SMARD.de and energy-charts.info, both under CC BY 4.0, Energi Data Service, Elpriset just nu and Hva koster strømmen. Yields and pool sizes are from DefiLlama. None of them endorses this service.
 
 © 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.

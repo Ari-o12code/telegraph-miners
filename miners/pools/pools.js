@@ -74,12 +74,14 @@ const venueOf = (pool) => name(pool.relationships?.dex?.data?.id)?.replaceAll("_
 // A two-token pool's own balances, at DefiLlama's prices.
 async function onChain(network, address) {
   const call = (to, data) => ["eth_call", [{ to, data }, "latest"]];
-  const first = (results, name) => results.map((word) => { if (!/^0x0{24}[0-9a-f]{40}$/i.test(word ?? "")) throw unavailable(`${name} has no such two-token pool. Try again shortly.`); return `0x${word.slice(26).toLowerCase()}`; });
-  const { tokens } = await race(network.known, [call(address, "0x0dfe1681"), call(address, "0xd21220a7")], (results) => ({ tokens: first(results, network.name) }));
+  const { tokens, code } = await race(network.known, [call(address, "0x0dfe1681"), call(address, "0xd21220a7"), ["eth_getCode", [address, "latest"]]], ([token0, token1, found]) => ({ tokens: [token0, token1], code: found }));
+  if (code === "0x") throw notFound(`There is no contract at ${address} on ${network.name}, so no pool.`);
+  if (!tokens.every((word) => /^0x0{24}[0-9a-f]{40}$/i.test(word ?? ""))) throw unavailable(`That contract on ${network.name} isn't a two-token pool I can read. Try again shortly.`);
   const holding = `0x70a08231${address.slice(2).toLowerCase().padStart(64, "0")}`;
-  const ids = tokens.map((token) => `${network.dex === "gnosischain" ? "xdai" : network.dex === "avalanche" ? "avax" : network.dex}:${token}`);
+  const at = tokens.map((word) => `0x${word.slice(26).toLowerCase()}`);
+  const ids = at.map((token) => `${network.dex === "gnosischain" ? "xdai" : network.dex === "avalanche" ? "avax" : network.dex}:${token}`);
   const [{ held }, { data }] = await Promise.all([
-    race(network.known, [...tokens.map((token) => call(token, holding)), LATEST], (results) => ({ held: results.slice(0, 2).map((word) => { if (!/^0x[0-9a-f]{64}$/i.test(word ?? "")) throw unavailable(`${network.name} sent an unreadable balance. Try again shortly.`); return BigInt(word); }) })),
+    race(network.known, [...at.map((token) => call(token, holding)), LATEST], (results) => ({ held: results.slice(0, 2).map((word) => { if (!/^0x[0-9a-f]{64}$/i.test(word ?? "")) throw unavailable(`${network.name} sent an unreadable balance. Try again shortly.`); return BigInt(word); }) })),
     fetchJson(`https://${PRICES}/prices/current/${ids.join(",")}`, { name: "DefiLlama", hosts: [PRICES], maxBytes: 20_000 }),
   ]);
   const sides = ids.map((id) => data?.coins?.[id]);
@@ -98,7 +100,7 @@ async function byAddress(network, address) {
     down = error;
   }
   if (down && network.known && address.length === 42) {
-    const found = await onChain(network, address).catch((error) => { if (!(error instanceof PublicError)) throw error; return null; });
+    const found = await onChain(network, address).catch((error) => { if (!(error instanceof PublicError) || error.status === 404) throw error; return null; });
     if (found) return found;
   }
   const { data } = await patient(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });

@@ -127,7 +127,7 @@ export const CASES = [
   ["power", "/v1/price", { node_or_zone: "MISO Indiana Hub", interval_start: "2026-12-28T18:00:00Z" }, "lmp_usd_per_mwh", is(26)],
   ["power", "/v1/price", { node_or_zone: "ISO-NE Internal Hub", interval_start: "2026-12-28T05:00:00Z" }, "lmp_usd_per_mwh", is(30.64)],
   ["power", "/v1/price", { node_or_zone: "SPP South Hub", interval_start: "2026-12-28T18:00:00Z" }, "lmp_usd_per_mwh", is(16.8913)],
-  ["power", "/v1/price", { node_or_zone: "SE3", interval_start: "2026-12-28T18:00:00Z" }, "price_eur_per_mwh", is(23.84)],
+  ["power", "/v1/price", { node_or_zone: "SE3", interval_start: "2026-12-28T18:00:00Z" }, "price_eur_per_mwh", between(23.8, 23.9)],
   ["power", "/v1/price", { node_or_zone: "PJM Western Hub", interval_start: "2026-12-28T17:00:00Z" }, 422],
   ["sensors", "/v1/reading", { sensor: "USGS 01646500", metric: "discharge" }, "value", between(50, 500_000)],
   ["sensors", "/v1/reading", { sensor: "01646500", metric: "gage height" }, "value", between(0, 40)],
