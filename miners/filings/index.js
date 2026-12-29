@@ -12,6 +12,7 @@ export default createService({
     notice: "It covers US registers only.",
   },
   tellsRefusals: true,
+  explains: "company filings and securities rules",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, form: /\b(?:10-?k|10-?q|8-?k|s-?1|form \d)\b/i, recall: /recall/i, digits: /\d/ },
   routes: {
     "/v1/filings": {

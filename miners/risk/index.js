@@ -9,7 +9,7 @@ export default createService({
   about: {
     service: "Transaction risk",
     paths: ["/v1/risk?transaction=0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060"],
-    sources: ["public nodes from PublicNode and dRPC", "OFAC's sanctioned wallets", "Chainalysis sanctions oracle", "ScamSniffer", "Sourcify", "mempool.space", "a language model for payments described in words"],
+    sources: ["public blockchain nodes, PublicNode and dRPC first", "OFAC's sanctioned wallets", "Chainalysis sanctions oracle", "ScamSniffer", "Sourcify", "mempool.space", "a language model for payments described in words"],
     notice: "A low score is not proof that a payment is safe.",
   },
   tellsRefusals: true,

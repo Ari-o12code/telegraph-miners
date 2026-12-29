@@ -16,7 +16,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block or on a day | mempool.space, blockstream.info, blockchain.info, Coinbase |
 | `company` | `/v1/company?company=&jurisdiction=` | Whether a company is active, with its register details | National registers of France, Norway, Finland and Czechia; GLEIF elsewhere |
 | `airports` | `/v1/disruption?route_or_flight=` | Whether a US airport, route or flight's airports, or a London rail line, is disrupted now | FAA, adsbdb, VRS standing data, Transport for London |
-| `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance, on Ethereum chains, Bitcoin or Solana | PublicNode, dRPC, mempool.space, blockstream.info |
+| `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance, on Ethereum chains, Bitcoin or Solana | PublicNode, dRPC and other public nodes, mempool.space, blockstream.info |
 | `chain` | `/v1/transaction?tx_hash=&chain=` | Whether a transaction confirmed | The same sources |
 | `chain` | `/v1/gas?chain=` | The current gas price | The same sources |
 | `validator` | `/v1/validator?validator_index=` | An Ethereum validator's effective balance | A beacon node run by PublicNode |
@@ -34,7 +34,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `forecast` | `/v1/forecast?location=&window_hours=` | High, low, rain, conditions and wind, up to 16 days ahead or for a past day since 2022 | Open-Meteo |
 | `history` | `/v1/record?location=&date=` | What the weather was on a past day, back to 1940, and whether a stated forecast came true | Open-Meteo, NOAA daily summaries |
 | `storms` | `/v1/storm?location=&window_hours=` | Storm risk from 0 to 1, strongest gust and total rain | Open-Meteo, US National Weather Service warnings |
-| `supply` | `/v1/supply?token=` | A token's total supply in whole tokens | The token's contract, through PublicNode and dRPC. Solana's public node and Bitcoin explorers for those two |
+| `supply` | `/v1/supply?token=` | A token's total supply in whole tokens | The token's contract, through PublicNode, dRPC and other public nodes. Solana's public node and Bitcoin explorers for those two |
 | `stocks` | `/v1/share?ticker=` | The price of a US share | Chainlink price feeds, read on chain |
 | `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv, OpenAlex, DataCite |
 | `sanctions` | `/v1/screen?name=` | Whether a name, ship or wallet matches an entry on a sanctions list | US OFAC, UN, EU, UK and Canadian lists |

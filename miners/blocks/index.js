@@ -11,6 +11,7 @@ export default createService({
     sources: ["public archive nodes from Tenderly, dRPC, Blast, Nodies, MEV Blocker and Tatum"],
   },
   tellsRefusals: true,
+  explains: "blockchain account history",
   kinds: { sentence: /\?|\s\S+\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/account": {

@@ -14,6 +14,7 @@ export default createService({
     notice: "Reports what public lists say. It never opens the address it is asked about.",
   },
   tellsRefusals: true,
+  explains: "threat intelligence and malware",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/url": {

@@ -13,6 +13,7 @@ export default createService({
     notice: "It reads the address and never opens the page. A clean result is not proof that a page is safe.",
   },
   tellsRefusals: true,
+  explains: "unsafe web addresses",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/scan": {

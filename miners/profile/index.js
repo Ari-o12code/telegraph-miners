@@ -7,6 +7,7 @@ const cache = new TtlCache();
 export default createService({
   about: { service: "Company profile", paths: ["/v1/profile?company=Siemens"], sources: ["Wikidata, CC0", "staff counts from Wikipedia, CC BY-SA 4.0"] },
   tellsRefusals: true,
+  explains: "companies",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/profile": {

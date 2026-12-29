@@ -13,6 +13,7 @@ export default createService({
     sources: ["a direct TLS connection to the host", "public certificate logs, through Cert Spotter, for hosts behind Cloudflare"],
   },
   tellsRefusals: true,
+  explains: "TLS certificates",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/certificate": {

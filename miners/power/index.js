@@ -13,6 +13,7 @@ export default createService({
     sources: ["CAISO OASIS", "NYISO", "ERCOT", "MISO", "ISO New England", "SPP", "Bundesnetzagentur | SMARD.de (CC BY 4.0)", "Energi Data Service", "Elpriset just nu", "Hva koster strømmen", "energy-charts.info (CC BY 4.0)", "European Central Bank, through Frankfurter"],
   },
   tellsRefusals: true,
+  explains: "electricity prices and grids",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/price": {

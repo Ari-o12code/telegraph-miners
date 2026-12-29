@@ -13,6 +13,7 @@ export default createService({
     notice: "Covers EU countries, Northern Ireland and Norway. The European Commission does not endorse this service.",
   },
   tellsRefusals: true,
+  explains: "VAT numbers and business checks",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/vat": {

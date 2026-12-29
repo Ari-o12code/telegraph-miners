@@ -12,6 +12,7 @@ export default createService({
     notice: "A location is the network's, often right to the city and never to a street or a person.",
   },
   tellsRefusals: true,
+  explains: "IP addresses and geolocation",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, v4: /(?:\d{1,3}\.){3}\d{1,3}/, v6: /[0-9a-f]*:[0-9a-f]*:/i },
   routes: {
     "/v1/locate": {

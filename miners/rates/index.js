@@ -17,6 +17,7 @@ export default createService({
       "Rates are repeated from the sources named above and may be revised by them. The Federal Reserve Bank of New York and Freddie Mac do not endorse this service and are not liable for its use.",
   },
   tellsRefusals: true,
+  explains: "interest rates and loans",
   kinds: { mortgage: /mortgage/i, treasury: /treasur|t-?bill/i, loan: /\bloan|credit card|auto\b/i, overnight: /sofr|effr|obfr|sonia|corra|str\b/i, central_bank: /central bank|policy rate|bank of|ecb|fed\b|reserve/i, prime: /prime/i, dated: /\b(?:19|20)\d\d\b/, sentence: /\?|\bwhat\b/i },
   routes: {
     "/v1/rate": {

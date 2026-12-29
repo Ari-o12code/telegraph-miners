@@ -12,6 +12,7 @@ export default createService({
     notice: "A check shows one moment, not a record of past uptime.",
   },
   tellsRefusals: true,
+  explains: "server uptime",
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/, percent: /%/ },
   routes: {
     "/v1/uptime": {

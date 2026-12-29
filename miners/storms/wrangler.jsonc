@@ -7,6 +7,7 @@
   "preview_urls": false,
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": { "NOTE_CALLS": "yes" },
+  "ai": { "binding": "AI" },
   "ratelimits": [
     { "name": "CALLER_LIMIT", "namespace_id": "4821", "simple": { "limit": 120, "period": 60 } },
     { "name": "TOTAL_LIMIT", "namespace_id": "4822", "simple": { "limit": 300, "period": 60 } }

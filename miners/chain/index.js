@@ -14,7 +14,7 @@ export default createService({
   about: {
     service: "Blockchain reads",
     paths: ["/v1/balance?address=vitalik.eth&chain=ethereum", "/v1/transaction?tx_hash=0x...&chain=base", "/v1/gas?chain=ethereum"],
-    sources: ["PublicNode", "dRPC", "mempool.space", "blockstream.info"],
+    sources: ["PublicNode, dRPC and other public nodes", "mempool.space", "blockstream.info"],
   },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },

@@ -7,6 +7,7 @@ const cache = new TtlCache();
 export default createService({
   about: { service: "Storm risk", paths: ["/v1/storm?location=Lagos,%20Nigeria&window_hours=24"], sources: ["weather data by Open-Meteo.com, CC BY 4.0", "warnings from the US National Weather Service", "town names from GeoNames, CC BY 4.0"] },
   tellsRefusals: true,
+  explains: "storms and severe weather",
   kinds: { sentence: /\?|\s\S+\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/storm": {

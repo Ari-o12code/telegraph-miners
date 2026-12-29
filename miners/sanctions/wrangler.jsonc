@@ -8,6 +8,7 @@
   "assets": { "directory": "./lists", "binding": "LISTS", "run_worker_first": true },
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": { "NOTE_CALLS": "yes" },
+  "ai": { "binding": "AI" },
   "ratelimits": [
     { "name": "CALLER_LIMIT", "namespace_id": "4791", "simple": { "limit": 120, "period": 60 } },
     { "name": "TOTAL_LIMIT", "namespace_id": "4792", "simple": { "limit": 300, "period": 60 } }
