@@ -56,7 +56,11 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
   const window = windowOf(topic ? text : `${text} last 24 hours`, now);
   if (window.from > now) throw badInput("That period is in the future.");
   const days = Math.max(1, Math.min(365, Math.ceil((now - window.from) / DAY_MS)));
-  const read = await Promise.allSettled([readFeed("google", topic, days), readFeed("bing", topic, days), ...(topic ? [] : [readFrontPages()])]);
+  const bing = readFeed("bing", topic, days);
+  // Google can be slow to refuse, so give it a short while once Bing has enough.
+  const enough = bing.then((items) => (items.length >= 5 ? new Promise((resolve) => setTimeout(resolve, 1500, [])) : new Promise(() => {})), () => new Promise(() => {}));
+  const read = await Promise.allSettled([Promise.race([readFeed("google", topic, days), enough]), bing, ...(topic ? [] : [readFrontPages()])]);
+  if (topic && !read.some(({ value }) => value?.length)) read.push(...(await Promise.allSettled([readFeed("wide", topic)])));
   const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
   if (!good.some((feed) => feed.length) && read.some(({ status }) => status === "rejected")) throw read.find(({ reason }) => reason)?.reason ?? unavailable("The news feeds did not answer. Try again shortly.");
   const found = rank(good.flat(), topic, window, /\b(?:latest|newest|most recent)\b/i.test(text));

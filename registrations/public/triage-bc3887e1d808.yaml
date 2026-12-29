@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-vulnerability-triage
+protocol: generic
+name: Plain Vulnerability Triage
+description: >-
+  How urgent one CVE is. Gives the NVD CVSS v3.1 base score, whether CISA lists it as used in real attacks, the FIRST estimate of the chance of an attack, and a priority with how soon to patch.
+base_url: https://miner-triage.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/triage
+    external_path: /v1/triage
+    method: GET
+    description: The base score, exploitation status and patch priority of one CVE.
+    intents: [VULNERABILITY_TRIAGE_GENERAL]
+    params:
+      query:
+        required:
+          - name: cve_id
+            type: string
+            intents: ["*"]
+            description: The CVE identifier, such as CVE-2021-44228.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [VULNERABILITY_TRIAGE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [cve_id]
+  properties:
+    cve_id:
+      type: string
+      description: The CVE identifier, such as CVE-2021-44228.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    cve_id: { type: [string, "null"] }
+    cvss_base_score: { type: [number, "null"] }
+    severity: { type: [string, "null"] }
+    vector: { type: [string, "null"] }
+    priority: { type: [string, "null"] }
+    action: { type: [string, "null"] }
+    known_exploited: { type: [boolean, "null"] }
+    exploited_since: { type: [string, "null"] }
+    epss: { type: [number, "null"] }
+    status: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  VULNERABILITY_TRIAGE_GENERAL:
+    endpoint: /v1/triage
+    input:
+      cve_id: { from: cve_id }
+      question: { from: question }
+    output:
+      cvss_base_score: { path: cvss_base_score }

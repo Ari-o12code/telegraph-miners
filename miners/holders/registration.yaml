@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: plain-token-holders
+protocol: generic
+name: Plain Token Holders
+description: >-
+  How many addresses hold a token on Ethereum, Base, BNB Smart Chain, Arbitrum, Optimism, Polygon, Avalanche, Solana or Tron, with the share held by the ten largest where it is known. Takes a symbol, a name or a contract address.
+base_url: https://miner-holders.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/holders
+    external_path: /v1/holders
+    method: GET
+    description: The number of addresses that hold one token on one chain.
+    intents: [TOKEN_HOLDER_COUNT_GENERAL]
+    params:
+      query:
+        required:
+          - name: token
+            type: string
+            intents: ["*"]
+            description: The token's contract address, symbol or name, such as UNI or 0x1f9840a85d5af5bf1d1762f925bdaddc4201f984.
+        optional:
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: The chain the token is on, such as Ethereum, Base, Solana or Tron.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [TOKEN_HOLDER_COUNT_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+      description: The token's contract address, symbol or name, such as UNI or 0x1f9840a85d5af5bf1d1762f925bdaddc4201f984.
+    chain:
+      type: string
+      description: The chain the token is on, such as Ethereum, Base, Solana or Tron.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    token: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    holders_count: { type: [number, "null"] }
+    token_symbol: { type: [string, "null"] }
+    token_name: { type: [string, "null"] }
+    top_10_pct: { type: [number, "null"] }
+    as_of: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  TOKEN_HOLDER_COUNT_GENERAL:
+    endpoint: /v1/holders
+    input:
+      token: { from: token }
+      chain: { from: chain }
+      question: { from: question }
+    output:
+      token: { path: token }
+      chain: { path: chain }
+      holders_count: { path: holders_count }
+      token_symbol: { path: token_symbol }

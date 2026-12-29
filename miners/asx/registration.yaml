@@ -1,0 +1,71 @@
+version: "1"
+kind: miner
+slug: plain-asx-shares
+protocol: generic
+name: Plain ASX Shares
+description: >-
+  The current price of any share or fund listed on the Australian Securities Exchange, in Australian dollars, with the day's move and whether the exchange is open. Takes an ASX code such as BHP, BHP.AX or a company name, and checks the ASX figure against a second source.
+base_url: https://miner-asx.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/asx
+    external_path: /v1/asx
+    method: GET
+    description: The price of one ASX share in Australian dollars.
+    intents: [STOCK_PRICE_ASX_EQUITY]
+    params:
+      query:
+        required:
+          - name: ticker
+            type: string
+            intents: ["*"]
+            description: The ASX code or company name, such as BHP, CBA.AX or Woolworths.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [STOCK_PRICE_ASX_EQUITY]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [ticker]
+  properties:
+    ticker:
+      type: string
+      description: The ASX code or company name, such as BHP, CBA.AX or Woolworths.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    ticker: { type: [string, "null"] }
+    company: { type: [string, "null"] }
+    price_aud: { type: [number, "null"] }
+    currency: { type: [string, "null"] }
+    change_pct: { type: [number, "null"] }
+    market_open: { type: [boolean, "null"] }
+    updated_at: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  STOCK_PRICE_ASX_EQUITY:
+    endpoint: /v1/asx
+    input:
+      ticker: { from: ticker }
+      question: { from: question }
+    output:
+      price_aud: { path: price_aud }

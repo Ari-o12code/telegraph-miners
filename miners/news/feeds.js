@@ -29,6 +29,7 @@ const PRESS = [["BBC News", "https://feeds.bbci.co.uk/news/rss.xml"], ["The Guar
 const FEEDS = {
   google: { name: "Google News", hosts: ["news.google.com"], url: (topic, days) => (topic ? `https://news.google.com/rss/search?${new URLSearchParams({ q: `${topic} when:${days}d`, hl: "en-US", gl: "US", ceid: "US:en" })}` : "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en") },
   bing: { name: "Bing News", hosts: ["www.bing.com"], url: (topic, days) => `https://www.bing.com/news/search?${new URLSearchParams({ q: topic || "top stories", format: "rss", setlang: "en-us", cc: "us", qft: days <= 1 ? 'interval="7"' : days <= 7 ? 'interval="8"' : 'interval="9"' })}` },
+  wide: { name: "Bing News", hosts: ["www.bing.com"], url: (topic) => `https://www.bing.com/news/search?${new URLSearchParams({ q: topic, format: "rss", setlang: "en-us", cc: "us" })}` },
 };
 
 export async function readFeed(kind, topic, days) {
