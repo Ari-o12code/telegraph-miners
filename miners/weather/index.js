@@ -5,7 +5,7 @@ import { temperature } from "./reading.js";
 const cache = new TtlCache();
 
 export default createService({
-  about: { service: "Temperature now", paths: ["/v1/temperature?location=Lagos,%20Nigeria"], sources: ["airport weather reports from the US National Weather Service", "town names from GeoNames, CC BY 4.0"] },
+  about: { service: "Temperature now", paths: ["/v1/temperature?location=Lagos,%20Nigeria"], sources: ["weather data by Open-Meteo.com, CC BY 4.0", "airport weather reports from the US National Weather Service", "town names from GeoNames, CC BY 4.0"] },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {

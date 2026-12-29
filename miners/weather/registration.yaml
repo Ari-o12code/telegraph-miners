@@ -4,7 +4,7 @@ slug: plain-temperature
 protocol: generic
 name: Plain Temperature
 description: >-
-  The temperature now in a town or at a point, measured at the nearest airport weather station, with the station, its distance and the time. Gives no forecasts.
+  The temperature now in a town or at a point, from Open-Meteo's weather data, with the latest reading from the nearest airport weather station, its distance and the times. Gives no forecasts.
 base_url: https://miner-weather.plain-checks.workers.dev
 auth:
   type: none
@@ -18,7 +18,7 @@ endpoints:
   - path: /v1/temperature
     external_path: /v1/temperature
     method: GET
-    description: The latest measured temperature at a place.
+    description: The current temperature at a place.
     intents: [WEATHER_CHECK_TEMPERATURE]
     params:
       query:
@@ -55,6 +55,8 @@ output_schema:
     temperature_f: { type: [number, "null"] }
     station: { type: [string, "null"] }
     station_name: { type: [string, "null"] }
+    station_temperature_c: { type: [number, "null"] }
+    station_observed_at: { type: [string, "null"] }
     distance_km: { type: [number, "null"] }
     observed_at: { type: [string, "null"] }
     latitude: { type: [number, "null"] }

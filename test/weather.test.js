@@ -6,8 +6,11 @@ import { distanceKm, nearest, temperature, waits } from "../miners/weather/readi
 import { call, get, json, mockFetch } from "./helpers.js";
 
 waits.pauses = [1, 1, 1];
+waits.extra = 50;
 afterEach(() => mock.restoreAll());
 const report = (extra) => ({ icaoId: "DNMM", obsTime: Math.floor(Date.now() / 1000) - 600, temp: 30, lat: 6.577, lon: 3.321, name: "Lagos/Muhammed Intl, LA, NG", ...extra });
+
+const model = (temp, time = new Date().toISOString().slice(0, 16)) => json({ current: { time, interval: 900, temperature_2m: temp } });
 
 test("finds towns from many ways of writing them", () => {
   const wanted = {
@@ -33,9 +36,24 @@ test("takes the nearest fresh reading", async () => {
   assert.match(found.answer, /^It is 30°C \(86°F\) in Lagos, Nigeria\. That was measured at \d\d:\d\d UTC on \d{4}-\d\d-\d\d at the Lagos\/Muhammed Intl weather station \(DNMM\), 16 km away\.$/);
 });
 
+test("reads the town itself, with the airport beside it", async () => {
+  mockFetch({ "api.open-meteo.com": () => model(31.4), "aviationweather.gov": () => json([report()]) });
+  const found = await temperature({ location: "Lagos" });
+  assert.deepEqual([found.temperature_c, found.temperature_f, found.station_temperature_c], [31.4, 88.5, 30]);
+  assert.match(found.answer, /^It is 31\.4°C \(88\.5°F\) in Lagos, Nigeria, by Open-Meteo's weather data for .*\. The nearest airport reading was 30°C at .*, 16 km away\.$/);
+  mock.restoreAll();
+  mockFetch({ "api.open-meteo.com": () => model(31.4) });
+  assert.deepEqual([(await temperature({ location: "Lagos" })).temperature_c, (await temperature({ location: "Lagos" })).station], [31.4, undefined]);
+  for (const bad of [model(null), model(99), model(20, "2020-01-01T00:00")]) {
+    mock.restoreAll();
+    mockFetch({ "api.open-meteo.com": () => bad.clone(), "aviationweather.gov": () => json([report()]) });
+    assert.equal((await temperature({ location: "Lagos" })).temperature_c, 30);
+  }
+});
+
 test("looks further out, then says so when nothing is near", async () => {
   let asked = 0;
-  mock.method(globalThis, "fetch", async () => { asked += 1; return asked === 1 ? new Response(null, { status: 204 }) : json([report({ lat: 7.5, lon: 4.5 })]); });
+  mock.method(globalThis, "fetch", async (url) => { if (String(url.url ?? url).includes("open-meteo")) return new Response(null, { status: 404 }); asked += 1; return asked === 1 ? new Response(null, { status: 204 }) : json([report({ lat: 7.5, lon: 4.5 })]); });
   assert.equal((await temperature({ location: "Lagos" })).distance_km, 169);
   mock.restoreAll();
   mockFetch({ "aviationweather.gov": () => json([]) });
