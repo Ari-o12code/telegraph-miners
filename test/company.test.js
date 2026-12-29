@@ -81,7 +81,8 @@ test("finds a name with its legal form written the other way, or in translation"
 
 test("says where a company is when the place is wrong", async () => {
   gleif(record(1, "EXAMPLE INC", { place: "US-TX" }));
-  await assert.rejects(ask("Example Inc.", "Delaware"), { status: 404, message: /in US-TX, not Delaware/ });
+  const found = await ask("Example Inc.", "Delaware");
+  assert.deepEqual([found.in_asked_jurisdiction, /^Not in Delaware: GLEIF lists it in US-TX/.test(found.answer)], [false, true]);
 });
 
 test("looks up registration numbers and LEIs", async () => {
@@ -95,8 +96,8 @@ test("looks up registration numbers and LEIs", async () => {
 test("says that no record is not proof, and fails safely", async () => {
   gleif();
   const missing = await call(service, get("/v1/company?company=Nobody%20Ltd&jurisdiction=UK"));
-  assert.equal(missing.status, 404);
-  assert.match(missing.body.error, /doesn't show that the company is unregistered/);
+  assert.deepEqual([missing.status, missing.body.code], [200, "not_found"]);
+  assert.match(missing.body.answer, /doesn't show that the company is unregistered/);
   mock.restoreAll();
   mockFetch({ "api.gleif.org": () => json({ data: [{ attributes: {} }] }) });
   await assert.rejects(ask("Example plc"), { status: 503 });

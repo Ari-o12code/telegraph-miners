@@ -4,7 +4,7 @@ slug: plain-economy-figures
 protocol: generic
 name: Plain Economy Figures
 description: >-
-  Yearly economic figures by country from the World Bank, in percent, for a stated year or the latest one. Covers unemployment, youth unemployment, consumer price inflation and real GDP growth.
+  Economic figures by country, in percent, for a stated year or month or the latest one. Covers unemployment (total, youth, female and male), consumer price inflation and real GDP growth from the World Bank, with monthly unemployment for 25 countries from FRED.
 base_url: https://miner-economy.plain-checks.workers.dev
 auth:
   type: none
@@ -36,10 +36,10 @@ endpoints:
               "NGA".
         optional:
           - name: year
-            type: integer
+            type: string
             intents: ["*"]
             description: >-
-              Four-digit year, 1960 or later. Leave it out for the latest year published.
+              Year, such as 2024, or a month, such as 2026-11. Leave it out for the latest figure.
 semantics:
   supported_intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
   signal_mapping:
@@ -55,21 +55,24 @@ input_schema:
       type: string
       description: Country name or its two or three-letter ISO code, for example "Nigeria" or "NGA".
     year:
-      type: integer
-      description: Four-digit year, 1960 or later. Leave it out for the latest year published.
+      type: string
+      description: Year, such as 2024, or a month, such as 2026-11. Leave it out for the latest figure.
 output_schema:
   type: object
   required: [answer]
   properties:
-    rate_pct: { type: number }
-    unit: { type: string }
-    indicator: { type: string }
-    country: { type: string }
-    country_code: { type: string }
-    year: { type: number }
-    source: { type: string }
-    source_updated: { type: string }
+    rate_pct: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    indicator: { type: [string, "null"] }
+    country: { type: [string, "null"] }
+    country_code: { type: [string, "null"] }
+    year: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    source_updated: { type: [string, "null"] }
     answer: { type: string }
+    month: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   MACRO_ECONOMIC_INDICATOR_GENERAL:
     endpoint: /v1/indicator

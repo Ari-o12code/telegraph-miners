@@ -15,9 +15,12 @@ export default createService({
     sources: ["mempool.space", "blockstream.info"],
     formula: "block reward in sats x 86,400 s x 10^15 H/s / (difficulty x 2^32)",
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/hashprice": {
-      params: { block_height: { required: true, max: 40 } },
+      reads: "block_height",
+      params: { block_height: { required: true, max: 200 } },
       handle: ({ block_height }) => {
         const height = parseHeight(block_height);
         return cache.get(height, keepFor, () => hashpriceAt(height));

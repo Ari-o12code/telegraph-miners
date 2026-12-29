@@ -20,5 +20,5 @@ test("reads a validator's effective balance in gwei", async () => {
 test("answers over HTTP", async () => {
   mockFetch({ "ethereum-beacon-api.publicnode.com": () => new Response("", { status: 404 }) });
   const { status, body } = await call(service, get("/v1/validator?validator_index=9999999999"));
-  assert.deepEqual([status, body.code], [404, "not_found"]);
+  assert.deepEqual([status, body.code], [200, "not_found"]);
 });

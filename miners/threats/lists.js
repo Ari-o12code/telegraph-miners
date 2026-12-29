@@ -1,4 +1,4 @@
-import { unavailable } from "../../lib/errors.js";
+import { notFound, unavailable } from "../../lib/errors.js";
 import { fetchJson, fetchText } from "../../lib/upstream.js";
 
 const DAY = 86_400_000;
@@ -64,4 +64,16 @@ export async function knownMalware(hash) {
   const { records } = await ask("cloudflare-dns.com").catch(() => ask("dns.google"));
   const found = records.map((record) => record.match(/^(\d{9,11}) (\d{1,3})$/)).find(Boolean);
   return found ? { seen: new Date(Number(found[1]) * 1000).toISOString(), detection: Number(found[2]) } : null;
+}
+
+const CVE_PROGRAM = "cveawg.mitre.org";
+
+// CISA adds what it knows about attacks to the CVE Program's public records.
+export async function exploited(id) {
+  const { status, data } = await fetchJson(`https://${CVE_PROGRAM}/api/cve/${id}`, { name: "The CVE Program", hosts: [CVE_PROGRAM] });
+  if (status === 404 || data?.cveMetadata?.state !== "PUBLISHED") throw notFound(`The CVE Program has no published record of ${id}.`);
+  const notes = (data.containers?.adp ?? []).flatMap(({ metrics }) => metrics ?? []).map(({ other }) => other);
+  const since = notes.find((note) => note?.type === "kev")?.content?.dateAdded;
+  const exploitation = notes.find((note) => note?.type === "ssvc")?.content?.options?.map(({ Exploitation }) => Exploitation).find(Boolean)?.toLowerCase() ?? null;
+  return { used: Boolean(since) || exploitation === "active", since: /^\d{4}-\d{2}-\d{2}$/.test(since ?? "") ? since : null, exploitation };
 }

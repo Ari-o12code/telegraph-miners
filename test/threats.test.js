@@ -30,9 +30,9 @@ function lists({ blocked = [], phish = ["https://bad.test/login"], feeds = {}, b
 }
 
 test("reads indicators, also when written so they can't be clicked", () => {
-  const cases = { "8.8.8.8": "ip", "8[.]8[.]8[.]8": "ip", "example.com": "domain", "hxxps://bad[.]test/login": "url", [MD5]: "hash", [`md5: ${MD5.toUpperCase()}`]: "hash", ["a".repeat(64)]: "hash" };
+  const cases = { "8.8.8.8": "ip", "8[.]8[.]8[.]8": "ip", "example.com": "domain", "hxxps://bad[.]test/login": "url", [MD5]: "hash", [`md5: ${MD5.toUpperCase()}`]: "hash", ["a".repeat(64)]: "hash", "me@example.com": "domain", "Is 8.8.8.8 a known attacker?": "ip", "Has CVE-2021-44228 been exploited?": "cve" };
   for (const [text, kind] of Object.entries(cases)) assert.equal(parseIndicator(text).kind, kind, text);
-  for (const text of ["", "hello", "me@example.com", "a".repeat(33)]) assert.throws(() => parseIndicator(text), { status: 400 }, text);
+  for (const text of ["", "hello", "a".repeat(33)]) assert.throws(() => parseIndicator(text), { status: 400 }, text);
   assert.throws(() => parseIndicator("2001:db8::1"), { status: 422 });
   for (const text of ["ftp://x.test", "javascript:alert(1)", "http://", "localhost"]) assert.throws(() => parseUrl(text), { status: 400 }, text);
 });

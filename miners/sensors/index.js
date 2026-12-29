@@ -11,6 +11,8 @@ export default createService({
     sources: ["USGS Water Services", "NOAA CO-OPS", "NOAA National Data Buoy Center"],
     notice: "Readings are provisional. NOAA and USGS do not endorse this service.",
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/reading": {
       params: { sensor: { required: true, max: 120 }, metric: { required: true, max: 80 } },

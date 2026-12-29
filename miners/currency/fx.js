@@ -14,12 +14,22 @@ const BY_NAME = new Map(Object.entries(NAMES).flatMap(([code, names]) => names.s
 const MONEY = new Set(("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNH CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD ISK "
   + "JMD JOD JPY KES KGS KHR KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SEK SGD SHP SLE SOS SRD SSP STN SVC SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW").split(" "));
 
+// Codes that are also words, so they count only in capitals.
+const ORDINARY = new Set("all top try cup gel mop pen sos bam mad ron".split(" "));
+
 export function parseCurrency(text) {
   const plain = text.toUpperCase().replace(/^(?:USD|US DOLLARS?)\s*(?:\/|-|TO|IN)?\s*(?=[A-Z])/, "").trim();
   const named = BY_NAME.get(plain.toLowerCase().replace(/^the /, ""));
   if (named) return named;
-  if (!/^[A-Z]{3}$/.test(plain)) throw badInput("currency must be a three-letter code, for example EUR.");
-  return plain;
+  if (/^[A-Z]{3}$/.test(plain)) return plain;
+  if (!/[/-]|\S+\s+\S+\s+\S/.test(text)) throw badInput("currency must be a three-letter code, for example EUR.");
+  // A pair or a sentence: the one currency in it that isn't the US dollar.
+  const lower = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;
+  const codes = text.split(/[^A-Za-z]+/).filter((word) => MONEY.has(word.toUpperCase()) && !ORDINARY.has(word)).map((word) => word.toUpperCase());
+  const names = [...BY_NAME].filter(([name]) => lower.includes(` ${name} `)).sort(([a], [b]) => b.length - a.length).slice(0, 1).map(([, code]) => code);
+  const found = [...new Set(codes.length > 0 ? codes : names)].filter((code) => code !== "USD");
+  if (found.length !== 1) throw badInput("Name one currency by its three-letter code, for example EUR.");
+  return found[0];
 }
 
 const ask = async (host, path, name) => (await fetchJson(`https://${host}${path}`, { name, hosts: [host], timeoutMs: 6000, maxBytes: 100_000 })).data;

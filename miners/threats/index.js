@@ -13,16 +13,21 @@ export default createService({
     sources: ["Cloudflare malware-blocking DNS", "OpenPhish community feed", "SANS Internet Storm Center", "Spamhaus DROP", "Feodo Tracker", "blocklist.de", "Team Cymru Malware Hash Registry"],
     notice: "Reports what public lists say. It never opens the address it is asked about.",
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/url": {
+      reads: "url",
       params: { url: { required: true, max: 1500 } },
       handle: kept("url", checkUrl),
     },
     "/v1/indicator": {
+      reads: "indicator",
       params: { indicator: { required: true, max: 1500 } },
       handle: kept("indicator", checkIndicator),
     },
     "/v1/hash": {
+      reads: "indicator",
       params: { indicator: { required: true, max: 80 } },
       handle: kept("hash", checkHash),
     },

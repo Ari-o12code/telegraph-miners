@@ -53,17 +53,20 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    active: { type: boolean }
-    legal_name: { type: string }
-    registration_id: { type: string }
+    active: { type: [boolean, "null"] }
+    legal_name: { type: [string, "null"] }
+    registration_id: { type: [string, "null"] }
     lei: { type: [string, "null"] }
-    jurisdiction: { type: string }
+    jurisdiction: { type: [string, "null"] }
     registered_address: { type: [string, "null"] }
     incorporated: { type: [string, "null"] }
     lei_status: { type: [string, "null"] }
     record_updated: { type: [string, "null"] }
-    source: { type: string }
+    source: { type: [string, "null"] }
     answer: { type: string }
+    in_asked_jurisdiction: { type: [boolean, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   CORPORATE_REGISTRY_LOOKUP_GENERAL:
     endpoint: /v1/company

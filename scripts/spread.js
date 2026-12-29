@@ -59,4 +59,73 @@ const REVIEWS = [
   review("S3 bucket policy: Principal *, Action s3:GetObject, s3:PutObject on arn:aws:s3:::customer-uploads/*", "Insecure"),
 ];
 
-export const SPREAD = [...RATES, ...PINNED, ...CHANGES, ...REVIEWS];
+const has = (value) => value !== null && value !== undefined && value !== "";
+const number = (value) => typeof value === "number" && Number.isFinite(value);
+const bool = (value) => typeof value === "boolean";
+const ask = (miner, path, field, test) => (...values) => values.map((params) => [miner, path, params, field, test]);
+
+const CURRENCY = ask("currency", "/v1/fx", "rate", number)(...["EUR", "CAD", "SEK", "euro", "Canadian dollar", "Swedish krona", "eur", "USD/EUR", "EUR/USD", "USDCAD", "1 USD to SEK", "What is one US dollar worth in euros right now?", "current USD to CAD exchange rate", "how many Swedish kronor do I get for 1 US dollar", "EUR per USD", "GBP", "JPY", "NGN"].map((currency) => ({ currency })));
+
+const ECONOMY = [
+  ...ask("economy", "/v1/indicator", "rate_pct", number)(
+    ...["United States", "US", "USA", "United States of America", "Germany", "DEU", "Japan", "South Africa", "Türkiye", "Turkey", "South Korea", "Korea, Rep.", "UK", "the Netherlands", "Brazil", "India", "Nigeria", "Spain", "Euro area", "World"].map((country) => ({ indicator: "unemployment rate", country })),
+    ...["2023", "2024", "2019", "2010", "FY2022", "in 2021"].map((year) => ({ indicator: "unemployment rate", country: "France", year })),
+    ...["unemployment", "jobless rate", "Unemployment, total (% of total labor force) (modeled ILO estimate)", "SL.UEM.TOTL.ZS", "youth unemployment rate", "female unemployment rate", "national unemployment rate", "U.S. unemployment rate"].map((indicator) => ({ indicator, country: "United States", year: "2023" })),
+    { indicator: "unemployment rate", country: "United States", year: "November 2026" }, { indicator: "unemployment rate", country: "Canada", year: "2026-10" }, { indicator: "unemployment rate", country: "Italy", year: "latest" },
+    { indicator: "inflation rate", country: "Argentina", year: "2023" }, { indicator: "GDP growth", country: "China", year: "2024" },
+  ),
+];
+
+const MINING = ask("mining", "/v1/hashprice", "hashprice_sats_per_ph_day", number)(...["840000", "840,000", "#900000", "block 700000", "875123", "925000", "800001", "500000", "what was the hashprice at block 850000", "Bitcoin block height 910500", "1", "210000", "839999"].map((block_height) => ({ block_height })));
+
+const VAT = [
+  ...ask("vat", "/v1/vat", "valid", is(true))(
+    { vendor: "Google Ireland Limited", vat_number: "IE6388047V" }, { vendor: "Danone", vat_number: "FR27552032534" }, { vendor: "Danone SA", vat_number: "FR 27 552 032 534" }, { vendor: "SAP SE", vat_number: "DE143454214" }, { vendor: "Philips", vat_number: "NL002230884B01" },
+    { vendor: "Amazon EU", vat_number: "LU20260743" }, { vendor: "Google Ireland", vat_number: "VAT IE 6388047 V" }, { vendor: "Volkswagen AG", vat_number: "DE115235681" }, { vendor: "Orange", vat_number: "FR89380129866" }, { vendor: "Ferrari", vat_number: "IT00159560366" },
+    { vendor: "Danone", vat_number: "is FR27552032534 a valid number" },
+  ),
+  ...ask("vat", "/v1/vat", "valid", is(false))({ vendor: "Example GmbH", vat_number: "DE123456789" }, { vendor: "Nobody", vat_number: "FR00000000000" }, { vendor: "Acme", vat_number: "IE1234567X" }, { vendor: "Acme BV", vat_number: "NL000000000B00" }),
+];
+
+const COMPANY = ask("company", "/v1/company", "active", bool)(
+  ...[["Tesco PLC", "United Kingdom"], ["Apple Inc.", "California"], ["Microsoft Corporation", "Washington"], ["Alphabet Inc.", "Delaware"], ["Amazon.com, Inc.", "Delaware"], ["Tesla, Inc.", "Texas"], ["Stripe, Inc.", "Delaware"], ["Siemens AG", "Germany"], ["SAP SE", "DE"], ["Nestlé S.A.", "Switzerland"], ["Toyota Motor Corporation", "Japan"], ["Samsung Electronics Co., Ltd.", "South Korea"],
+    ["Danone", "France"], ["Equinor ASA", "Norway"], ["Nokia Oyj", "Finland"], ["ČEZ, a.s.", "Czechia"], ["Barclays Bank PLC", "UK"], ["Shell plc", "England and Wales"], ["Dangote Cement PLC", "Nigeria"], ["Reliance Industries Limited", "India"], ["Unilever PLC", "GB"], ["Coinbase Global, Inc.", "US-DE"], ["OpenAI", "Delaware"], ["Spotify AB", "Sweden"], ["ING Groep N.V.", "Netherlands"], ["Ferrari N.V.", "Netherlands"], ["Royal Bank of Canada", "Canada"], ["BHP Group Limited", "Australia"]].map(([company, jurisdiction]) => ({ company, jurisdiction })),
+);
+
+const THREATS = [
+  ...ask("threats", "/v1/url", "verdict", has)(...["https://example.com", "github.com", "http://malware.testcategory.com/", "https://www.wikipedia.org/wiki/URL", "hxxps://testsafebrowsing[.]appspot[.]com/s/phishing.html", "https://bit.ly/3abcde", "http://1.1.1.1/", "Is https://openai.com/login safe?", "https://сайт.рф/", "http://this-host-does-not-exist-4821.com/pay", "paypal.com.secure-login.example.com", "https://docs.google.com/forms/d/e/x/viewform"].map((url) => ({ url }))),
+  ...ask("threats", "/v1/indicator", "malicious", bool)(...["8.8.8.8", "1.1.1.1", "185.220.101.1", "example.com", "malware.testcategory.com", "CVE-2021-44228", "CVE-2024-3094", "Is CVE-2023-34362 being exploited?", "CVE-2017-0144", "44d88612fea8a8f36de82e1278abb02f", "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f", "45.155.205[.]233", "https://example.com/login", "abuse@example.com", "Is 193.32.162.10 malicious?"].map((indicator) => ({ indicator }))),
+  ...ask("threats", "/v1/hash", "malicious", bool)(...["44d88612fea8a8f36de82e1278abb02f", "3395856ce81f2b7382dee72602f798b642f14140", "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f", "SHA256: 275A021BBFB6489E54D471899F7DB9D1663FC695EC2FE2A2C4538AABF651FD0F", "d41d8cd98f00b204e9800998ecf8427e", "is ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa malware?", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "db349b97c37d22f5ea1d1841e3c89eb4"].map((indicator) => ({ indicator }))),
+];
+
+const LENDING = ask("lending", "/v1/yield", "supply_apy", number)(
+  ...[["aave-v3", "USDC", "Ethereum"], ["Aave V3", "USDT", "ethereum"], ["aave", "WETH", "Base"], ["Aave v3", "USDC", "Arbitrum"], ["aave-v3", "DAI", "Ethereum"], ["aave-v3", "WBTC", "Ethereum"], ["aave-v3", "USDC", "Polygon"], ["aave-v3", "USDC", "Optimism"], ["aave-v3", "USDC", "Avalanche"], ["aave-v3", "USDT", "BSC"], ["compound-v3", "USDC", "Ethereum"], ["Compound", "USDT", "Ethereum"], ["compound v3", "USDC", "Base"], ["compound-v3", "USDC", "Arbitrum"],
+    ["spark", "DAI", "Ethereum"], ["sparklend", "WETH", "Ethereum"], ["sky", "USDS", "Ethereum"], ["sky-lending", "sUSDS", "Ethereum"], ["makerdao", "DAI", "Ethereum"], ["lido", "stETH", "Ethereum"], ["Lido", "ETH", "ethereum"], ["rocket-pool", "rETH", "Ethereum"], ["ethena-usde", "sUSDe", "Ethereum"], ["aave-v3", "EURC", "Base"], ["aave-v3", "cbBTC", "Base"], ["aave-v3", "GHO", "Ethereum"]].map(([project, symbol, chain]) => ({ project, symbol, chain })),
+);
+
+const SENSORS = ask("sensors", "/v1/reading", "value", number)(
+  ...[["USGS 01646500", "discharge"], ["01646500", "gage height"], ["09380000", "streamflow"], ["46042", "wave height"], ["NDBC 41002", "wind speed"], ["buoy 44013", "water temperature"], ["9414290", "water level"], ["NOAA 8518750", "water level"], ["8443970", "air temperature"], ["USGS-05331000", "flow"], ["46026", "sea level pressure"], ["8454000", "wind speed"]].map(([sensor, metric]) => ({ sensor, metric })),
+);
+
+const HOSTS = ["github.com", "https://github.com/about", "www.wikipedia.org", "google.com", "cloudflare.com", "openai.com", "example.com", "stackoverflow.com", "ethereum.org", "x.com", "coinbase.com", "amazon.com", "apple.com", "microsoft.com", "bbc.co.uk", "nytimes.com", "letsencrypt.org", "mozilla.org", "netflix.com", "discord.com", "shopify.com", "reddit.com", "anjoman.ai", "medium.com", "npmjs.com", "vercel.com", "Is the certificate for kernel.org valid?", "python.org:443", "gov.uk", "chatgpt.com"];
+const CERTIFICATES = [
+  ...ask("certificate", "/v1/certificate", "certificate_valid", is(true))(...HOSTS.map((host) => ({ host }))),
+  ...ask("certificate", "/v1/certificate", "certificate_valid", is(false))(...["expired.badssl.com", "wrong.host.badssl.com", "self-signed.badssl.com", "untrusted-root.badssl.com"].map((host) => ({ host }))),
+];
+
+const CHAIN = [
+  ...ask("chain", "/v1/balance", "balance", number)(
+    ...["ethereum", "Ethereum Mainnet", "base", "Arbitrum One", "optimism", "polygon", "bsc", "BNB Smart Chain", "avalanche", "gnosis"].map((chain) => ({ address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", chain })),
+    { address: "vitalik.eth", chain: "ethereum" }, { address: "0x28C6c06298d514Db089934071355E5743bf21d60", chain: "ethereum", token: "USDT" }, { address: "0x28C6c06298d514Db089934071355E5743bf21d60", chain: "ethereum", token: "USDC" }, { address: "0x28c6c06298d514db089934071355e5743bf21d60", chain: "ethereum", token: "0x6b175474e89094c44da98b954eedeac495271d0f" }, { address: "0xF977814e90dA44bFA03b6295A0616a897441aceC", chain: "bsc", token: "USDT" }, { address: "0xF977814e90dA44bFA03b6295A0616a897441aceC", chain: "Base", token: "USDC" },
+    { address: "34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo", chain: "bitcoin" }, { address: "bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqmgrpmv24sq90ecnvqqjwvw97", chain: "BTC" }, { address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", chain: "solana" },
+  ),
+  ...ask("chain", "/v1/transaction", "status", is("confirmed"))(
+    { tx_hash: "0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060", chain: "ethereum" }, { tx_hash: "0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060", chain: "Ethereum Mainnet" }, { tx_hash: "5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060", chain: "eth" }, { tx_hash: "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b", chain: "bitcoin" },
+  ),
+  ...ask("chain", "/v1/transaction", "status", is("not_found"))(...["ethereum", "base", "arbitrum", "bsc"].map((chain) => ({ tx_hash: `0x${"12".repeat(32)}`, chain }))),
+  ...ask("chain", "/v1/gas", "gas_price_gwei", number)(...["ethereum", "Ethereum", "base", "arbitrum", "optimism", "polygon", "bsc", "avalanche", "gnosis", "eth mainnet", "BNB Chain", "Polygon PoS"].map((chain) => ({ chain }))),
+];
+
+const VALIDATORS = ask("validator", "/v1/validator", "effective_balance", number)(...["1000", "0", "1", "500000", "validator 12345", "#777", "1,000,000", "What is the effective balance of validator index 654321?", "250000", "1500000", "42", "888888"].map((validator_index) => ({ validator_index })));
+
+export const SPREAD = [...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];

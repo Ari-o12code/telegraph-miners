@@ -104,7 +104,9 @@ test("resolves ENS names and refuses bad addresses", async () => {
   mock.restoreAll();
   node([FIRST, { "0x0178b8bf": word(0) }]);
   await assert.rejects(wallet({ address: "nobody.eth" }), { status: 404 });
-  for (const address of ["0x123", "exam ple.eth", "еxample.eth", "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD"]) await assert.rejects(wallet({ address }), { status: 400 }, address);
+  for (const address of ["0x123", "exam ple.eth", "еxample.eth"]) await assert.rejects(wallet({ address }), { status: 400 }, address);
+  node([FIRST, { eth_getBalance: "0x1" }]);
+  assert.match((await wallet({ address: "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD" })).answer, /checksum/);
 });
 
 const tx = { hash: TX, from: WALLET, to: USDC, value: "0xde0b6b3a7640000", blockNumber: "0x10" };
@@ -132,12 +134,15 @@ test("reads old receipts that carry no status only when gas was left over", asyn
   await assert.rejects(look(), { status: 503 });
 });
 
-test("says not found only when both nodes agree", async () => {
+test("says how many nodes have no such transaction", async () => {
   const none = { eth_getTransactionByHash: null, eth_getTransactionReceipt: null };
   node([FIRST, none], [SECOND, none]);
   assert.equal((await look()).status, "not_found");
   mock.restoreAll();
   node([FIRST, none]);
+  assert.match((await look()).answer, /One Ethereum node has no transaction .* the other didn't answer/);
+  mock.restoreAll();
+  node();
   await assert.rejects(look(), { status: 503 });
   mock.restoreAll();
   node([FIRST, none], [SECOND, { eth_getTransactionByHash: tx, eth_getTransactionReceipt: receipt }]);

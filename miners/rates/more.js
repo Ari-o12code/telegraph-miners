@@ -9,8 +9,10 @@ const BOE = "www.bankofengland.co.uk";
 const BOC = "www.bankofcanada.ca";
 const BIS = "stats.bis.org";
 const WORLD_BANK = "api.worldbank.org";
+const DBNOMICS = "api.db.nomics.world";
 
 // Each entry: words that name the rate, its title, the publisher's own series, and FRED's copy of it.
+// ECB series without a FRED copy are read from DBnomics, which republishes them, when the ECB is down.
 const NAMED = [
   [/credit cards?\b.*\b(?:assessed|accruing|carry\w*|revolv\w*)|\b(?:assessed|accruing|carry\w*|revolv\w*)\b.*credit cards?/, "The average US credit card rate on accounts assessed interest", "fred", "TERMCBCCINTNS"],
   [/credit cards?/, "The average US credit card rate at commercial banks, all accounts", "fred", "TERMCBCCALLNS"],
@@ -41,7 +43,7 @@ const NAMED = [
   [/(?:6|six)[- ]?mo\w*.*euribor|euribor.*(?:6|six)[- ]?mo/, "6-month Euribor, monthly average", "ecb", "FM.M.U2.EUR.RT.MM.EURIBOR6MD_.HSTA"],
   [/(?:\b1|one)[- ]?mo\w*.*euribor|euribor.*(?:\b1|one)[- ]?mo/, "1-month Euribor, monthly average", "ecb", "FM.M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA"],
   [/euribor/, "3-month Euribor, monthly average", "ecb", "FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA"],
-  [/\bsonia\b|sterling overnight/, "SONIA, the sterling overnight index average", "boe", "IUDSOIA"],
+  [/\bsonia\b|sterling overnight/, "SONIA, the sterling overnight index average", "boe", "IUDSOIA", "IUDSOIA"],
   [/\bcorra\b|canadian overnight repo/, "CORRA, the Canadian overnight repo rate average", "boc", "AVG.INTWO"],
   [/canad\w*.*\bprime\b|\bprime\b.*canad/, "The Canadian banks' prime rate", "boc", "V80691311"],
 ];
@@ -132,6 +134,12 @@ const READ = {
     if (date === -1 || value === -1) throw unavailable("The ECB's file has changed, so I can't read it safely.");
     return lines.map((line) => [line[date], rate(line[value])]);
   },
+  async dbnomics(id, { from, to }) {
+    const [flow, ...key] = id.split(".");
+    const { status, data } = await fetchJson(`https://${DBNOMICS}/v22/series/ECB/${flow}/${key.join(".")}?observations=1&facets=0&metadata=0`, { name: "DBnomics", hosts: [DBNOMICS] });
+    const { period = [], value = [] } = (status === 404 ? null : data?.series?.docs?.[0]) ?? {};
+    return period.map((day, i) => [day, typeof value[i] === "number" ? value[i] : NaN]).filter(([day]) => day >= from.slice(0, day.length) && day <= to);
+  },
   async boe(id, { from, to }) {
     const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep").replace(/ /g, "/");
     const params = new URLSearchParams({ "csv.x": "yes", Datefrom: day(from), Dateto: day(to), SeriesCodes: id, CSVF: "TN", UsingCodes: "Y", VPD: "Y", VFD: "N" });
@@ -153,8 +161,8 @@ const READ = {
     return lines.map((line) => [line[date], rate(line[value])]);
   },
 };
-const PUBLISHERS = { fred: "FRED, Federal Reserve Bank of St. Louis", ecb: "European Central Bank", boe: "Bank of England", boc: "Bank of Canada", bis: "Bank for International Settlements", world: "World Bank" };
-const LOOK_BACK_DAYS = { fred: 250, ecb: 150, boe: 40, boc: 60, bis: 120 };
+const PUBLISHERS = { dbnomics: "European Central Bank, through DBnomics", fred: "FRED, Federal Reserve Bank of St. Louis", ecb: "European Central Bank", boe: "Bank of England", boc: "Bank of Canada", bis: "Bank for International Settlements", world: "World Bank" };
+const LOOK_BACK_DAYS = { dbnomics: 150, fred: 250, ecb: 150, boe: 40, boc: 60, bis: 120 };
 
 const niceDate = (iso) => (iso.length === 4 ? iso : new Date(`${iso.length === 7 ? `${iso}-01` : iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", ...(iso.length === 7 ? {} : { day: "numeric" }), year: "numeric", timeZone: "UTC" }));
 
@@ -179,8 +187,10 @@ export async function quoteMore(match, when, now = Date.now()) {
   try {
     return await quoteFrom(match, when, now);
   } catch (error) {
-    if (!match.spare || error.status !== 503) throw error;
-    return quoteFrom({ title: match.title, from: "fred", id: match.spare }, when, now);
+    if (error.status !== 503) throw error;
+    const spare = match.spare ? { from: "fred", id: match.spare } : { ecb: { from: "dbnomics", id: match.id }, boe: { from: "bis", id: "GB" } }[match.from];
+    if (!spare) throw error;
+    return quoteFrom({ title: match.title, ...spare }, when, now);
   }
 }
 

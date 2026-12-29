@@ -2,7 +2,7 @@ import { TtlCache } from "../../lib/cache.js";
 import { createService } from "../../lib/service.js";
 import { createGitHub } from "./github.js";
 import { gitlabPatch, gitlabRegression, parseGitLab } from "./gitlab.js";
-import { judgePatch, judgeRegression } from "./judge.js";
+import { judgePatch, judgeRegression, openPatch, openRegression } from "./judge.js";
 import { patchFromText, regressionFromText } from "./results.js";
 import { parseTarget } from "./target.js";
 import { verifyPatch, verifyRegression } from "./verify.js";
@@ -22,7 +22,7 @@ const FACTS = 60;
 const hasFacts = (text) => text.length >= FACTS && /\s/.test(text.trim());
 
 // A recorded result comes first, then the results or code in the question.
-function answer(kind, verify, { gitlab, fromText, judge }) {
+function answer(kind, verify, { gitlab, fromText, judge, open }) {
   return async (text, env) => {
     let lookup;
     try {
@@ -40,12 +40,13 @@ function answer(kind, verify, { gitlab, fromText, judge }) {
         }
       }
       if (read) return read;
+      if (error.code === "not_found") return open(error.message);
       throw error;
     }
   };
 }
-const patch = answer("patch", verifyPatch, { gitlab: gitlabPatch, fromText: patchFromText, judge: judgePatch });
-const regression = answer("regression", verifyRegression, { gitlab: gitlabRegression, fromText: regressionFromText, judge: judgeRegression });
+const patch = answer("patch", verifyPatch, { gitlab: gitlabPatch, fromText: patchFromText, judge: judgePatch, open: openPatch });
+const regression = answer("regression", verifyRegression, { gitlab: gitlabRegression, fromText: regressionFromText, judge: judgeRegression, open: openRegression });
 
 export default createService({
   about: {

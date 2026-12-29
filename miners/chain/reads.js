@@ -29,7 +29,7 @@ function parseToken(text, chain) {
 export async function walletBalance({ address: rawAddress, chain: rawChain, token: rawToken }) {
   const chain = parseChain(rawChain);
   const token = parseToken(rawToken, chain);
-  const { address, name } = await findWallet(rawAddress);
+  const { address, name, mistyped = false } = await findWallet(rawAddress);
   const call = (data) => ["eth_call", [{ to: token.address, data }, "latest"]];
   const calls = token ? [call(`0x70a08231${address.slice(2).padStart(64, "0")}`), call("0x313ce567"), call("0x95d89b41"), LATEST] : [["eth_getBalance", [address, "latest"]], LATEST];
   const found = await read(chain, calls, (results) => {
@@ -53,7 +53,7 @@ export async function walletBalance({ address: rawAddress, chain: rawChain, toke
     block_number: found.block.number,
     as_of: found.block.time,
     source: found.node,
-    answer: `${found.exact} ${symbol}. ${name ? `${name} (${address})` : address} held ${found.exact} ${symbol} on ${chain.name} at block ${found.block.number}, ${found.block.time.slice(0, 16).replace("T", " ")} UTC.`,
+    answer: `${found.exact} ${symbol}. ${name ? `${name} (${address})` : address} held ${found.exact} ${symbol} on ${chain.name} at block ${found.block.number}, ${found.block.time.slice(0, 16).replace("T", " ")} UTC.${mistyped ? " Its capital letters don't match its checksum, so check that it isn't mistyped." : ""}`,
   };
 }
 
@@ -65,7 +65,7 @@ function outcome(tx, { status, gasUsed }) {
 }
 
 export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
-  const hash = rawHash.trim().toLowerCase();
+  const hash = rawHash.trim().toLowerCase().replace(/^(?=[0-9a-f]{64}$)/, "0x");
   if (!/^0x[0-9a-f]{64}$/.test(hash)) throw badInput("tx_hash must be 0x followed by 64 hex digits.");
   const chain = parseChain(rawChain);
   const base = { tx_hash: hash, chain: chain.name };
@@ -84,9 +84,10 @@ export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
       return { tx, receipt };
     });
   } catch (error) {
-    // Only say it isn't there when every node says so.
-    if (missing < chain.hosts.length) throw missing > 0 ? unavailable(`One ${chain.name} node doesn't have that transaction and the other didn't answer, so I can't tell.`) : error;
-    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. Two ${chain.name} nodes have no transaction ${hash}. It may be on another chain, or never have been sent.` };
+    // Say how many nodes looked.
+    if (missing === 0) throw error;
+    const said = missing < chain.hosts.length ? `One ${chain.name} node has no transaction ${hash}, and the other didn't answer` : `Two ${chain.name} nodes have no transaction ${hash}`;
+    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. ${said}. It may be on another chain, or never have been sent.` };
   }
   const { tx, receipt, node } = found;
   const value = inUnits(toBig(tx.value, chain.name), 18);

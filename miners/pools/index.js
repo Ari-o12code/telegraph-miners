@@ -10,6 +10,8 @@ export default createService({
     paths: ["/v1/liquidity?pool=USDC/WETH%200.05%25&chain=ethereum"],
     sources: ["GeckoTerminal", "DexScreener"],
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/liquidity": {
       params: { pool: { required: true, max: 120 }, chain: { required: true, max: 60 } },

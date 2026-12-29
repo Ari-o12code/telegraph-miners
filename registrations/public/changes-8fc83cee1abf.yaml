@@ -70,15 +70,18 @@ output_schema:
   required: [answer]
   properties:
     passed: { type: [boolean, "null"] }
-    conclusion: { type: string }
-    commit: { type: string }
-    pipeline: { type: string }
-    failing_checks: { type: array }
+    conclusion: { type: [string, "null"] }
+    commit: { type: [string, "null"] }
+    pipeline: { type: [string, "null"] }
+    failing_checks: { type: [array, "null"] }
     answer: { type: string }
     regression_found: { type: [boolean, "null"] }
-    verdict: { type: string }
-    failing_tests: { type: array }
-    summary: { type: string }
+    verdict: { type: [string, "null"] }
+    failing_tests: { type: [array, "null"] }
+    summary: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   CODE_PATCH_VERIFY_GENERAL:
     endpoint: /v1/patch

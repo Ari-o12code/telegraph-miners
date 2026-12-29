@@ -60,5 +60,5 @@ test("reads a buoy, taking the latest row that has the value", async () => {
 
 test("answers over HTTP", async () => {
   mockFetch({ "www.ndbc.noaa.gov": () => new Response("<html>", { status: 404 }) });
-  assert.equal((await call(service, get("/v1/reading?sensor=99999&metric=wind"))).status, 404);
+  assert.equal((await call(service, get("/v1/reading?sensor=99999&metric=wind"))).body.code, "not_found");
 });

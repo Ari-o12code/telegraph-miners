@@ -12,9 +12,11 @@ export default createService({
     sources: ["European Commission VIES"],
     notice: "Covers EU countries and Northern Ireland. The European Commission does not endorse this service.",
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/vat": {
-      params: { vendor: { required: true }, vat_number: { required: true, max: 60 } },
+      params: { vendor: { required: true }, vat_number: { required: true, max: 200 } },
       handle: (params) => cache.get(JSON.stringify([params.vendor, params.vat_number]), ({ valid }) => (valid ? 60 : 10) * MINUTE, () => checkVat(params)),
     },
   },

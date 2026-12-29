@@ -49,16 +49,18 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    vendor: { type: string }
-    vat_number: { type: string }
-    country: { type: string }
-    valid: { type: boolean }
+    vendor: { type: [string, "null"] }
+    vat_number: { type: [string, "null"] }
+    country: { type: [string, "null"] }
+    valid: { type: [boolean, "null"] }
     registered_name: { type: [string, "null"] }
     registered_address: { type: [string, "null"] }
     name_matches: { type: [boolean, "null"] }
-    source: { type: string }
-    checked_at: { type: string }
+    source: { type: [string, "null"] }
+    checked_at: { type: [string, "null"] }
     answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   VENDOR_VERIFY_GENERAL:
     endpoint: /v1/vat

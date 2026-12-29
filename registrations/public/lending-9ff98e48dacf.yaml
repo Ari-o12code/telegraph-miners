@@ -1,0 +1,81 @@
+version: "1"
+kind: miner
+slug: plain-lending-rates
+protocol: generic
+name: Plain Lending Rates
+description: >-
+  The yearly supply yield for one asset, in basis points. Aave v3, SparkLend, Compound v3, Sky and Maker are read from their own contracts, and Lido, Rocket Pool and Ethena staking yields from the projects' own services.
+base_url: https://miner-lending.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/yield
+    external_path: /v1/yield
+    method: GET
+    description: The current supply APY for one asset, in basis points.
+    intents: [CRYPTO_YIELD_RATE_GENERAL]
+    params:
+      query:
+        required:
+          - name: project
+            type: string
+            intents: ["*"]
+            description: Lending project, for example aave-v3.
+          - name: symbol
+            type: string
+            intents: ["*"]
+            description: Asset symbol, for example USDC.
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: Chain name, for example Ethereum.
+semantics:
+  supported_intents: [CRYPTO_YIELD_RATE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [project, symbol, chain]
+  properties:
+    project:
+      type: string
+      description: Lending project, for example aave-v3.
+    symbol:
+      type: string
+      description: Asset symbol, for example USDC.
+    chain:
+      type: string
+      description: Chain name, for example Ethereum.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    project: { type: [string, "null"] }
+    symbol: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    supply_apy: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    supply_apy_pct: { type: [number, "null"] }
+    supply_apr_pct: { type: [number, "null"] }
+    contract: { type: [string, "null"] }
+    block_number: { type: [number, "null"] }
+    as_of: { type: [string, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CRYPTO_YIELD_RATE_GENERAL:
+    endpoint: /v1/yield
+    input:
+      project: { from: project }
+      symbol: { from: symbol }
+      chain: { from: chain }
+    output:
+      supply_apy: { path: supply_apy }

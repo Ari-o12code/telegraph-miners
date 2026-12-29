@@ -12,9 +12,9 @@ const bank = { "api.worldbank.org": () => json([{ page: 1, total: 4, lastupdated
 const ask = (indicator, country, year) => readIndicator({ indicator, country, year }, fresh, NOW);
 
 test("maps words to one yearly series", () => {
-  const cases = { "unemployment rate": "SL.UEM.TOTL.ZS", "Unemployment, total (% of total labor force)": "SL.UEM.TOTL.ZS", "jobless rate": "SL.UEM.TOTL.ZS", "youth unemployment": "SL.UEM.1524.ZS", "CPI inflation": "FP.CPI.TOTL.ZG", "real GDP growth": "NY.GDP.MKTP.KD.ZG" };
+  const cases = { "unemployment rate": "SL.UEM.TOTL.ZS", "Unemployment, total (% of total labor force)": "SL.UEM.TOTL.ZS", "jobless rate": "SL.UEM.TOTL.ZS", "female unemployment": "SL.UEM.TOTL.FE.ZS", "monthly unemployment rate": "SL.UEM.TOTL.ZS", "youth unemployment": "SL.UEM.1524.ZS", "CPI inflation": "FP.CPI.TOTL.ZG", "real GDP growth": "NY.GDP.MKTP.KD.ZG" };
   for (const [text, id] of Object.entries(cases)) assert.equal(parseIndicator(text).id, id, text);
-  for (const text of ["employment rate", "female unemployment", "core inflation", "GDP per capita growth", "unemployment and inflation", "monthly unemployment rate", "population"]) assert.throws(() => parseIndicator(text), { status: 422 }, text);
+  for (const text of ["employment rate", "core inflation", "GDP per capita growth", "unemployment and inflation", "population"]) assert.throws(() => parseIndicator(text), { status: 422 }, text);
 });
 
 test("reads countries by name or code, and refuses the rest", () => {

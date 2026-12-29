@@ -1,16 +1,17 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { isIpv4, isPublicAddress, parseName } from "../domain/names.js";
-import { blockedName, blocklistDe, dshield, inBlock, knownMalware, loadFeodo, loadOpenPhish, loadSpamhaus } from "./lists.js";
+import { blockedName, exploited, blocklistDe, dshield, inBlock, knownMalware, loadFeodo, loadOpenPhish, loadSpamhaus } from "./lists.js";
 
 const HOUR = 3_600_000;
 const HASH = /^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64})$/;
+const CVE = /^CVE-\d{4}-\d{4,7}$/i;
 const HASH_KIND = { 32: "MD5", 40: "SHA-1", 64: "SHA-256" };
 
 // Reports often write addresses as hxxp://bad[.]example so nobody clicks them.
 export const refang = (text) => text.trim().replace(/^h(?:xx|tt)p(s?)(?::|\[:\])\/\//i, "http$1://").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\[:\]/g, ":");
 
 export function parseUrl(text) {
-  const plain = refang(text);
+  const plain = refang(pick(text, [INSIDE[2], INSIDE[3], INSIDE[4]]));
   let url;
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(plain) ? plain : `https://${plain}`);
@@ -24,14 +25,21 @@ export function parseUrl(text) {
   return url;
 }
 
-export function parseIndicator(text) {
+// The one indicator in a sentence.
+const INSIDE = [/\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b/i, /\bCVE-\d{4}-\d{4,7}\b/i, /\bh(?:tt|xx)ps?:\/\/[^\s"'<>]+/i, /(?<![\d.])(?:\d{1,3}(?:\.|\[\.\])){3}\d{1,3}(?![\d.])/, /(?<![\w@.-])(?:[a-z0-9-]+(?:\.|\[\.\]))+[a-z]{2,}(?![\w-])/i];
+export const pick = (text, patterns = INSIDE) => (/\s/.test(text.trim()) ? patterns.map((pattern) => text.match(pattern)?.[0]).find(Boolean)?.replace(/[.,;?!)]+$/, "") ?? text : text);
+
+export function parseIndicator(raw) {
+  const text = pick(raw);
+  if (CVE.test(text.trim())) return { kind: "cve", value: text.trim().toUpperCase() };
   const plain = refang(text).replace(/^(?:md5|sha-?1|sha-?256|hash|ip|domain|url)\s*[:=]\s*/i, "");
   const hash = plain.toLowerCase();
   if (HASH.test(hash)) return { kind: "hash", value: hash };
   if (isIpv4(plain)) return { kind: "ip", value: plain };
   if (/^[0-9a-f:]+$/i.test(plain) && plain.split(":").length > 2) throw notCovered("I check IPv4 addresses, not IPv6.");
   if (/^https?:\/\//i.test(plain) || plain.includes("/")) return { kind: "url", value: parseUrl(plain) };
-  if (/^[^@\s]+@[^@\s]+$/.test(plain) || !plain.includes(".")) throw badInput("Send an IPv4 address, a domain, a web address or a file hash.");
+  if (/^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(plain)) return { kind: "domain", value: parseName(plain, "indicator") };
+  if (!plain.includes(".")) throw badInput("Send an IPv4 address, a domain, a web address or a file hash.");
   return { kind: "domain", value: parseName(plain, "indicator") };
 }
 
@@ -85,9 +93,21 @@ export async function checkHash({ indicator }) {
   };
 }
 
+// For a vulnerability, "malicious" means that attackers are known to use it.
+async function checkCve(id) {
+  const { used, since, exploitation } = await exploited(id);
+  return {
+    indicator: id, type: "cve", malicious: used, listed_by: since ? ["CISA Known Exploited Vulnerabilities"] : [], checked: ["CISA data in the CVE Program's record"], exploitation, checked_at: stamp(),
+    answer: used
+      ? `Yes. ${id} is exploited in real attacks${since ? `: CISA added it to its Known Exploited Vulnerabilities catalog on ${since}` : ", by CISA's assessment"}.`
+      : `No. CISA's data in the CVE Program's record shows no known exploitation of ${id}${exploitation === "poc" ? ", though a public proof of concept exists" : ""}. That is not proof that nobody uses it.`,
+  };
+}
+
 export async function checkIndicator({ indicator }, keep, now = Date.now()) {
   const target = parseIndicator(indicator);
   if (target.kind === "hash") return checkHash({ indicator });
+  if (target.kind === "cve") return checkCve(target.value);
   const value = target.kind === "url" ? target.value.href : target.value;
   if (target.kind === "ip" && !isPublicAddress(target.value)) throw notCovered(`${target.value} is a private or reserved address, so no public list covers it.`);
   const host = target.kind === "url" ? target.value.hostname : target.value;

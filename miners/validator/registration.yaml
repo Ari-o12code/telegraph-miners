@@ -42,15 +42,17 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    validator_index: { type: number }
-    effective_balance: { type: number }
-    unit: { type: string }
-    effective_balance_eth: { type: number }
-    balance: { type: number }
-    status: { type: string }
-    slashed: { type: boolean }
-    source: { type: string }
+    validator_index: { type: [number, "null"] }
+    effective_balance: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    effective_balance_eth: { type: [number, "null"] }
+    balance: { type: [number, "null"] }
+    status: { type: [string, "null"] }
+    slashed: { type: [boolean, "null"] }
+    source: { type: [string, "null"] }
     answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
     endpoint: /v1/validator

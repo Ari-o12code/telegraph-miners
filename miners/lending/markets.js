@@ -22,5 +22,6 @@ export const SAVINGS = {
 };
 // Assets beyond those the chain miner already knows.
 export const MORE = {
+  base: { EURC: "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42" },
   ethereum: { GHO: "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f", USDS: "0xdc035d45d973e3ec169d2276ddab16f1e407384f", WSTETH: "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0", CBBTC: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", USDE: "0x4c9edd5852cd905f086c759e8383e09bff1e68b3", WEETH: "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee" },
 };

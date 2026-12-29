@@ -5,7 +5,8 @@
   "workers_dev": true,
   "send_metrics": false,
   "preview_urls": false,
-  "observability": { "enabled": false },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": { "NOTE_CALLS": "yes" },
   "ratelimits": [
     { "name": "CALLER_LIMIT", "namespace_id": "4651", "simple": { "limit": 120, "period": 60 } },
     { "name": "TOTAL_LIMIT", "namespace_id": "4652", "simple": { "limit": 300, "period": 60 } }

@@ -19,9 +19,9 @@ export function hasGoodChecksum(address) {
   });
 }
 
-export function parseAddress(text, field) {
+export function parseAddress(text, field, strict = true) {
   if (!ADDRESS.test(text)) throw badInput(`${field} must be a 0x address with 40 hex digits.`);
-  if (!hasGoodChecksum(text)) throw badInput(`That ${field} fails its checksum, so it may be mistyped.`);
+  if (strict && !hasGoodChecksum(text)) throw badInput(`That ${field} fails its checksum, so it may be mistyped.`);
   return text.toLowerCase();
 }
 
@@ -42,5 +42,5 @@ async function resolveName(name) {
 export async function findWallet(text) {
   const wanted = text.trim();
   if (NAME.test(wanted.toLowerCase())) return { address: await resolveName(wanted.toLowerCase()), name: wanted.toLowerCase() };
-  return { address: parseAddress(wanted, "address"), name: null };
+  return { address: parseAddress(wanted, "address", false), name: null, mistyped: !hasGoodChecksum(wanted) };
 }

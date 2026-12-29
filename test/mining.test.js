@@ -48,7 +48,7 @@ test("won't use an answer about another block or without a reward", async () => 
 test("says when a block does not exist yet", async () => {
   mockFetch({ "mempool.space": () => new Response("", { status: 404 }) });
   const { status, body } = await call(service, get("/v1/hashprice?block_height=99999999"));
-  assert.deepEqual([status, body.code], [404, "not_found"]);
+  assert.deepEqual([status, body.code], [200, "not_found"]);
 });
 
 test("asks blockstream.info as well when mempool.space is slow", async () => {

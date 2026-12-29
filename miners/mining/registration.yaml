@@ -43,19 +43,21 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    hashprice_sats_per_ph_day: { type: number }
-    unit: { type: string }
-    hashprice_subsidy_only: { type: number }
-    block_height: { type: number }
-    block_hash: { type: string }
-    block_time: { type: string }
-    difficulty: { type: number }
-    hashrate_eh_s: { type: number }
-    reward_sats: { type: number }
-    subsidy_sats: { type: number }
-    fees_sats: { type: number }
-    source: { type: string }
+    hashprice_sats_per_ph_day: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    hashprice_subsidy_only: { type: [number, "null"] }
+    block_height: { type: [number, "null"] }
+    block_hash: { type: [string, "null"] }
+    block_time: { type: [string, "null"] }
+    difficulty: { type: [number, "null"] }
+    hashrate_eh_s: { type: [number, "null"] }
+    reward_sats: { type: [number, "null"] }
+    subsidy_sats: { type: [number, "null"] }
+    fees_sats: { type: [number, "null"] }
+    source: { type: [string, "null"] }
     answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   MINING_HASHPRICE_VERIFY_GENERAL:
     endpoint: /v1/hashprice

@@ -36,6 +36,11 @@ const NAMES = {
 
 export function parseChain(text) {
   const name = text.toLowerCase().replace(/^the /, "").replace(/ (?:network|blockchain|l2)$/, "").replace(/\s+/g, " ").trim();
+  if (!Object.hasOwn(NAMES, name)) {
+    const loose = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+    const inside = Object.keys(NAMES).filter((key) => !/^\d+$/.test(key) || /chain ?id|eip155/.test(loose)).sort((a, b) => b.length - a.length).find((key) => loose.includes(` ${key.replace(/-/g, " ")} `));
+    if (inside && ((NAMES[inside] === "sepolia" && !/ (?:base|arbitrum|optimism|op|polygon|unichain|linea|scroll) /.test(loose)) || !/sepolia|testnet|goerli|holesky|amoy|fuji|classic| pow |zkevm|nova/.test(loose))) return CHAINS[NAMES[inside]];
+  }
   if (!Object.hasOwn(NAMES, name)) throw notCovered(`I read ${Object.values(CHAINS).map((chain) => chain.name).join(", ")}, not ${text.slice(0, 40)}.`);
   return CHAINS[NAMES[name]];
 }

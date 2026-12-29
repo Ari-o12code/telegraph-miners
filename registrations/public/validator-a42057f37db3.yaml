@@ -1,0 +1,62 @@
+version: "1"
+kind: miner
+slug: plain-validator-record
+protocol: generic
+name: Plain Validator Record
+description: >-
+  An Ethereum validator's effective balance, status and whether it was slashed, from a beacon chain node at the latest finalized state.
+base_url: https://miner-validator.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/validator
+    external_path: /v1/validator
+    method: GET
+    description: The effective balance of one Ethereum validator, in gwei.
+    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: validator_index
+            type: string
+            intents: ["*"]
+            description: Validator index, for example 1000.
+semantics:
+  supported_intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [validator_index]
+  properties:
+    validator_index:
+      type: string
+      description: Validator index, for example 1000.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    validator_index: { type: [number, "null"] }
+    effective_balance: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    effective_balance_eth: { type: [number, "null"] }
+    balance: { type: [number, "null"] }
+    status: { type: [string, "null"] }
+    slashed: { type: [boolean, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
+    endpoint: /v1/validator
+    input:
+      validator_index: { from: validator_index }
+    output:
+      effective_balance: { path: effective_balance }

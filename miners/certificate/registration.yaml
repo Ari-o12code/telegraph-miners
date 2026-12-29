@@ -4,7 +4,7 @@ slug: plain-certificate-check
 protocol: generic
 name: Plain Certificate Check
 description: >-
-  Whether a public host's TLS certificate is valid and trusted right now, checked by a direct TLS connection to the host.
+  Whether a public host's TLS certificate is valid and trusted right now, checked by a direct TLS connection. For a host behind Cloudflare it reads the public certificate logs and says so.
 base_url: https://miner-certificate.plain-checks.workers.dev
 auth:
   type: none
@@ -42,10 +42,14 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    host: { type: string }
-    certificate_valid: { type: boolean }
-    reason: { type: string }
+    host: { type: [string, "null"] }
+    certificate_valid: { type: [boolean, "null"] }
+    reason: { type: [string, "null"] }
     answer: { type: string }
+    valid_until: { type: [string, "null"] }
+    issuer: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   SSL_VERIFICATION_CERT:
     endpoint: /v1/certificate

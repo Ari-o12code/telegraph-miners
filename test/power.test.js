@@ -75,6 +75,6 @@ test("averages a European hour and converts it to dollars", async () => {
 });
 
 test("answers over HTTP and refuses other markets", async () => {
-  const { status } = await call(service, get("/v1/price?node_or_zone=ERCOT%20North&interval_start=2026-12-28T18:00:00Z"));
-  assert.equal(status, 422);
+  const { body } = await call(service, get("/v1/price?node_or_zone=ERCOT%20North&interval_start=2026-12-28T18:00:00Z"));
+  assert.equal(body.code, "not_covered");
 });

@@ -7,30 +7,30 @@ Small services that answer single, checkable questions for the Telegraph network
 | `cve` | `/v1/cvss?cve_id=` | CVSS v3 base score of a CVE | NVD, CVE Program |
 | `domain` | `/v1/dns?name=&record_type=` | Whether a DNS record exists | Cloudflare DNS and Google Public DNS |
 | `domain` | `/v1/email?domain=&record_type=` | Whether a mail lookup succeeds, with SPF and DMARC | The same two resolvers |
-| `certificate` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection |
+| `certificate` | `/v1/certificate?host=` | Whether a TLS certificate is valid and trusted | A direct TLS connection, or the public certificate logs for hosts behind Cloudflare |
 | `rates` | `/v1/rate?rate=` | Published interest rates, today or for a past day, month or year | Federal Reserve, New York Fed, US Treasury, Freddie Mac, FRED, European Central Bank, Bank of England, Bank of Canada, BIS, World Bank |
 | `changes` | `/v1/patch?patch=` | Whether a change passed its build and tests | GitHub, GitLab, or the question's own text |
 | `changes` | `/v1/regression?change=` | Whether a change broke something that worked before | GitHub, GitLab, or the question's own text |
 | `review` | `/v1/review?target=` | Findings and a verdict for packages, code, a contract, a repository or a site | OSV.dev, deps.dev, Sourcify, OpenSSF Scorecard, response headers, a language model |
-| `economy` | `/v1/indicator?indicator=&country=&year=` | Unemployment, inflation and GDP growth by country and year | World Bank |
+| `economy` | `/v1/indicator?indicator=&country=&year=` | Unemployment, inflation and GDP growth by country and year, and monthly unemployment | World Bank, FRED |
 | `mining` | `/v1/hashprice?block_height=` | Bitcoin hashprice at a block | mempool.space, blockstream.info |
 | `company` | `/v1/company?company=&jurisdiction=` | Whether a company is active, with its register details | National registers of France, Norway, Finland and Czechia; GLEIF elsewhere |
 | `airports` | `/v1/disruption?route_or_flight=` | Whether a US airport, route or flight's airports, or a London rail line, is disrupted now | FAA, adsbdb, VRS standing data, Transport for London |
-| `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance | PublicNode, dRPC |
-| `chain` | `/v1/transaction?tx_hash=&chain=` | Whether a transaction confirmed | The same two nodes |
-| `chain` | `/v1/gas?chain=` | The current gas price | The same two nodes |
+| `chain` | `/v1/balance?address=&chain=&token=` | A wallet's coin or token balance, on Ethereum chains, Bitcoin or Solana | PublicNode, dRPC, mempool.space, blockstream.info |
+| `chain` | `/v1/transaction?tx_hash=&chain=` | Whether a transaction confirmed | The same sources |
+| `chain` | `/v1/gas?chain=` | The current gas price | The same sources |
 | `validator` | `/v1/validator?validator_index=` | An Ethereum validator's effective balance | A beacon node run by PublicNode |
 | `vat` | `/v1/vat?vendor=&vat_number=` | Whether an EU VAT number is valid, and who holds it | European Commission VIES |
 | `pools` | `/v1/liquidity?pool=&chain=` | Liquidity in a trading pool, by address or name | GeckoTerminal, DexScreener |
-| `lending` | `/v1/yield?project=&symbol=&chain=` | Supply APY on Aave, Spark, Compound, Sky or Maker | The protocols' contracts |
+| `lending` | `/v1/yield?project=&symbol=&chain=` | Supply APY on Aave, Spark, Compound, Sky or Maker, and staking yield on Lido, Rocket Pool or Ethena | The protocols' contracts, or their own services for staking |
 | `power` | `/v1/price?node_or_zone=&interval_start=` | Day-ahead power price for one hour | CAISO, NYISO, energy-charts.info |
 | `sensors` | `/v1/reading?sensor=&metric=` | Latest reading of a river gauge, tide station or ocean buoy | USGS, NOAA |
 | `threats` | `/v1/url?url=` | Whether public threat lists flag a web address | Cloudflare DNS filter, OpenPhish |
-| `threats` | `/v1/indicator?indicator=` | The same for an IP address, domain or file hash | SANS ISC, Spamhaus, Feodo Tracker, blocklist.de |
+| `threats` | `/v1/indicator?indicator=` | The same for an IP address, domain or file hash, and whether a CVE is exploited | SANS ISC, Spamhaus, Feodo Tracker, blocklist.de, CISA data in CVE records |
 | `threats` | `/v1/hash?indicator=` | Whether a file hash is known malware | Team Cymru |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 
-Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. `rates`, `changes` and `review` give an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
+Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 
 `changes` and `review` use a language model, gpt-oss-120b on Workers AI, when a question holds text, logs or code that no public record settles. The reply names its source.
 
@@ -75,22 +75,22 @@ The network reads each registration file from a public address. `npm run files -
 - The certificate check resolves the host first and refuses private and reserved addresses.
 - Each caller is limited to 120 requests a minute, and each miner to 300, per Cloudflare location. The limits are approximate.
 - `changes` checks that a repository is public on every lookup, so it never describes a private one.
-- Questions are never logged or stored. `rates`, `changes` and `review` log the path, status, refusal code and input lengths of each call. Error messages never include internal details.
+- Questions are never logged or stored. Every miner but `cve` and `domain` logs the path, status, refusal code, input lengths and broad kind of each call. Error messages never include internal details.
 - Text sent to the language model is treated as material to judge. Its reply is checked against fixed values and stripped of markup.
 
 ## Limits
 
-- `certificate` can't check certificates for hosts on Cloudflare's own network, because Workers can't open direct connections to it. It says it can't tell.
+- `certificate` can't open a direct connection to hosts behind Cloudflare. For those it reads the public certificate logs and says so.
 - `rates` gives no forecasts. Coverage outside the US is central bank rates, euro area and World Bank series. For a past day, the prime and discount rates come from the Fed's weekly averages, so it can't answer for a week in which they changed.
 - `changes` reads the results GitHub or GitLab recorded. When there are none, a language model judges the text in the question. It does not run any code itself.
 - `review` reads a contract only when its source is verified on Sourcify. Its reading of code is a language model's opinion, not an audit. A clean result is not proof of safety. For a site, it reads the home page's headers and tests nothing else.
-- `economy` gives yearly figures only, usually a year or more behind.
+- `economy` gives yearly figures, usually a year or more behind, and monthly unemployment for 25 countries.
 - `company` reads the national register in four countries. Elsewhere it covers companies that hold a Legal Entity Identifier. When it finds none, it says that this is no proof the company is unregistered.
 - `airports` shows airport-wide delays. For a flight it finds the usual route and checks both airports, but it can't see that flight's own delay.
 - `chain` reads the chains listed in `miners/chain/chains.js`. It knows common tokens by symbol and any other by its contract address.
 - `vat` depends on each country's register, and some are down at times. Germany and Spain don't share the holder's name.
 - `pools` picks the deepest pool when several fit a name. It refuses when two different tokens share that name.
-- `lending` leaves out reward tokens.
+- `lending` leaves out reward tokens. On Bitcoin and Solana, `chain` reads the native coin only.
 - `power` covers California nodes, New York zones and most European bidding zones. European prices are converted from euros at the European Central Bank's daily rate.
 - `sensors` needs a station number. Readings are provisional.
 - `threats` reports what public lists say. An address on no list is not proven safe.

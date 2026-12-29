@@ -13,6 +13,8 @@ export default createService({
     sources: ["GLEIF, Global LEI Index", "Annuaire des Entreprises (France)", "Brønnøysund Register Centre (Norway)", "Finnish Patent and Registration Office", "ARES (Czechia)"],
     notice: "In France, Norway, Finland and Czechia it reads the national register. Elsewhere it covers companies that hold a Legal Entity Identifier. No register endorses this service.",
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/company": {
       params: { company: { required: true }, jurisdiction: { required: true } },

@@ -12,7 +12,7 @@ Judge only from the facts given: test results before and after, logs, metrics, c
 Fields: "verdict": "fail" when a regression is found, "pass" when none is, or "inconclusive". "failing_tests": names of what regressed, or []. "reason": one or two plain sentences with the deciding facts and numbers.`;
 
 const PATCH = `You decide whether a code patch passes: whether its build, tests or stated goal succeed.
-- If the text gives build, CI or test results, those decide. Any failed required check, non-zero exit code or failed test means failure. Cancelled, skipped, pending and timed-out runs are not passes.
+- If the text gives build, CI or test results, those decide. One quoted line is enough: a compiler error means the build failed, and "exited with code 1" means failure. Any failed required check, non-zero exit code or failed test means failure. Cancelled, skipped, pending and timed-out runs are not passes.
 - If the text gives a diff or code and no results, read it closely: does it apply, parse and do what is asked without breaking something? Say it was read and not run.
 - When the facts can't settle it, use "unknown". Never invent results, commits or links.
 Fields: "conclusion": one of "success", "failure", "cancelled", "skipped", "neutral", "timed_out", "pending", "unknown". "failing_checks": names of what failed, or []. "reason": one or two plain sentences with the deciding facts.`;
@@ -43,3 +43,7 @@ export function judgePatch(ai, text, lookup) {
     };
   });
 }
+
+// The change exists, or was looked for, and nothing recorded or written can settle it.
+export const openRegression = (reason) => ({ regression_found: null, verdict: "inconclusive", failing_tests: [], commit: "not given", summary: reason, answer: `Can't tell. ${reason}` });
+export const openPatch = (reason) => ({ passed: null, conclusion: "neutral", commit: "not given", pipeline: "none found", failing_checks: [], answer: `Can't tell. ${reason}` });

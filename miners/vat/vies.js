@@ -1,6 +1,6 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { countryName, findCountry } from "../../lib/countries.js";
-import { fetchJson } from "../../lib/upstream.js";
+import { fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HOST = "ec.europa.eu";
 // Each country's published number format, after the two-letter prefix.
@@ -15,7 +15,20 @@ export function parseVat(text) {
   const joined = text.toUpperCase().replace(/^(?:VAT|TVA|IVA|BTW|UST-?IDNR|MWST)?\s*(?:REG(?:ISTRATION)?)?\s*(?:ID|NO|NUMBER|NR)?\.?\s*[:#]?\s*(?=[A-Z0-9])/, "").replace(/[\s.\-/]/g, "");
   let code = joined.slice(0, 2);
   if (code === "GR") code = "EL";
-  if (Object.hasOwn(FORMATS, code)) return { code, number: joined.slice(2) };
+  if (Object.hasOwn(FORMATS, code) && (FORMATS[code].test(joined.slice(2)) || !/\s\S*\s\S*\s\S*\s/.test(text))) return { code, number: joined.slice(2) };
+  // In a sentence, take the one number that fits its country's format.
+  for (const [, prefix, rest] of text.toUpperCase().matchAll(/\b(?=([A-Z]{2})[\s.-]?([A-Z0-9+*][A-Z0-9+*.\- ]{1,18}))/g)) {
+    const inside = prefix === "GR" ? "EL" : prefix;
+    const parts = rest.split(/\s+/);
+    for (let size = parts.length; size > 0; size -= 1) {
+      const number = parts.slice(0, size).join("").replace(/[.-]/g, "");
+      if (Object.hasOwn(FORMATS, inside) && /\d/.test(number) && FORMATS[inside].test(number)) return { code: inside, number };
+    }
+  }
+  if (!/^[A-Z]{2}/.test(joined)) {
+    const fits = Object.keys(FORMATS).filter((name) => FORMATS[name].test(joined));
+    if (fits.length === 1) return { code: fits[0], number: joined };
+  }
   if (/^[A-Z]{2}/.test(joined) && findCountry(joined.slice(0, 2))) throw notCovered(`I check EU and Northern Ireland VAT numbers, not ones from ${countryName(findCountry(joined.slice(0, 2)))}.`);
   throw badInput("Start the VAT number with its country code, for example IE6388047V.");
 }
@@ -33,6 +46,14 @@ export function sameName(asked, registered) {
 
 const shown = (text) => (typeof text === "string" && !/^[-\s]*$/.test(text) ? text.replace(/\s*\n\s*/g, ", ").replace(/^[.,\s]+/, "").replace(/\s+/g, " ").trim() : null);
 
+async function askVies(code, number) {
+  const { data } = await fetchJson(`https://${HOST}/taxation_customs/vies/rest-api/ms/${code}/vat/${number}`, { name: "The EU VAT service", hosts: [HOST], headers: { accept: "application/json" }, timeoutMs: 15_000, maxBytes: 20_000 });
+  // Only a clear verdict counts. The other codes mean the country's own register didn't answer.
+  const verdict = { VALID: true, INVALID: false, INVALID_INPUT: false }[data?.userError];
+  if (verdict === undefined || data.isValid !== verdict) throw unavailable(`${place(code)}'s VAT register is not answering right now, so I can't tell. Try again shortly.`);
+  return { data, verdict };
+}
+
 export async function checkVat({ vendor, vat_number }) {
   const { code, number } = parseVat(vat_number);
   const full = `${code}${number}`;
@@ -40,10 +61,7 @@ export async function checkVat({ vendor, vat_number }) {
   if (!FORMATS[code].test(number)) {
     return { ...result, valid: false, registered_name: null, registered_address: null, name_matches: null, source: "number format", checked_at: new Date().toISOString(), answer: `No. ${full.slice(0, 24)} is not a valid ${place(code)} VAT number: it doesn't have that country's format.` };
   }
-  const { data } = await fetchJson(`https://${HOST}/taxation_customs/vies/rest-api/ms/${code}/vat/${number}`, { name: "The EU VAT service", hosts: [HOST], headers: { accept: "application/json" }, timeoutMs: 15_000, maxBytes: 20_000 });
-  // Only a clear verdict counts. The other codes mean the country's own register didn't answer.
-  const verdict = { VALID: true, INVALID: false, INVALID_INPUT: false }[data?.userError];
-  if (verdict === undefined || data.isValid !== verdict) throw unavailable(`${place(code)}'s VAT register is not answering right now, so I can't tell. Try again shortly.`);
+  const { data, verdict } = await whenFree(() => askVies(code, number), [1500, 4000]);
   const name = verdict ? shown(data.name) : null;
   const matches = verdict ? sameName(vendor, name) : null;
   const holder = !verdict ? "" : name === null ? ` ${place(code)} doesn't share the holder's name.` : ` It is registered to ${name}${matches === false ? `, which doesn't look like ${vendor.slice(0, 80)}` : ""}.`;

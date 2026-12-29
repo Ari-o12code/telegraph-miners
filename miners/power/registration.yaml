@@ -49,15 +49,17 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    node_or_zone: { type: string }
-    market: { type: string }
-    interval_start: { type: string }
-    interval_end: { type: string }
-    lmp_usd_per_mwh: { type: number }
-    currency: { type: string }
+    node_or_zone: { type: [string, "null"] }
+    market: { type: [string, "null"] }
+    interval_start: { type: [string, "null"] }
+    interval_end: { type: [string, "null"] }
+    lmp_usd_per_mwh: { type: [number, "null"] }
+    currency: { type: [string, "null"] }
     price_eur_per_mwh: { type: [number, "null"] }
-    source: { type: string }
+    source: { type: [string, "null"] }
     answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   GRID_POWER_PRICE_GENERAL:
     endpoint: /v1/price

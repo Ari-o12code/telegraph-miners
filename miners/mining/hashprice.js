@@ -13,6 +13,9 @@ const HASH = /^[0-9a-f]{64}$/;
 
 export function parseHeight(text) {
   const digits = text.replace(/^(?:bitcoin )?(?:block )?(?:height )?#?/i, "").replace(/(?<=\d)[,_ ](?=\d{3})/g, "");
+  const inside = /^\d{1,8}$/.test(digits) || /\/|\.\./.test(text) ? null : [...text.replace(/(?<=\d)[,_](?=\d{3})/g, "").matchAll(/(?<![\d.-])\d{1,8}(?![\d.]*\d)/g)].map(([number]) => number);
+  const named = inside && (text.replace(/(?<=\d)[,_](?=\d{3})/g, "").match(/\b(?:block|height)\s*(?:height|number)?\s*#?(\d{1,8})\b/i)?.[1] ?? (inside.length === 1 ? inside[0] : null));
+  if (named) return Number(named);
   if (!/^\d{1,8}$/.test(digits)) throw badInput("block_height must be a whole number, for example 840000.");
   return Number(digits);
 }

@@ -10,9 +10,12 @@ export default createService({
     paths: ["/v1/validator?validator_index=1000"],
     sources: ["an Ethereum beacon node run by PublicNode"],
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/validator": {
-      params: { validator_index: { required: true, max: 40 } },
+      reads: "validator_index",
+      params: { validator_index: { required: true, max: 200 } },
       handle: (params) => cache.get(params.validator_index.toLowerCase(), 300_000, () => validatorBalance(params)),
     },
   },

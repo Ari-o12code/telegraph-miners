@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-sensor-readings
+protocol: generic
+name: Plain Sensor Readings
+description: >-
+  The latest reading from a public river gauge, tide station or ocean buoy, with its unit and time, from USGS and NOAA.
+base_url: https://miner-sensors.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/reading
+    external_path: /v1/reading
+    method: GET
+    description: The latest reading of one quantity at one station.
+    intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: sensor
+            type: string
+            intents: ["*"]
+            description: >-
+              Station number: a USGS gauge, NOAA tide station or NDBC buoy, for example 46042.
+          - name: metric
+            type: string
+            intents: ["*"]
+            description: Quantity to read, for example water temperature.
+semantics:
+  supported_intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [sensor, metric]
+  properties:
+    sensor:
+      type: string
+      description: "Station number: a USGS gauge, NOAA tide station or NDBC buoy, for example 46042."
+    metric:
+      type: string
+      description: Quantity to read, for example water temperature.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    sensor: { type: [string, "null"] }
+    network: { type: [string, "null"] }
+    site: { type: [string, "null"] }
+    metric: { type: [string, "null"] }
+    value: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    observed_at: { type: [string, "null"] }
+    provisional: { type: [boolean, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SENSOR_TELEMETRY_VERIFY_GENERAL:
+    endpoint: /v1/reading
+    input:
+      sensor: { from: sensor }
+      metric: { from: metric }
+    output:
+      value: { path: value }
+      unit: { path: unit }
+      observed_at: { path: observed_at }

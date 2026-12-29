@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { afterEach, mock, test } from "node:test";
+import { createService } from "../lib/service.js";
+import chain from "../miners/chain/index.js";
+import { parseChain } from "../miners/chain/chains.js";
+import { parseCurrency } from "../miners/currency/fx.js";
+import { parseMonth, readIndicator } from "../miners/economy/indicator.js";
+import lending from "../miners/lending/index.js";
+import { parseHeight } from "../miners/mining/hashprice.js";
+import { quoteMore } from "../miners/rates/more.js";
+import { exploited } from "../miners/threats/lists.js";
+import { parseVat } from "../miners/vat/vies.js";
+import { fromLogs } from "../miners/certificate/logs.js";
+import { call, get, json, mockFetch, openLimits } from "./helpers.js";
+
+afterEach(() => mock.restoreAll());
+const NOW = Date.parse("2026-12-29T00:00:00Z");
+const text = (body) => new Response(body);
+
+test("reads inputs written as sentences", () => {
+  for (const [input, code] of [["What is 1 USD in EUR right now?", "EUR"], ["EUR/USD", "EUR"], ["how many Swedish kronor for one US dollar", "SEK"], ["usd to cad exchange rate", "CAD"]]) assert.equal(parseCurrency(input), code, input);
+  for (const input of ["EUR and GBP per USD", "how much is a dollar"]) assert.throws(() => parseCurrency(input), { status: 400 }, input);
+  for (const input of ["hashprice at block 840,000", "What was it at height 840000 in sats?"]) assert.equal(parseHeight(input), 840000, input);
+  for (const [input, code, number] of [["Is FR 27 552 032 534 a valid VAT number for Danone?", "FR", "27552032534"], ["VAT number: DE 811 569 869", "DE", "811569869"], ["6388047V", "IE", "6388047V"]]) assert.deepEqual(parseVat(input), { code, number }, input);
+  for (const [input, name] of [["ethereum-mainnet", "Ethereum"], ["Base (chain id 8453)", "Base"], ["Arbitrum One mainnet", "Arbitrum One"]]) assert.equal(parseChain(input).name, name, input);
+  for (const input of ["base sepolia testnet", "ethereum classic", "polygon zkevm"]) assert.throws(() => parseChain(input), { status: 422 }, input);
+  assert.deepEqual([parseMonth("November 2026"), parseMonth("2026-11"), parseMonth("2026")], ["2026-11", "2026-11", null]);
+});
+
+test("reads Bitcoin and Solana", async () => {
+  const id = "4a".repeat(32);
+  mockFetch({
+    "mempool.space": () => json({}, 503),
+    "blockstream.info": (url) => json(url.pathname.includes("/address/") ? { chain_stats: { funded_txo_sum: 250000000, spent_txo_sum: 100000000 } } : { txid: id, status: { confirmed: true, block_height: 5 }, fee: 9, vout: [{ value: 100000000 }] }),
+    "solana-rpc.publicnode.com": () => json({ result: { context: { slot: 7 }, value: 1500000000 } }),
+  });
+  const ask = async (path) => (await call(chain, get(path))).body;
+  assert.deepEqual([(await ask("/v1/balance?chain=bitcoin&address=34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo")).balance, (await ask("/v1/balance?chain=Solana&address=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM")).balance], [1.5, 1.5]);
+  assert.deepEqual([(await ask(`/v1/transaction?chain=BTC&tx_hash=${id}`)).status, (await ask(`/v1/transaction?chain=BTC&tx_hash=${id}`)).block_number], ["confirmed", 5]);
+  assert.equal((await ask("/v1/balance?chain=bitcoin&address=0x1234")).code, "bad_input");
+});
+
+test("a Bitcoin transaction is missing only when both explorers say so", async () => {
+  mockFetch({ "mempool.space": () => json({}, 404), "blockstream.info": () => json({}, 404) });
+  assert.equal((await call(chain, get(`/v1/transaction?chain=bitcoin&tx_hash=${"ab".repeat(32)}`))).body.status, "not_found");
+  mock.restoreAll();
+  mockFetch({ "mempool.space": () => json({}, 404), "blockstream.info": () => json({}, 429) });
+  assert.equal((await call(chain, get(`/v1/transaction?chain=bitcoin&tx_hash=${"cd".repeat(32)}`))).status, 503);
+});
+
+test("reads staking yields from the projects themselves", async () => {
+  mockFetch({ "eth-api.lido.fi": () => json({ data: { timeUnix: 1798460531, apr: 2.287 } }), "ethena.fi": () => json({ stakingYield: { lastUpdated: "23 Dec 26", value: 4.8 } }) });
+  const ask = async (project, symbol) => (await call(lending, get(`/v1/yield?project=${project}&symbol=${symbol}&chain=Ethereum`))).body;
+  assert.deepEqual([(await ask("lido", "stETH")).supply_apy, (await ask("ethena-usde", "sUSDe")).supply_apy], [231.33, 480]);
+  assert.equal((await ask("lido", "USDC")).code, "not_covered");
+});
+
+test("reads monthly unemployment, and the yearly figure when there is none", async () => {
+  mockFetch({ "fred.stlouisfed.org": (url) => (url.searchParams.get("id") === "UNRATE" ? text("observation_date,UNRATE\n2026-10-01,4.1\n2026-11-01,4.0\n") : json({}, 503)), "api.worldbank.org": () => json([{ lastupdated: "2026-10-01" }, [{ indicator: { id: "SL.UEM.TOTL.ZS" }, value: 3.4, date: "2025" }]]) });
+  const direct = (key, load) => load();
+  assert.deepEqual([(await readIndicator({ indicator: "unemployment rate", country: "US" }, direct, NOW)).month, (await readIndicator({ indicator: "unemployment rate", country: "DE" }, direct, NOW)).year], ["2026-11", 2025]);
+});
+
+test("stands in for a rate source that is down", async () => {
+  mockFetch({ "data-api.ecb.europa.eu": () => json({}, 500), "api.db.nomics.world": () => json({ series: { docs: [{ period: ["2026-10", "2026-11"], value: [2.6, 2.7875] }] } }) });
+  const got = await quoteMore({ title: "3-month Euribor", from: "ecb", id: "FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA" }, {}, NOW);
+  assert.deepEqual([got.rate_pct, got.as_of, got.source], [2.7875, "2026-11", "European Central Bank, through DBnomics"]);
+});
+
+test("tells an exploited vulnerability from one that isn't", async () => {
+  const record = (metrics) => json({ cveMetadata: { state: "PUBLISHED" }, containers: { adp: [{ metrics }] } });
+  mockFetch({ "cveawg.mitre.org": (url) => (url.pathname.endsWith("1111") ? record([{ other: { type: "kev", content: { dateAdded: "2021-12-10" } } }]) : record([{ other: { type: "ssvc", content: { options: [{ Exploitation: "poc" }] } } }])) });
+  assert.deepEqual([(await exploited("CVE-2021-1111")).used, (await exploited("CVE-2021-2222")).used], [true, false]);
+});
+
+test("reads the certificate logs only for a host behind Cloudflare", async () => {
+  const dns = (address) => (url) => json({ Status: 0, Answer: [{ name: url.searchParams.get("name"), type: 1, data: address }] });
+  const logs = [{ not_before: "2026-10-01T00:00:00Z", not_after: "2027-01-09T00:00:00Z", revoked: false, issuer: { friendly_name: "Let's Encrypt" } }];
+  const world = (address, found) => mockFetch({ "cloudflare-dns.com": dns(address), "dns.google": dns(address), "a.test": () => new Response(null, { status: 200 }), "api.certspotter.com": () => json(found) });
+  world("104.16.1.1", logs);
+  assert.deepEqual([(await fromLogs("a.test", NOW)).certificate_valid, (await fromLogs("a.test", NOW)).valid_until], [true, "2027-01-09"]);
+  assert.equal(await fromLogs("a.test", NOW + 400 * 86_400_000), null);
+  mock.restoreAll();
+  world("104.16.1.1", [{ ...logs[0], revoked: true }]);
+  assert.equal(await fromLogs("a.test", NOW), null);
+  mock.restoreAll();
+  world("203.0.114.1", logs);
+  assert.equal(await fromLogs("a.test", NOW), null);
+});
+
+test("notes the kind of a call and never its words", async () => {
+  const lines = [];
+  mock.method(console, "log", (line) => lines.push(line));
+  const service = createService({ about: { service: "x", sources: [] }, tellsRefusals: true, kinds: { digits: /\d/ }, routes: { "/a": { reads: "x", params: { x: { required: true } }, handle: ({ x }) => ({ answer: x }) } } });
+  const { body } = await call(service, get("/a?question=private%20words%2042"), { ...openLimits, NOTE_CALLS: "yes" });
+  assert.equal(body.answer, "private words 42");
+  assert.equal(lines.length, 1);
+  assert.doesNotMatch(lines[0], /private|42/);
+  assert.deepEqual(JSON.parse(lines[0]).kinds, ["digits"]);
+});

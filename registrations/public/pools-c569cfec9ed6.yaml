@@ -1,0 +1,69 @@
+version: "1"
+kind: miner
+slug: plain-pool-liquidity
+protocol: generic
+name: Plain Pool Liquidity
+description: >-
+  The dollar liquidity in a trading pool, by address or by name, on Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Smart Chain, Avalanche, Gnosis and Solana.
+base_url: https://miner-pools.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/liquidity
+    external_path: /v1/liquidity
+    method: GET
+    description: The liquidity in one trading pool now, in US dollars.
+    intents: [LIQUIDITY_DEPTH_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: pool
+            type: string
+            intents: ["*"]
+            description: Pool address, or its tokens and fee, for example USDC/WETH 0.05%.
+          - name: chain
+            type: string
+            intents: ["*"]
+            description: Chain name, for example Ethereum.
+semantics:
+  supported_intents: [LIQUIDITY_DEPTH_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [pool, chain]
+  properties:
+    pool:
+      type: string
+      description: Pool address, or its tokens and fee, for example USDC/WETH 0.05%.
+    chain:
+      type: string
+      description: Chain name, for example Ethereum.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    pool: { type: [string, "null"] }
+    name: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    venue: { type: [string, "null"] }
+    liquidity_usd: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    as_of: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  LIQUIDITY_DEPTH_VERIFY_GENERAL:
+    endpoint: /v1/liquidity
+    input:
+      pool: { from: pool }
+      chain: { from: chain }
+    output:
+      liquidity_usd: { path: liquidity_usd }

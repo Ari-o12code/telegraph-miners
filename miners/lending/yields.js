@@ -2,6 +2,7 @@ import { notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { CHAINS, parseChain } from "../chain/chains.js";
 import { readSymbol, sameSymbol } from "../chain/reads.js";
 import { LATEST, read, readBlock } from "../chain/rpc.js";
+import { findOther, otherYield } from "./others.js";
 import { AAVE, COMPOUND, COMPOUND_BASE, MORE, SAVINGS } from "./markets.js";
 
 const YEAR = 31_536_000;
@@ -14,7 +15,9 @@ const PROJECTS = {
 const TITLES = { "aave-v3": "Aave v3", spark: "SparkLend", "compound-v3": "Compound v3", sky: "the Sky savings rate", makerdao: "the Dai savings rate" };
 
 export function parseProject(text) {
-  const name = text.toLowerCase().replace(/\s+/g, " ").replace(/ (?:finance|protocol)$/, "").trim();
+  const plain = text.toLowerCase().replace(/\s+/g, " ").replace(/ (?:finance|protocol)$/, "").trim();
+  const loose = plain.replace(/[-_]+/g, " ").replace(/\bversion |\bv(?=\d)/g, "v").replace(/\(.*\)/, "").trim();
+  const name = Object.hasOwn(PROJECTS, plain) ? plain : loose;
   if (!Object.hasOwn(PROJECTS, name)) throw notCovered(`I read lending rates from ${Object.values(TITLES).join(", ")}, not ${text.slice(0, 40)}.`);
   return PROJECTS[name];
 }
@@ -64,6 +67,8 @@ async function savings(project, key, chain, asset) {
 }
 
 export async function supplyYield({ project: rawProject, symbol, chain: rawChain }) {
+  const other = findOther(rawProject);
+  if (other) return otherYield(other, { symbol, chain: rawChain });
   const project = parseProject(rawProject);
   const chain = parseChain(rawChain);
   const key = Object.keys(CHAINS).find((name) => CHAINS[name] === chain);

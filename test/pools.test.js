@@ -65,6 +65,6 @@ test("refuses unreadable figures and bad addresses", async () => {
   mockFetch({ "api.geckoterminal.com": () => json({ data: pool(1, "A / B", null) }), "api.dexscreener.com": () => json({ pairs: null }) });
   await assert.rejects(readPool({ pool: at(1), chain: "eth" }), { status: 503 });
   await assert.rejects(readPool({ pool: "0x1234", chain: "eth" }), { status: 400 });
-  const { status } = await call(service, get(`/v1/liquidity?pool=${at(1)}&chain=nowhere`));
-  assert.equal(status, 422);
+  const { body } = await call(service, get(`/v1/liquidity?pool=${at(1)}&chain=nowhere`));
+  assert.equal(body.code, "not_covered");
 });

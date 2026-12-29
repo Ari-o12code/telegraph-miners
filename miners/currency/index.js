@@ -11,9 +11,12 @@ export default createService({
     paths: ["/v1/fx?currency=EUR"],
     sources: ["Coinbase", "European Central Bank, through Frankfurter"],
   },
+  tellsRefusals: true,
+  kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/fx": {
-      params: { currency: { required: true, max: 40 } },
+      reads: "currency",
+      params: { currency: { required: true, max: 200 } },
       handle: (params) => rateNow(params, cached),
     },
   },

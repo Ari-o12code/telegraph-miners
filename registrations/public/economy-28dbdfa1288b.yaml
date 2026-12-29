@@ -1,0 +1,84 @@
+version: "1"
+kind: miner
+slug: plain-economy-figures
+protocol: generic
+name: Plain Economy Figures
+description: >-
+  Economic figures by country, in percent, for a stated year or month or the latest one. Covers unemployment (total, youth, female and male), consumer price inflation and real GDP growth from the World Bank, with monthly unemployment for 25 countries from FRED.
+base_url: https://miner-economy.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/indicator
+    external_path: /v1/indicator
+    method: GET
+    description: One yearly World Bank figure for a country or region, in percent, for a year or the latest one published.
+    intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+    params:
+      query:
+        required:
+          - name: indicator
+            type: string
+            intents: ["*"]
+            description: >-
+              Which figure, in words, for example "unemployment rate".
+          - name: country
+            type: string
+            intents: ["*"]
+            description: >-
+              Country name or its two or three-letter ISO code, for example "Nigeria" or
+              "NGA".
+        optional:
+          - name: year
+            type: string
+            intents: ["*"]
+            description: >-
+              Year, such as 2024, or a month, such as 2026-11. Leave it out for the latest figure.
+semantics:
+  supported_intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [indicator, country]
+  properties:
+    indicator:
+      type: string
+      description: Which figure, in words, for example "unemployment rate".
+    country:
+      type: string
+      description: Country name or its two or three-letter ISO code, for example "Nigeria" or "NGA".
+    year:
+      type: string
+      description: Year, such as 2024, or a month, such as 2026-11. Leave it out for the latest figure.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    rate_pct: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    indicator: { type: [string, "null"] }
+    country: { type: [string, "null"] }
+    country_code: { type: [string, "null"] }
+    year: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    source_updated: { type: [string, "null"] }
+    answer: { type: string }
+    month: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  MACRO_ECONOMIC_INDICATOR_GENERAL:
+    endpoint: /v1/indicator
+    input:
+      indicator: { from: indicator }
+      country: { from: country }
+      year: { from: year }
+    output:
+      rate_pct: { path: rate_pct, unit: percent }

@@ -50,16 +50,18 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    sensor: { type: string }
-    network: { type: string }
+    sensor: { type: [string, "null"] }
+    network: { type: [string, "null"] }
     site: { type: [string, "null"] }
-    metric: { type: string }
-    value: { type: number }
-    unit: { type: string }
-    observed_at: { type: string }
-    provisional: { type: boolean }
-    source: { type: string }
+    metric: { type: [string, "null"] }
+    value: { type: [number, "null"] }
+    unit: { type: [string, "null"] }
+    observed_at: { type: [string, "null"] }
+    provisional: { type: [boolean, "null"] }
+    source: { type: [string, "null"] }
     answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   SENSOR_TELEMETRY_VERIFY_GENERAL:
     endpoint: /v1/reading

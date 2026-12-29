@@ -153,8 +153,16 @@ async function lookUpLei({ company, place, asked }) {
     const found = await search({ [`filter[${filter}]`]: name, "filter[entity.legalAddress.country]": place.country });
     const record = choose(found.filter(({ entity }) => inPlace(place, entity)), asked);
     if (record) return describe(record);
-    elsewhere ??= found.find(({ entity }) => normalName(entity.legalName.name) === normalName(asked)) ?? null;
+    const same = found.filter(({ entity }) => normalName(entity.legalName.name) === normalName(asked));
+    elsewhere ??= same.length === 1 ? same[0] : null;
   }
-  if (elsewhere) throw notFound(`GLEIF lists ${elsewhere.entity.legalName.name} (LEI ${elsewhere.lei}) in ${elsewhere.entity.jurisdiction}, not ${place.name}.`);
+  // Some companies have their legal seat in one country and their address in another.
+  const anywhere = await search({ "filter[entity.legalName]": asked });
+  const seated = choose(anywhere.filter(({ entity }) => inPlace(place, entity)), asked);
+  if (seated) return describe(seated);
+  if (elsewhere) {
+    const record = describe(elsewhere);
+    return { ...record, in_asked_jurisdiction: false, answer: `Not in ${place.name}: GLEIF lists it in ${elsewhere.entity.jurisdiction}. ${record.answer}` };
+  }
   throw missing();
 }

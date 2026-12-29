@@ -56,14 +56,22 @@ export async function isTrusted(host, timeoutMs = 8000) {
   return response.status >= 520 && response.status <= 530 ? null : true;
 }
 
-export async function checkCertificate(connect, rawHost) {
-  const host = parseName(rawHost.replace(/:443$/, ""), "host");
+const HOST_IN_TEXT = /(?<![\w.@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])/i;
+
+// "otherwise" may answer for a host that this Worker can't open a connection to.
+export async function checkCertificate(connect, rawHost, otherwise) {
+  const text = rawHost.trim();
+  const host = parseName((/\s/.test(text) ? text.match(HOST_IN_TEXT)?.[0] ?? text : text).replace(/:443(?=\/|$)/, "").replace(/^(?![a-z]+:\/\/)([^/\s]+)\/\S*$/i, "$1"), "host");
   if (isIpv4(host) || !host.includes(".") || host.includes("_")) throw badInput("host must be a public host name like example.com.");
   if (!(await requirePublic(host))) {
     return { host, certificate_valid: false, reason: "no_address", answer: `No. ${host} has no address in public DNS, so it serves no certificate.` };
   }
   // Hosts on Cloudflare's network stop here, because a 526 from one could be about its origin.
-  if (!(await canReach(connect, host))) throw unavailable(`I couldn't reach ${host} on port 443, so I can't tell.`);
+  if (!(await canReach(connect, host))) {
+    const found = await otherwise?.(host);
+    if (found) return found;
+    throw unavailable(`I couldn't reach ${host} on port 443, so I can't tell.`);
+  }
   const trusted = await isTrusted(host);
   if (trusted === null) throw unavailable(`${host} did not complete a secure connection, so I can't tell.`);
   return trusted

@@ -4,7 +4,7 @@ slug: plain-threat-lists
 protocol: generic
 name: Plain Threat Lists
 description: >-
-  Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do. It never opens the address.
+  Whether public threat lists report a web address, domain, IPv4 address or file hash as malicious, naming the lists that do, and whether a CVE is exploited in real attacks. It never opens the address.
 base_url: https://miner-threats.plain-checks.workers.dev
 auth:
   type: none
@@ -30,7 +30,7 @@ endpoints:
   - path: /v1/indicator
     external_path: /v1/indicator
     method: GET
-    description: Whether an IPv4 address, domain, web address or file hash is on a public threat list.
+    description: Whether an IPv4 address, domain, web address or file hash is on a public threat list, or a CVE is known to be exploited.
     intents: [THREAT_INTELLIGENCE_INDICATOR]
     params:
       query:
@@ -38,7 +38,7 @@ endpoints:
           - name: indicator
             type: string
             intents: ["*"]
-            description: IPv4 address, domain, web address or file hash.
+            description: IPv4 address, domain, web address, file hash or CVE id.
   - path: /v1/hash
     external_path: /v1/hash
     method: GET
@@ -63,25 +63,28 @@ input_schema:
       description: "Web address, for example https://example.com/login."
     indicator:
       type: string
-      description: IPv4 address, domain, web address or file hash.
+      description: IPv4 address, domain, web address, file hash or CVE id.
 output_schema:
   type: object
   required: [answer]
   properties:
-    url: { type: string }
-    verdict: { type: string }
-    detections: { type: number }
-    listed_by: { type: array }
-    checked: { type: array }
-    summary: { type: string }
-    checked_at: { type: string }
+    url: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    detections: { type: [number, "null"] }
+    listed_by: { type: [array, "null"] }
+    checked: { type: [array, "null"] }
+    summary: { type: [string, "null"] }
+    checked_at: { type: [string, "null"] }
     answer: { type: string }
-    indicator: { type: string }
-    type: { type: string }
-    malicious: { type: boolean }
+    indicator: { type: [string, "null"] }
+    type: { type: [string, "null"] }
+    malicious: { type: [boolean, "null"] }
     detection_pct: { type: [number, "null"] }
     last_seen: { type: [string, "null"] }
-    source: { type: string }
+    source: { type: [string, "null"] }
+    exploitation: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   URL_SAFE_GENERAL:
     endpoint: /v1/url

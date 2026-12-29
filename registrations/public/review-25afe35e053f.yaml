@@ -53,15 +53,17 @@ output_schema:
   type: object
   required: [answer]
   properties:
-    kind: { type: string }
-    verdict: { type: string }
-    vulnerability_count: { type: number }
-    issues: { type: array }
-    summary: { type: string }
-    source: { type: string }
+    kind: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    vulnerability_count: { type: [number, "null"] }
+    issues: { type: [array, "null"] }
+    summary: { type: [string, "null"] }
+    source: { type: [string, "null"] }
     answer: { type: string }
     advisory: { type: [string, "null"] }
     affected: { type: [boolean, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
 intent_mapping:
   SECURITY_REVIEW_GENERAL:
     endpoint: /v1/review

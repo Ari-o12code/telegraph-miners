@@ -1,0 +1,59 @@
+version: "1"
+kind: miner
+slug: plain-certificate-check
+protocol: generic
+name: Plain Certificate Check
+description: >-
+  Whether a public host's TLS certificate is valid and trusted right now, checked by a direct TLS connection. For a host behind Cloudflare it reads the public certificate logs and says so.
+base_url: https://miner-certificate.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/certificate
+    external_path: /v1/certificate
+    method: GET
+    description: Whether a host's TLS certificate is currently valid and trusted.
+    intents: [SSL_VERIFICATION_CERT]
+    params:
+      query:
+        required:
+          - name: host
+            type: string
+            intents: ["*"]
+            description: Public host name, for example github.com. Port 443 is used.
+semantics:
+  supported_intents: [SSL_VERIFICATION_CERT]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [host]
+  properties:
+    host:
+      type: string
+      description: Public host name, for example github.com. Port 443 is used.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    host: { type: [string, "null"] }
+    certificate_valid: { type: [boolean, "null"] }
+    reason: { type: [string, "null"] }
+    answer: { type: string }
+    valid_until: { type: [string, "null"] }
+    issuer: { type: [string, "null"] }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SSL_VERIFICATION_CERT:
+    endpoint: /v1/certificate
+    input:
+      host: { from: host }
+    output:
+      certificate_valid: { path: certificate_valid }
