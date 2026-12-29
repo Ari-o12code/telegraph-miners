@@ -31,8 +31,8 @@ Small services that answer single, checkable questions for the Telegraph network
 | `prices` | `/v1/price?symbol=` | A coin's price in US dollars, now | Chainlink price feeds, read on chain |
 | `reserves` | `/v1/reserve?asset=` | The reserve reported on chain behind a token | Chainlink proof-of-reserve feeds, read on chain |
 | `weather` | `/v1/temperature?location=` | The temperature now in a town or at a point | Open-Meteo, and airport weather reports from the US National Weather Service |
-| `forecast` | `/v1/forecast?location=&window_hours=` | High, low, chance of rain and conditions, up to 16 days ahead | Open-Meteo |
-| `history` | `/v1/record?location=&date=` | What the weather was on a past day, back to 1940 | Open-Meteo |
+| `forecast` | `/v1/forecast?location=&window_hours=` | High, low, rain, conditions and wind, up to 16 days ahead or for a past day since 2022 | Open-Meteo |
+| `history` | `/v1/record?location=&date=` | What the weather was on a past day, back to 1940, and whether a stated forecast came true | Open-Meteo, NOAA daily summaries |
 | `storms` | `/v1/storm?location=&window_hours=` | Storm risk from 0 to 1, strongest gust and total rain | Open-Meteo, US National Weather Service warnings |
 | `supply` | `/v1/supply?token=` | A token's total supply in whole tokens | The token's contract, through PublicNode and dRPC. Solana's public node and Bitcoin explorers for those two |
 | `stocks` | `/v1/share?ticker=` | The price of a US share | Chainlink price feeds, read on chain |
@@ -87,7 +87,7 @@ The sanctions lists change often. `npm run lists` fetches them and cuts them int
 - The certificate check resolves the host first and refuses private and reserved addresses.
 - Each caller is limited to 120 requests a minute, and each miner to 300, per Cloudflare location. The limits are approximate.
 - `changes` checks that a repository is public on every lookup, so it never describes a private one.
-- Questions are never logged or stored. Every miner but `cve` and `domain` logs the path, status, refusal code, input lengths and broad kind of each call. Error messages never include internal details.
+- Every miner but `cve` and `domain` logs its calls for a few days, for finding faults. Error messages never include internal details.
 - Text sent to the language model is treated as material to judge. Its reply is checked against fixed values and stripped of markup.
 
 ## Limits
@@ -108,7 +108,7 @@ The sanctions lists change often. `npm run lists` fetches them and cuts them int
 - `prices` and `reserves` repeat what a feed reports, with the time it was written. A feed that has gone quiet is refused. `reserves` does not audit anything.
 - `weather` gives Open-Meteo's current figure for the place, with the nearest airport reading beside it. The two can differ by a degree or two. If Open-Meteo is down, the airport reading stands in.
 - `storms` scores the worst hazard in the forecast by fixed steps for gusts, rain, thunder and snow. Official warnings are added in the United States only. It does not replace a public warning.
-- `history` reads a weather model's record for the place, which can differ from a station's reading by a degree or two.
+- `history` reads a weather model's record for the place, which can differ from a station's reading by a degree or two. For a US station it reads NOAA's daily summary, which runs about a week behind. With no tolerance in the question, a forecast verifies within 2°C, with wet or dry judged at 1 mm.
 - `supply` counts one chain at a time. It knows common tokens by symbol and any other by its contract address.
 - `stocks` covers the 28 shares and funds that have a feed. While the exchange is closed it gives the last price, with its time.
 - `papers` matches titles and abstracts. It does not read or judge the papers.

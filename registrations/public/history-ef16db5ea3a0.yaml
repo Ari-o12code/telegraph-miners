@@ -1,0 +1,90 @@
+version: "1"
+kind: miner
+slug: plain-past-weather
+protocol: generic
+name: Plain Past Weather
+description: >-
+  What the weather was in a town or at a point on a past day, back to 1940: high, low, precipitation and conditions, and whether a forecast for it came true. Figures are from Open-Meteo's weather record, and from NOAA when a US station is asked for.
+base_url: https://miner-history.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/record
+    external_path: /v1/record
+    method: GET
+    description: 'High, low, precipitation and conditions for a place on a past day, and a stated forecast checked against them.'
+    intents: [WEATHER_FORECAST_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: 'Town with its country or state, or latitude and longitude, for example "Lagos, Nigeria".'
+          - name: date
+            type: string
+            intents: ["*"]
+            description: 'The past day, for example 2025-07-14.'
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+semantics:
+  supported_intents: [WEATHER_FORECAST_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [location, date]
+  properties:
+    location:
+      type: string
+      description: 'Town with its country or state, or latitude and longitude, for example "Lagos, Nigeria".'
+    date:
+      type: string
+      description: 'The past day, for example 2025-07-14.'
+    question:
+      type: string
+      description: 'The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.'
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    location: { type: [string, "null"] }
+    date: { type: [string, "null"] }
+    temp_max_c: { type: [number, "null"] }
+    temp_min_c: { type: [number, "null"] }
+    precipitation_mm: { type: [number, "null"] }
+    condition: { type: [string, "null"] }
+    end_date: { type: [string, "null"] }
+    forecast_verified: { type: [boolean, "null"] }
+    forecast: { type: [object, "null"] }
+    station: { type: [string, "null"] }
+    peak_gust_kmh: { type: [number, "null"] }
+    latitude: { type: [number, "null"] }
+    longitude: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  WEATHER_FORECAST_VERIFY_GENERAL:
+    endpoint: /v1/record
+    input:
+      location: { from: location }
+      date: { from: date }
+      question: { from: question }
+    output:
+      location: { path: location }
+      date: { path: date }
+      temp_max_c: { path: temp_max_c }
+      temp_min_c: { path: temp_min_c }
+      precipitation_mm: { path: precipitation_mm }
+      condition: { path: condition }

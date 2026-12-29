@@ -4,7 +4,7 @@ slug: plain-past-weather
 protocol: generic
 name: Plain Past Weather
 description: >-
-  What the weather was in a town or at a point on a past day, back to 1940: high, low, precipitation and conditions. Figures are from Open-Meteo's weather record.
+  What the weather was in a town or at a point on a past day, back to 1940: high, low, precipitation and conditions, and whether a forecast for it came true. Figures are from Open-Meteo's weather record, and from NOAA when a US station is asked for.
 base_url: https://miner-history.plain-checks.workers.dev
 auth:
   type: none
@@ -18,7 +18,7 @@ endpoints:
   - path: /v1/record
     external_path: /v1/record
     method: GET
-    description: 'High, low, precipitation and conditions for a place on a past day.'
+    description: 'High, low, precipitation and conditions for a place on a past day, and a stated forecast checked against them.'
     intents: [WEATHER_FORECAST_VERIFY_GENERAL]
     params:
       query:
@@ -64,6 +64,9 @@ output_schema:
     precipitation_mm: { type: [number, "null"] }
     condition: { type: [string, "null"] }
     end_date: { type: [string, "null"] }
+    forecast_verified: { type: [boolean, "null"] }
+    forecast: { type: [object, "null"] }
+    station: { type: [string, "null"] }
     peak_gust_kmh: { type: [number, "null"] }
     latitude: { type: [number, "null"] }
     longitude: { type: [number, "null"] }

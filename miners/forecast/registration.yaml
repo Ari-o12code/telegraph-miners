@@ -4,7 +4,7 @@ slug: plain-weather-forecast
 protocol: generic
 name: Plain Weather Forecast
 description: >-
-  The weather forecast for a town or a point: high, low, chance of rain and conditions, for the next hours or a named day up to 16 days ahead. Figures are from Open-Meteo.
+  The weather forecast for a town or a point: high, low, rain, conditions and wind, for the next hours or a named day up to 16 days ahead, and the archived forecast for past days since 2022. Figures are from Open-Meteo.
 base_url: https://miner-forecast.plain-checks.workers.dev
 auth:
   type: none
@@ -18,7 +18,7 @@ endpoints:
   - path: /v1/forecast
     external_path: /v1/forecast
     method: GET
-    description: 'High, low, chance of precipitation and conditions for a place and time ahead.'
+    description: 'Forecast high, low, precipitation, conditions and wind for a place, for a time ahead or a past day.'
     intents: [WEATHER_FORECAST_GENERAL]
     params:
       query:
