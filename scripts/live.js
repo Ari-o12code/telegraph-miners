@@ -51,7 +51,10 @@ async function tryOne([miner, path, params, field, passes]) {
 const bank = args.includes("--fresh") ? FRESH : args.includes("--wide") ? SPREAD : CASES;
 const asked = bank.filter(([miner]) => (only.length === 0 || only.includes(miner)) && (deployed || !DEPLOYED_ONLY.includes(miner)));
 await Promise.all([...new Set(asked.map(([miner]) => miner))].map(async (miner) => {
-  for (const one of asked.filter(([name]) => name === miner)) await tryOne(one);
+  const rows = asked.filter(([name]) => name === miner);
+  // --some asks six questions spread over the list, to spare the language model.
+  const step = args.includes("--some") ? Math.max(1, rows.length / 6) : 1;
+  for (let at = 0; at < rows.length; at += step) await tryOne(rows[Math.floor(at)]);
 }));
 for (const [miner, { asked, right, times }] of Object.entries(results)) {
   const sorted = times.sort((a, b) => a - b);
