@@ -4,10 +4,11 @@ import { keccak256 } from "../miners/chain/keccak.js";
 import { patience } from "../miners/chain/rpc.js";
 import service from "../miners/lending/index.js";
 import { parseProject, supplyYield, yearly } from "../miners/lending/yields.js";
-import { findPair, findYield } from "../lib/llama.js";
+import { findPair, findYield, waits } from "../lib/llama.js";
 import { get, json, mockFetch, openLimits } from "./helpers.js";
 
 patience.pauses = [1, 1];
+Object.assign(waits, { short: [1], long: [1, 1] });
 afterEach(() => mock.restoreAll());
 const word = (value) => BigInt(value).toString(16).padStart(64, "0");
 const text = (value) => `0x${word(32)}${word(value.length)}${Buffer.from(value).toString("hex").padEnd(64, "0")}`;
@@ -79,6 +80,15 @@ test("reads the newest listed rate, keeps rewards apart and falls back to the co
   mock.restoreAll();
   mockFetch({ "yields.llama.fi": () => chart({ apy: 5, apyBase: 5 }, Date.now() - 9 * 86_400_000) });
   await assert.rejects(ask("morpho", "USDC", "Ethereum"), { status: 503 });
+});
+
+test("waits longer for a busy list when no contract can answer", async () => {
+  let asked = 0;
+  mockFetch({ "yields.llama.fi": () => { asked += 1; return asked < 4 ? json({}, 429) : chart({ apy: 4, apyBase: 4 }); } });
+  assert.equal((await ask("maple", "USDC", "Ethereum")).supply_apy, 400);
+  asked = -9;
+  await assert.rejects(ask("maple", "USDC", "Ethereum"), { status: 503 });
+  assert.equal(asked, -4);
 });
 
 test("answers over HTTP", async () => {

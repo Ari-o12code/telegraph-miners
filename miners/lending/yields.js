@@ -3,7 +3,7 @@ import { CHAINS, parseChain } from "../chain/chains.js";
 import { readSymbol, sameSymbol } from "../chain/reads.js";
 import { LATEST, read, readBlock } from "../chain/rpc.js";
 import { findOther, otherYield } from "./others.js";
-import { findYield, latest, title } from "../../lib/llama.js";
+import { findYield, latest, title, waits } from "../../lib/llama.js";
 import { AAVE, COMPOUND, COMPOUND_BASE, MORE, SAVINGS } from "./markets.js";
 
 const YEAR = 31_536_000;
@@ -69,8 +69,8 @@ async function savings(project, key, chain, asset) {
 
 const percent = (value) => `${Number(value.toFixed(2))}%`;
 // DefiLlama's hourly figure. Reward tokens are kept apart from the plain yield.
-async function listedYield(listed, asked) {
-  const { apy, apyBase, apyReward, timestamp } = await latest(listed.id);
+async function listedYield(listed, asked, pauses) {
+  const { apy, apyBase, apyReward, timestamp } = await latest(listed.id, pauses);
   const plain = typeof apyBase === "number" ? apyBase : apy;
   if (typeof plain !== "number" || plain < 0 || plain > 1000) throw unavailable("DefiLlama has no usable rate for that right now. Try again shortly.");
   const reward = typeof apyBase === "number" && apyReward > 0 ? apyReward : 0;
@@ -84,6 +84,7 @@ async function listedYield(listed, asked) {
 }
 
 // DefiLlama lists most projects. For the few I can read myself, their contracts are the second source.
+// When neither answers, wait longer for DefiLlama.
 export async function supplyYield(params) {
   const listed = findYield(params);
   if (!listed) return contractYield(params);
@@ -91,7 +92,10 @@ export async function supplyYield(params) {
     return await listedYield(listed, params);
   } catch (error) {
     if (!(error instanceof PublicError)) throw error;
-    return contractYield(params).catch((later) => { throw later.status === 422 ? error : later; });
+    return contractYield(params).catch((later) => {
+      if (/limiting calls|did not answer/.test(error.message)) return listedYield(listed, params, waits.long);
+      throw later.status === 422 ? error : later;
+    });
   }
 }
 
