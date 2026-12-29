@@ -1,17 +1,18 @@
 import { badInput, unavailable } from "../../lib/errors.js";
 import { readPeriod } from "../../lib/period.js";
 import { DAY_MS } from "../../lib/dates.js";
-import { readFeed, readFrontPages } from "./feeds.js";
+import { events, fromTable, hackerNews, TABLE } from "./feeds.js";
 
 const PERIOD = /\b(?:in|from|over|during|within|for|since)?\s*(?:the\s+)?(?:last|past|previous)\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?)\b|\b(?:today|yesterday|this (?:week|month|morning|year)|right now|now|currently|\d+ (?:hours?|days?|weeks?) ago|\d+\s?(?:h|d))\b['’]?s?/gi;
 const ASK = /\b(?:please|what(?:'s|’s| is| are)?|which|give me|show me|list|find|get|fetch|tell me|can you|do you have|is there|are there|any|the|a|some|all|latest|recent|newest|top|breaking|current|new|major|main|biggest|most important|news|headlines?|stories|story|articles?|updates?|happening|happened|going on|about|on|regarding|concerning|related to|covering|for|in|with|from|of|and their (?:urls?|links?|sources?)|with (?:urls?|links?)|\d{1,2}|three|five|ten)\b/gi;
-const COMMON = new Set("the a an of in on for to and or with by at from about news latest".split(" "));
+const COMMON = new Set("the a an of in on for to and or with by at from about news latest company industry sector stories story today happening".split(" "));
 
 // The subject inside a question such as "What are the latest headlines about Nvidia this week?"
 export function topicIn(text) {
+  text = text.replace(/\bwhat(?:'s|’s| is) (?:new|up|happening|going on) (?=with|in|at)/i, "latest news ").replace(/\bwhat (?:are|is) (?:the )?(?:news )?(?:outlets|media|papers|press|people) saying about\b/i, "latest news about");
   const quoted = text.match(/["“]([^"”]{2,80})["”]/)?.[1];
   if (quoted) return quoted;
-  const plain = text.replace(/\b(?:since|between|before|after|from|in|on|during)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[\s\d,]*(?:(?:and|to|until)\b.*)?/gi, " ").replace(PERIOD, " ").replace(/[?!.,;:]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+  const plain = text.replace(/\b(?:since|between|before|after|from|in|on|during)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[\s\d,]*(?:(?:and|to|until)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|now|today)\w*\b[\s\d,]*)?/gi, " ").replace(PERIOD, " ").replace(/[?!.,;:]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
   const after = plain.match(/\b(?:about|regarding|concerning|related to|covering|on|for|of|in|from|with)\s+(?!(?:the\s+)?(?:news|headlines?|stories)\b)(.+)$/i)?.[1];
   const wanted = (after && /\b(?:news|headlines?|stories|happening|latest|updates?|going on)\b/i.test(plain) ? after : plain.split(" ").length > 6 || /\b(?:news|headlines?|latest|stories)\b/i.test(plain) ? plain.replace(ASK, " ") : plain).replace(/^(?:the|a|an)\s+/i, "").replace(/\s+/g, " ").trim();
   return /^(?:world|today|general|us|global|international)?$/i.test(wanted) ? "" : wanted.slice(0, 120);
@@ -23,54 +24,84 @@ export function windowOf(text, now) {
   const today = new Date(now).toISOString().slice(0, 10);
   const range = readPeriod(text, today);
   if (!range) return { from: now - 7 * DAY_MS, to: now, label: "the last 7 days" };
+  // "News from 27 December 2026" means that day, not everything since.
+  if (range[1] === today && range[0] < today && /\bfrom\s+(?:the\s+)?(?:\d{4}-\d\d-\d\d|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?[a-z]{3,9}|[a-z]{3,9}\s+\d{1,2}(?!\d)(?:st|nd|rd|th)?)(?:,?\s*\d{4})?(?!\s*(?:to|until|onwards?|through|-))/i.test(text) && !/\b(?:since|to now|until|onwards?|today|last|past)\b/i.test(text)) range[1] = range[0];
   const from = Math.max(Date.parse(`${range[0]}T00:00:00Z`), 0);
-  return { from: range[0] === today ? now - DAY_MS : from, to: Math.min(now, Date.parse(`${range[1]}T23:59:59Z`)), label: range[0] === today ? "the last 24 hours" : range[1] === today ? `since ${range[0]}` : `${range[0]} to ${range[1]}` };
+  return { from: range[0] === today ? now - DAY_MS : from, to: Math.min(now, Date.parse(`${range[1]}T23:59:59Z`)), label: range[0] === today ? "the last 24 hours" : range[1] === today ? `since ${range[0]}` : range[0] === range[1] ? `on ${range[0]}` : `${range[0]} to ${range[1]}` };
 }
 
-const words = (text) => new Set(text.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((word) => word.length > 1 && !COMMON.has(word)));
-const alike = (one, two) => {
+const NAMES = [["european union", "eu"], ["world health organi[sz]ation", "whorg"], ["united nations", "unorg"], ["united states(?: of america)?", "usa"], ["united kingdom", "uk"], ["united arab emirates", "uae"], ["artificial intelligence", "ai"], ["electric (?:vehicle|car)s?", "evs"], ["federal reserve", "fed"]].map(([name, short]) => [new RegExp(`\\b${name}\\b`, "gi"), short]);
+const short = (text) => NAMES.reduce((said, [name, to]) => said.replace(name, to), text).replace(/\bWHO\b/g, "whorg").replace(/\bUN\b/g, "unorg").replace(/\bU\.?S\.?(?![\w])/g, "usa").replace(/\bEVs?\b/g, "evs");
+const FULL = { eu: "the European Union", whorg: "the World Health Organization", unorg: "the United Nations", usa: "the United States", uk: "the United Kingdom", uae: "the United Arab Emirates", ai: "AI", evs: "electric vehicles", fed: "the Federal Reserve" };
+const words = (text) => new Set(short(text).toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((word) => word.length > 1 && !COMMON.has(word)));
+const alike = (one, two, limit) => {
   const [a, b] = [words(one), words(two)];
   const shared = [...a].filter((word) => b.has(word)).length;
-  return shared / Math.max(1, Math.min(a.size, b.size)) > 0.7;
+  return shared / Math.max(1, Math.min(a.size, b.size)) > limit;
 };
 
-export function rank(items, topic, { from, to }, newest = false) {
-  const wanted = words(topic);
-  const dated = items.filter(({ at }) => at === null || (at >= from - 3_600_000 && at <= to + 3_600_000));
-  const scored = dated.map((one, order) => {
-    const said = words(one.title);
-    const hits = [...wanted].filter((word) => said.has(word) || [...said].some((other) => other.startsWith(word) || (word.length > 4 && word.startsWith(other) && other.length > 3))).length;
-    return { ...one, order, match: wanted.size ? hits / wanted.size : 1 };
+const stem = (word) => (word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
+
+export function rank(items, topic, { from, to }, newest = false, floor = 0) {
+  const wanted = [...words(topic)].map(stem);
+  // A name in the topic counts double, so "UK housing market" prefers the UK over other housing markets.
+  const names = new Set(short(topic).split(/\s+/).filter((word) => /^[A-Z]/.test(word) || Object.hasOwn(FULL, word)).flatMap((word) => [...words(word)].map(stem)));
+  const weight = (word) => (names.has(word) && names.size < wanted.length ? 2 : 1);
+  const whole = wanted.reduce((sum, word) => sum + weight(word), 0);
+  const last = items.reduce((most, { at }) => Math.max(most, at), 0);
+  const scored = items.filter(({ at }) => at >= from && at <= to).map((one) => {
+    const said = [...words(`${one.title} ${one.tags ?? ""}`)];
+    const match = wanted.length ? wanted.filter((word) => said.some((other) => (word.length < 4 ? other === word : other.startsWith(word)))).reduce((sum, word) => sum + weight(word), 0) / whole : 1;
+    const early = wanted.length && one.title.toLowerCase().slice(0, 45).includes(wanted[0]) ? 1 : 0;
+    return { ...one, match, score: match * 12 + (newest ? 0 : Math.log2(1 + one.heat) * 1.6 + one.weight + early) - ((last - one.at) / DAY_MS) * (newest ? 20 : 0.7) };
   });
-  const close = scored.filter(({ match }) => match >= (wanted.size < 3 ? 0.9 : 0.5));
   const kept = [];
-  const step = ({ match }) => Math.round(match * 4);
-  for (const one of close.sort((a, b) => step(b) - step(a) || (newest ? (b.at ?? 0) - (a.at ?? 0) : a.order - b.order))) if (!kept.some((other) => alike(one.title, other.title))) kept.push(one);
-  return kept.slice(0, 10);
+  for (const one of scored.filter(({ match }) => match >= (floor || (wanted.length < 3 ? 0.9 : 0.5))).sort((a, b) => b.score - a.score)) {
+    if (!kept.some((other) => alike(one.title, other.title, wanted.length ? 0.6 : 0.4))) kept.push(one);
+    if (kept.length === 10) break;
+  }
+  return kept;
 }
 
-export async function findHeadlines({ topic: given, question = "" }, now = Date.now()) {
+const daysOf = ({ from, to }, most) => { const days = []; for (let day = new Date(to); day.getTime() >= from - DAY_MS / 2 && days.length < most; day = new Date(day.getTime() - DAY_MS)) days.push(day); return days; };
+
+export async function findHeadlines({ topic: given, question = "" }, now = Date.now(), table = TABLE) {
+  const { madeAt, oldest } = table;
   const text = `${given} ${question}`;
   if (text.trim().length < 2) throw badInput("Name the topic to find headlines on.");
   const topic = topicIn(given) || (given.trim() && !/\b(?:news|headlines?|world|general|top|today)\b/i.test(given) ? given.trim().slice(0, 120) : topicIn(question));
-  const window = windowOf(topic ? text : `${text} last 24 hours`, now);
+  let window = windowOf(text, now);
+  if (!topic && window.label === "the last 7 days" && !/\b(?:7 days|week)\b/i.test(text)) window = windowOf("today", now);
   if (window.from > now) throw badInput("That period is in the future.");
-  const days = Math.max(1, Math.min(365, Math.ceil((now - window.from) / DAY_MS)));
-  const bing = readFeed("bing", topic, days);
-  // Google can be slow to refuse, so give it a short while once Bing has enough.
-  const enough = bing.then((items) => (items.length >= 5 ? new Promise((resolve) => setTimeout(resolve, 1500, [])) : new Promise(() => {})), () => new Promise(() => {}));
-  const read = await Promise.allSettled([Promise.race([readFeed("google", topic, days), enough]), bing, ...(topic ? [] : [readFrontPages()])]);
-  if (topic && !read.some(({ value }) => value?.length)) read.push(...(await Promise.allSettled([readFeed("wide", topic)])));
-  const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
-  if (!good.some((feed) => feed.length) && read.some(({ status }) => status === "rejected")) throw read.find(({ reason }) => reason)?.reason ?? unavailable("The news feeds did not answer. Try again shortly.");
-  const found = rank(good.flat(), topic, window, /\b(?:latest|newest|most recent)\b/i.test(text));
+  const keys = [...words(topic)].map(stem);
+  // The table is a few hours old at most, so a short period is counted back from its newest row.
+  const span = { from: Math.min(window.from, madeAt - Math.min(window.to - window.from, DAY_MS)), to: window.to };
+  const newest = /\b(?:latest|newest|most recent)\b/i.test(text) && window.to - window.from <= DAY_MS;
+  let items = fromTable(table, keys, span);
+  let found = rank(items, topic, span, newest);
+  const early = window.from < oldest - DAY_MS;
+  if (found.length < 3 || early) {
+    const more = await Promise.allSettled([...(early || !topic ? daysOf(early ? { from: window.from, to: Math.min(window.to, oldest) } : window, 12).map(events) : []), ...(topic ? [hackerNews(topic, window)] : [])]);
+    const good = more.filter(({ status }) => status === "fulfilled").flatMap(({ value }) => value);
+    items = [...items, ...good];
+    found = rank(items, topic, { from: Math.min(span.from, window.from - DAY_MS / 2), to: window.to + DAY_MS / 2 }, newest);
+    if (!found.length && early && more.every(({ status }) => status === "rejected")) throw more[0].reason ?? unavailable("The news sources did not answer. Try again shortly.");
+  }
+  // Nothing holds the whole topic: show what comes closest on its name, or its rarest word, and say so.
+  let closest = "";
+  if (!found.length && keys.length > 1) {
+    const named = short(topic).split(/\s+/).filter((word) => /^[A-Z0-9]/.test(word) && words(word).size);
+    const counts = (named.length && named.length < keys.length ? named : [...words(topic)]).map((word) => [word, fromTable(table, [stem([...words(word)][0])], span)]).filter(([, rows]) => rows.length).sort((a, b) => a[1].length - b[1].length);
+    if (counts.length) { closest = counts[0][0]; found = rank(counts[0][1], closest, span, newest); closest = FULL[closest] ?? closest; }
+  }
   const about = topic ? `on ${topic}` : "in the news";
-  const during = /^(?:since|\d)/.test(window.label) ? window.label.replace(/^\d/, "from $&") : `for ${window.label}`;
-  const base = { topic: topic || "top stories", window: window.label, as_of: new Date(now).toISOString().slice(0, 16).replace("T", " ") + " UTC", sources: [...new Set(good.flat().map(({ feed }) => feed))] };
+  const during = /^(?:since|on|\d)/.test(window.label) ? window.label.replace(/^\d/, "from $&") : `for ${window.label}`;
+  const base = { topic: topic || "top stories", window: window.label, as_of: `${new Date(Math.min(now, madeAt || now)).toISOString().slice(0, 16).replace("T", " ")} UTC`, sources: [...new Set(found.map(({ feed }) => feed))] };
   if (!found.length) return { ...base, headlines: [], urls: [], top_headline: null, answer: `I found no headlines ${about} ${during}.` };
-  const say = ({ title, source, at }) => `"${title}"${source || at ? ` (${[source, at && new Date(at).toISOString().slice(0, 10)].filter(Boolean).join(", ")})` : ""}`;
+  const say = ({ title, source, at }) => `"${title}" (${[source, new Date(at).toISOString().slice(0, 10)].filter(Boolean).join(", ")})`;
+  const lead = closest ? `No headline ${during} names all of "${topic}". The closest, on ${closest}, is` : `The top headline ${about} ${during} is`;
   return {
-    ...base, headlines: found.map(({ title, source }) => `${title}${source ? ` (${source})` : ""}`), urls: found.map(({ url }) => url), published: found.map(({ at }) => (at ? new Date(at).toISOString() : "")), top_headline: found[0].title,
-    answer: `The top headline ${about} ${during} is ${say(found[0])}.${found.length > 1 ? ` Other headlines: ${found.slice(1, 6).map(say).join("; ")}.` : ""}`,
+    ...base, headlines: found.map(({ title, source }) => `${title}${source ? ` (${source})` : ""}`), urls: found.map(({ url }) => url), published: found.map(({ at }) => new Date(at).toISOString()), top_headline: found[0].title,
+    answer: `${lead} ${say(found[0])}.${found.length > 1 ? ` Other headlines: ${found.slice(1, 6).map(say).join("; ")}.` : ""}`,
   };
 }

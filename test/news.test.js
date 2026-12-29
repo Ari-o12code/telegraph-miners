@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { readItems } from "../miners/news/feeds.js";
+import { makeTable, readEvents } from "../miners/news/feeds.js";
 import { findHeadlines, topicIn, windowOf } from "../miners/news/headlines.js";
-import { mockFetch } from "./helpers.js";
+import { OUTLETS } from "../miners/news/outlets.js";
+import { json, mockFetch } from "./helpers.js";
 
 const NOW = Date.parse("2026-12-29T18:00:00Z");
-const item = (title, source, hours, link) => `<item><title>${title} - ${source}</title><link>${link ?? `https://example.com/${encodeURIComponent(title)}`}</link><pubDate>${new Date(NOW - hours * 3_600_000).toUTCString()}</pubDate><source url="https://x">${source}</source></item>`;
-const feed = (...items) => new Response(`<rss><channel>${items.join("")}</channel></rss>`);
+const outlet = (domain) => Object.keys(OUTLETS).indexOf(domain).toString(36);
+const row = (hours, domain, heat, title, tags = "") => [`${title}|${tags}`, [(hours * 60).toString(36), outlet(domain), heat.toString(36), "/story"].join("|")];
+const rows = [
+  row(2, "bbc.co.uk", 30, "Leaders agree a new climate deal in Geneva"), row(3, "thehindu.com", 28, "World leaders agree new climate deal at Geneva talks"), row(5, "cnbc.com", 9, "Nvidia shares rise after chip news"), row(8, "punchng.com", 8, "Lagos opens a new rail bridge to traffic"),
+  row(30, "reuters.com", 4, "Nvidia unveils a new chip for robots"), row(31, "theguardian.com", 4, "Nvidia unveils new chip for robots"), row(40, "forbes.com", 0, "How AI changes the way farms are run"), row(50, "bbc.com", 2, "Air traffic delays said to ease"), row(51, "bbc.com", 2, "Tedros warns of a measles rise", "whorg"),
+];
+const table = makeTable(NOW / 60_000, ...[0, 1].map((part) => rows.map((one) => one[part]).join("\n")));
+const ask = (params, on = {}) => { mockFetch({ "en.wikipedia.org": () => new Response("", { status: 503 }), "hn.algolia.com": () => json({ hits: [] }), ...on }); return findHeadlines(params, NOW, table); };
 afterEach(() => mock.restoreAll());
 
 test("finds the subject and the period in a question", () => {
@@ -14,33 +21,33 @@ test("finds the subject and the period in a question", () => {
   assert.deepEqual([windowOf("in the last 6 hours", NOW).label, windowOf("since 1 December 2026", NOW).label, windowOf("", NOW).label], ["the last 6 hours", "since 2026-12-01", "the last 7 days"]);
 });
 
-test("reads feed items, unwraps Bing's links and refuses odd ones", () => {
-  const items = readItems([item("Solar &amp; wind grow fast", "Reuters", 2, "http://www.bing.com/news/apiclick.aspx?url=https%3a%2f%2fnews.example.org%2fa&amp;c=1"), item("Bad link here now", "X", 1, "javascript:alert(1)")].join(""));
-  assert.deepEqual(items.map(({ title, source, url }) => [title, source, url]), [["Solar & wind grow fast", "Reuters", "https://news.example.org/a"]]);
-});
-
-test("keeps to the period, drops repeats and puts the newest full match first", async () => {
-  mockFetch({
-    "news.google.com": () => feed(item("Nvidia unveils a new chip for robots", "Reuters", 30), item("Nvidia shares rise after chip news", "CNBC", 5), item("Nvidia history from long ago", "Old", 400)),
-    "www.bing.com": () => feed(item("Nvidia unveils new chip for robots", "BBC", 28), item("Weather stays mild", "Sky", 1)),
-  });
-  const found = await findHeadlines({ topic: "Latest news about Nvidia" }, NOW);
+test("puts the most carried match first, once, with its publisher and link", async () => {
+  const found = await ask({ topic: "Latest news about Nvidia" });
   assert.equal(found.top_headline, "Nvidia shares rise after chip news");
   assert.equal(found.headlines.filter((line) => /unveils/.test(line)).length, 1);
-  assert.ok(!found.headlines.some((line) => /long ago/.test(line)));
+  assert.equal(found.urls[0], "https://cnbc.com/story");
   assert.match(found.answer, /^The top headline on Nvidia for the last 7 days is "Nvidia shares rise after chip news" \(CNBC, 2026-12-29\)\. Other headlines: /);
 });
 
-test("answers from one feed, and says when both are down", async () => {
-  mockFetch({ "news.google.com": () => new Response("", { status: 403 }), "www.bing.com": () => feed(item("Lagos opens a new bridge", "Punch", 3)) });
-  assert.deepEqual((await findHeadlines({ topic: "Lagos" }, NOW)).sources, ["Bing News"]);
-  mockFetch({ "news.google.com": () => new Response("", { status: 403 }), "www.bing.com": () => new Response("", { status: 403 }) });
-  await assert.rejects(findHeadlines({ topic: "Abuja" }, NOW), { status: 503 });
+test("top stories are the ones most outlets ran", async () => {
+  const found = await ask({ topic: "breaking news" });
+  assert.equal(found.top_headline, "Leaders agree a new climate deal in Geneva");
+  assert.equal(found.headlines.filter((line) => /climate/.test(line)).length, 1);
 });
 
-test("falls back on front pages when no topic is named", async () => {
-  const down = () => new Response("", { status: 403 });
-  mockFetch({ "news.google.com": down, "www.bing.com": down, "feeds.npr.org": down, "www.theguardian.com": down, "feeds.bbci.co.uk": () => feed(item("Leaders agree a new climate deal", "BBC News", 2)) });
-  const found = await findHeadlines({ topic: "breaking news" }, NOW);
-  assert.deepEqual([found.top_headline, found.sources], ["Leaders agree a new climate deal", ["BBC News"]]);
+test("short words match whole words only", async () => {
+  assert.deepEqual((await ask({ topic: "AI" })).headlines, ["How AI changes the way farms are run (Forbes)"]);
+});
+
+test("finds a story by another name for its subject, and says when only part of a topic matched", async () => {
+  assert.equal((await ask({ topic: "World Health Organization" })).top_headline, "Tedros warns of a measles rise");
+  assert.match((await ask({ topic: "Nvidia recall" })).answer, /^No headline for the last 7 days names all of "Nvidia recall"\. The closest, on Nvidia, is "Nvidia shares rise/);
+});
+
+test("reads Wikipedia's events for older days, and says when nothing was found", async () => {
+  const text = "*[[Volcanic eruption|Eruptions]]\n**A volcano in [[Iceland]] erupts and closes a road near [[Grindavik]]. [https://example.org/volcano (Reuters)]\n**No link here";
+  assert.deepEqual(readEvents(text, 5).map(({ title, source, url }) => [title, source, url]), [["A volcano in Iceland erupts and closes a road near Grindavik", "Reuters", "https://example.org/volcano"]]);
+  const found = await ask({ topic: "Iceland volcano in November 2026" }, { "en.wikipedia.org": () => json({ parse: { wikitext: text } }) });
+  assert.deepEqual(found.sources, ["Wikipedia current events"]);
+  assert.match((await ask({ topic: "zzyqplon widgets" })).answer, /^I found no headlines on zzyqplon widgets/);
 });

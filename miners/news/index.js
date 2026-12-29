@@ -8,7 +8,7 @@ export default createService({
   about: {
     service: "News headlines",
     paths: ["/v1/headlines?topic=renewable%20energy"],
-    sources: ["Google News", "Bing News", "BBC News", "The Guardian", "NPR"],
+    sources: ["The GDELT Project, https://www.gdeltproject.org", "Wikipedia current events, CC BY-SA 4.0", "Hacker News"],
   },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, period: /\b(?:last|past|today|yesterday|this (?:week|month)|hours?|days?)\b/i, digits: /\d/ },

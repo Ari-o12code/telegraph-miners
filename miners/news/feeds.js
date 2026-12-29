@@ -1,48 +1,78 @@
-import { edgeCache, fetchText } from "../../lib/upstream.js";
+import { edgeCache, fetchJson } from "../../lib/upstream.js";
+import { DAY_MS } from "../../lib/dates.js";
+import { OUTLETS } from "./outlets.js";
+import { BASE, FACTS, TITLES } from "./recent.js";
 
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const decode = (text) => text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (whole, dec, hex, name) => (dec || hex ? String.fromCodePoint(Math.min(0x10ffff, parseInt(dec ?? hex, dec ? 10 : 16))) : ENTITIES[name] ?? whole));
-const tidy = (text, max = 220) => decode(decode(text ?? "")).replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s*[\u2013-\u2015]\s*/g, ", ").replace(/\s+/g, " ").trim().slice(0, max);
+const MINUTE = 60_000;
+const DOMAINS = Object.keys(OUTLETS);
+const letter = (mark) => (mark >= "a" && mark <= "z") || (mark >= "0" && mark <= "9");
 
-function safeLink(text) {
-  try {
-    const url = new URL(decode(text ?? "").trim());
-    const real = url.hostname.endsWith("bing.com") ? new URL(url.searchParams.get("url")) : url;
-    return real.protocol === "https:" || real.protocol === "http:" ? real.href.slice(0, 600) : null;
-  } catch {
-    return null;
+export function makeTable(base, titles, facts) {
+  const starts = [];
+  if (titles) for (let at = 0; at >= 0; at = titles.indexOf("\n", at) + 1 || -1) starts.push(at);
+  return { base, titles, lower: titles.toLowerCase(), starts, facts: facts ? facts.split("\n") : [], madeAt: base * MINUTE, oldest: base * MINUTE - 7 * DAY_MS };
+}
+export const TABLE = makeTable(BASE, TITLES, FACTS);
+
+function item({ base, titles, starts, facts }, line) {
+  const [title, tags] = titles.slice(starts[line], (starts[line + 1] ?? titles.length + 1) - 1).split("|");
+  const [age, outlet, heat, path] = facts[line].split("|");
+  const domain = DOMAINS[parseInt(outlet, 36)];
+  const [source, weight] = OUTLETS[domain];
+  return { title, tags, source, weight, heat: parseInt(heat, 36), at: (base - parseInt(age, 36)) * MINUTE, url: `https://${path.startsWith("/") ? domain + path : path}`, feed: "GDELT" };
+}
+
+function lineAt(starts, at) {
+  let [low, high] = [0, starts.length - 1];
+  while (low < high) { const middle = (low + high + 1) >> 1; if (starts[middle] <= at) low = middle; else high = middle - 1; }
+  return low;
+}
+
+// Rows that hold at least half of the words, or all of one or two, best match first. With no words, the stories most outlets ran.
+export function fromTable(table, words, { from, to }, loose = false) {
+  const { base, lower, starts, facts } = table;
+  const within = ({ at }) => at >= from && at <= to;
+  if (!words.length) {
+    const lines = [];
+    for (let line = 0; line < facts.length; line += 1) {
+      const [age, , heat] = facts[line].split("|", 3);
+      if ((base - parseInt(age, 36)) * MINUTE < from) break;
+      if (parseInt(heat, 36) >= 6) lines.push(line);
+    }
+    return lines.map((line) => item(table, line)).filter(within).sort((a, b) => b.heat - a.heat).slice(0, 400);
   }
+  const hits = new Map();
+  for (const word of words) {
+    let last = -1;
+    for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + word.length)) {
+      if (letter(lower[at - 1]) || (word.length < 4 && letter(lower[at + word.length]))) continue;
+      const line = lineAt(starts, at);
+      if (line === last) continue;
+      last = line;
+      hits.set(line, (hits.get(line) ?? 0) + 1);
+    }
+  }
+  const need = loose ? 1 : words.length < 3 ? words.length : Math.ceil(words.length / 2);
+  return [...hits].filter(([, count]) => count >= need).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 1500).map(([line]) => item(table, line)).filter(within);
 }
 
-export function readItems(xml) {
-  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(([, item]) => {
-    const field = (name) => item.match(new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`, "i"))?.[1];
-    const source = tidy(field("source") ?? field("News:Source"), 80);
-    const title = tidy(field("title"));
-    const at = Date.parse(tidy(field("pubDate"), 60));
-    return { title: source && title.endsWith(` - ${source}`) ? title.slice(0, -source.length - 3) : title, source, url: safeLink(field("link")), at: Number.isFinite(at) ? at : null };
-  }).filter(({ title, url }) => title.length > 8 && url);
+// Wikipedia's page of the day's events, for days before the table or as a second view of the top stories.
+export async function events(day) {
+  const [year, month, date] = [day.getUTCFullYear(), day.toLocaleString("en", { month: "long", timeZone: "UTC" }), day.getUTCDate()];
+  const { data } = await fetchJson(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: "parse", page: `Portal:Current_events/${year}_${month}_${date}`, prop: "wikitext", format: "json", formatversion: "2" })}`, { hosts: ["en.wikipedia.org"], name: "Wikipedia", timeoutMs: 7000, cf: edgeCache(Date.now() - day.getTime() > 3 * DAY_MS ? 604_800 : 1800) });
+  return readEvents(data?.parse?.wikitext ?? "", Date.UTC(year, day.getUTCMonth(), date, 12));
 }
 
-// Front pages, for when no topic is named.
-const PRESS = [["BBC News", "https://feeds.bbci.co.uk/news/rss.xml"], ["The Guardian", "https://www.theguardian.com/international/rss"], ["NPR", "https://feeds.npr.org/1001/rss.xml"]];
-const FEEDS = {
-  google: { name: "Google News", hosts: ["news.google.com"], url: (topic, days) => (topic ? `https://news.google.com/rss/search?${new URLSearchParams({ q: `${topic} when:${days}d`, hl: "en-US", gl: "US", ceid: "US:en" })}` : "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en") },
-  bing: { name: "Bing News", hosts: ["www.bing.com"], url: (topic, days) => `https://www.bing.com/news/search?${new URLSearchParams({ q: topic || "top stories", format: "rss", setlang: "en-us", cc: "us", qft: days <= 1 ? 'interval="7"' : days <= 7 ? 'interval="8"' : 'interval="9"' })}` },
-  wide: { name: "Bing News", hosts: ["www.bing.com"], url: (topic) => `https://www.bing.com/news/search?${new URLSearchParams({ q: topic, format: "rss", setlang: "en-us", cc: "us" })}` },
-};
-
-export async function readFeed(kind, topic, days) {
-  const { name, hosts, url } = FEEDS[kind];
-  const { text } = await fetchText(url(topic, days), { hosts, name, timeoutMs: 5000, moves: 1, cf: edgeCache(300) });
-  return readItems(text).map((one) => ({ ...one, feed: name }));
+export function readEvents(text, at) {
+  return text.split("\n").filter((line) => /^\*+/.test(line) && /\[https?:/.test(line)).map((line) => {
+    const [, url, source] = line.match(/\[(https?:\/\/[^\s\]]+)\s+\(?'*\(?([^)\]']*)/) ?? [];
+    const title = line.replace(/\[https?:[^\]]*\]/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/\{\{[^}]*\}\}|<[^>]*>|'''?/g, "").replace(/^\*+\s*/, "").replace(/\s*[\u2013-\u2015]\s*/g, ", ").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 240);
+    return { title, source: (source ?? "").trim().slice(0, 60), weight: 3, heat: 12, at, url, feed: "Wikipedia current events" };
+  }).filter(({ title, url }) => url && title.length > 25);
 }
 
-export async function readFrontPages() {
-  const read = await Promise.allSettled(PRESS.map(async ([name, url]) => {
-    const { text } = await fetchText(url, { hosts: [new URL(url).hostname], name, timeoutMs: 5000, moves: 1, cf: edgeCache(300) });
-    return readItems(text).slice(0, 12).map((one) => ({ ...one, source: name, feed: name }));
-  }));
-  const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
-  return Array.from({ length: 12 }, (_, turn) => good.map((page) => page[turn]).filter(Boolean)).flat();
+// Hacker News, for technology topics the outlets barely cover.
+export async function hackerNews(topic, { from, to }) {
+  const { data } = await fetchJson(`https://hn.algolia.com/api/v1/search?${new URLSearchParams({ query: topic, tags: "story", hitsPerPage: "20", numericFilters: `created_at_i>${Math.floor(from / 1000)},created_at_i<${Math.ceil(to / 1000)},points>3` })}`, { hosts: ["hn.algolia.com"], name: "Hacker News", timeoutMs: 6000, cf: edgeCache(900) });
+  return (data?.hits ?? []).filter(({ title, url }) => title && /^https?:/.test(url ?? "")).map(({ title, url, created_at_i: made, points }) => ({ title: title.replace(/\s*[\u2013-\u2015]\s*/g, ", ").slice(0, 200), source: new URL(url).hostname.replace(/^www\./, ""), weight: 1, heat: Math.min(10, Math.floor(points / 40)), at: made * 1000, url: url.slice(0, 600), feed: "Hacker News" }));
 }

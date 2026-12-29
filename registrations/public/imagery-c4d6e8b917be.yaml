@@ -19,7 +19,7 @@ endpoints:
     external_path: /v1/scene
     method: GET
     description: What a satellite image shows at a place, and what changed.
-    intents: [SATELLITE_IMAGERY_ANALYSIS]
+    intents: [SATELLITE_IMAGERY_ANALYSIS_GENERAL]
     params:
       query:
         required:
@@ -33,7 +33,7 @@ endpoints:
             intents: ["*"]
             description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 semantics:
-  supported_intents: [SATELLITE_IMAGERY_ANALYSIS]
+  supported_intents: [SATELLITE_IMAGERY_ANALYSIS_GENERAL]
   signal_mapping:
     reason_field: answer
 input_schema:
@@ -62,7 +62,7 @@ output_schema:
     found: { type: [boolean, "null"] }
     code: { type: [string, "null"] }
 intent_mapping:
-  SATELLITE_IMAGERY_ANALYSIS:
+  SATELLITE_IMAGERY_ANALYSIS_GENERAL:
     endpoint: /v1/scene
     input:
       location: { from: location }

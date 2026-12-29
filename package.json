@@ -13,6 +13,7 @@
     "uptime": "node scripts/uptime.js",
     "deploy": "node scripts/deploy.js",
     "files": "node scripts/files.js",
+    "headlines": "node scripts/headlines.js",
     "lists": "node scripts/lists.js"
   },
   "devDependencies": {

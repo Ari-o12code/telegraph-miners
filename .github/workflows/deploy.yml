@@ -33,6 +33,7 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No Cloudflare token is set, so nothing is deployed."; exit 0; fi
           npm run files
           case " ${MINERS:-sanctions} " in *" sanctions "*) npm run lists ;; esac
+          case " ${MINERS:-news} " in *" news "*) npm run headlines ;; esac
           set -f; npm run deploy -- $MINERS
           echo "done=true" >> "$GITHUB_OUTPUT"
         env:

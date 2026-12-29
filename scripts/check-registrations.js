@@ -2,6 +2,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import * as yaml from "js-yaml";
 
+// Task names in Telegraph's on-chain registry. The registration form refuses any other.
+const REGISTERED = new Set(JSON.parse(readFileSync(new URL("intents.json", import.meta.url), "utf8")));
+
 const KEYS = {
   root: ["version", "kind", "slug", "protocol", "name", "description", "base_url", "auth", "endpoints", "semantics", "errors", "limitations", "intent_mapping",
     "input_schema", "output_schema", "on_chain", "rate_limit_per_sec", "cache_ttl_sec", "circuit_threshold", "circuit_cooldown_seconds"],
@@ -50,7 +53,7 @@ const FIELDS = {
   TOKEN_TOTAL_SUPPLY_VERIFY_GENERAL: "total_supply",
   STOCK_PRICE_US_EQUITY: "price_usd",
   B2B_IDENTITY_ENRICHMENT_GENERAL: "employee_count",
-  SATELLITE_IMAGERY_ANALYSIS: "findings",
+  SATELLITE_IMAGERY_ANALYSIS_GENERAL: "findings",
   STOCK_PRICE_ASX_EQUITY: "price_aud",
   TOKEN_HOLDER_COUNT_GENERAL: "holders_count",
   VULNERABILITY_TRIAGE_GENERAL: "cvss_base_score",
@@ -97,6 +100,7 @@ export function check(config, source, { ready = false } = {}) {
     for (const intent of endpoint.intents ?? []) {
       declared.add(intent);
       if (!supported.includes(intent)) problems.push(`${endpoint.path}: ${intent} is not in supported_intents`);
+      if (!REGISTERED.has(intent)) problems.push(`${intent} is not in Telegraph's registry`);
       if (!FIELDS[intent]) problems.push(`${endpoint.path}: ${intent} is not a known task`);
     }
     for (const param of endpoint.params?.query?.required ?? []) {
