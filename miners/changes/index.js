@@ -37,7 +37,8 @@ function answer(kind, verify, { gitlab, fromText, judge, open }) {
         try {
           return await cache.get(`${kind} ${text}`, 30 * MINUTE, () => judge(env.AI, text, lookup));
         } catch {
-          // Without the model, the plain reading below still stands.
+          // Without the model, a plain reading still stands.
+          if (!read) return open("The language model that reads free text didn't answer, so I couldn't judge this. A link to a GitHub or GitLab change still works.");
         }
       }
       if (read) return read;

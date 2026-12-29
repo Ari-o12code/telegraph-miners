@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { createService } from "../lib/service.js";
 import { lookUpCompany } from "../miners/company/registry.js";
+import changes from "../miners/changes/index.js";
 import chain from "../miners/chain/index.js";
 import { parseChain } from "../miners/chain/chains.js";
 import { parseCurrency } from "../miners/currency/fx.js";
@@ -142,4 +143,13 @@ test("doesn't call a company active when it is being wound up, and says when a r
   const lapsed = await ask({}, { status: "LAPSED", nextRenewalDate: "2020-11-13T00:00:00Z" });
   assert.deepEqual([lapsed.active, lapsed.confirmed, /^Listed as active, but not confirmed lately/.test(lapsed.answer)], [true, false, true]);
   assert.match((await ask({}, {})).answer, /^Yes\./);
+});
+
+test("says it can't tell when the language model is out, and doesn't fail", async () => {
+  mock.method(console, "error", () => {});
+  const env = { ...openLimits, AI: { run: async () => { throw new Error("daily allowance used"); } } };
+  const change = "Since the last release the checkout page drops the discount code for people who are signed in";
+  const { status, body } = await call(changes, get(`/v1/regression?change=${encodeURIComponent(change)}`), env);
+  assert.deepEqual([status, body.verdict, body.regression_found], [200, "inconclusive", null]);
+  assert.match(body.answer, /^Can't tell\. The language model/);
 });
