@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { readPeriod } from "../lib/period.js";
-import { nameIn, searchFilings } from "../miners/filings/search.js";
+import { nameIn, searchFilings, standing } from "../miners/filings/search.js";
 import { pauses } from "../miners/filings/sources.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -56,4 +56,15 @@ test("says when nothing was filed, and refuses when no register answers", async 
   assert.match((await searchFilings({ entity: "Nosuchthing" }, NOW)).answer, /^No filing mentions Nosuchthing/);
   mockFetch({ "efts.sec.gov": () => new Response("", { status: 503 }), "www.federalregister.gov": () => new Response("", { status: 503 }) });
   await assert.rejects(searchFilings({ entity: "Another name" }, NOW), { status: 503 });
+});
+
+test("tells whether a company is up to date with its periodic reports", () => {
+  const filed = (form, covers, date) => ({ form, covers, date });
+  const history = [filed("10-K", "2025-12-31", "2026-02-20"), filed("10-Q", "2026-03-31", "2026-05-01"), filed("10-Q", "2026-06-30", "2026-08-01"), filed("10-Q", "2026-09-30", "2026-11-02"), filed("8-K", "2026-12-01", "2026-12-01")];
+  const good = standing(history, "2026-12-29");
+  assert.deepEqual([good.current, good.newest.covers, good.kind, good.due], [true, "2026-09-30", "10-K", "2027-03-30"]);
+  assert.equal(standing(history.slice(0, 2), "2026-12-29").current, false);
+  assert.equal(standing(history.slice(0, 2), "2026-06-15").current, true);
+  assert.equal(standing([filed("8-K", "", "2026-12-01")], "2026-12-29"), null);
+  assert.equal(standing([filed("20-F", "2025-12-31", "2026-03-30")], "2026-12-29").current, true);
 });

@@ -62,11 +62,11 @@ async function filedBy(cik, [first, last]) {
   for (const { name, filingFrom, filingTo } of data.filings.files ?? []) {
     if (first <= oldest && filingTo >= first && filingFrom <= last && /^CIK\d{10}-submissions-\d{3}\.json$/.test(name) && pages.length < 4) pages.push((await sec(`https://data.sec.gov/submissions/${name}`)).data ?? { form: [] });
   }
-  const all = pages.flatMap((page) => page.form.map((form, i) => ({ form, date: page.filingDate[i], items: page.items?.[i], number: page.accessionNumber[i], file: page.primaryDocument?.[i] })));
+  const all = pages.flatMap((page) => page.form.map((form, i) => ({ form, date: page.filingDate[i], items: page.items?.[i], number: page.accessionNumber[i], file: page.primaryDocument?.[i], covers: page.reportDate?.[i] })));
   return {
     name: tidy(data.name).replace(/\s*\/.*$/, ""), tickers: (data.tickers ?? []).slice(0, 3),
-    filings: all.filter(({ date }) => date >= first && date <= last).map(({ form, date, items, number, file }) => ({
-      form, date, number, title: titleOf(form, items), url: `https://www.sec.gov/Archives/edgar/data/${cik}/${number.replaceAll("-", "")}/${/^[\w./-]+$/.test(file ?? "") ? file : ""}`,
+    filings: all.filter(({ date }) => date >= first && date <= last).map(({ form, date, items, number, file, covers }) => ({
+      form, date, number, covers, title: titleOf(form, items), url: `https://www.sec.gov/Archives/edgar/data/${cik}/${number.replaceAll("-", "")}/${/^[\w./-]+$/.test(file ?? "") ? file : ""}`,
     })),
   };
 }

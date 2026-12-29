@@ -26,6 +26,23 @@ export function nameIn(text) {
   return text.replace(/['’]s\b/g, "").replace(/[?.,;:"]/g, " ").replace(NOISE, " ").replace(/\s+/g, " ").trim();
 }
 
+const UP_TO_DATE = /\b(?:up[- ]to[- ]date|current(?:ly)?|currency|timely|on time|caught up|compliant|delinquent|overdue|late|behind|missed|good standing)\b.{0,50}\b(?:filings?|reports?|reporting|disclosures?|sec|edgar|10-?[kq])\b|\b(?:filings?|reporting|reports?)\b.{0,40}\b(?:up[- ]to[- ]date|currency|current as of|timely|on time|delinquent|overdue|late|behind|compliant)\b/i;
+const NOT_THAT = /\bcurrent reports?\b|\blate(?:st|ly)\b/gi;
+const PERIODIC = /^(?:10-K|10-KT|10-Q|10-QT|20-F|40-F)$/;
+
+// Whether a company has filed every periodic report due by a day, from the period its newest one covers.
+export function standing(filings, day) {
+  const [newest] = filings.filter(({ form, covers, date }) => PERIODIC.test(form) && covers && date <= day).sort((a, b) => b.covers.localeCompare(a.covers) || b.date.localeCompare(a.date));
+  if (!newest) return null;
+  const annual = filings.filter(({ form, covers }) => /^(?:10-KT?|20-F|40-F)$/.test(form) && covers).map(({ covers }) => covers).sort().at(-1);
+  const foreign = /^(?:20|40)-F$/.test(newest.form);
+  const next = addDays(newest.covers, foreign ? 365 : 91);
+  // A quarter ending near the last fiscal year end is reported in the 10-K, which may take 90 days. A 10-Q may take 45.
+  const yearEnd = foreign || (annual && Math.abs(((Date.parse(next) - Date.parse(annual)) / 86_400_000) % 365) < 25 && next > annual) || (annual && Math.abs((((Date.parse(next) - Date.parse(annual)) / 86_400_000) % 365) - 365) < 25);
+  const due = addDays(next, foreign ? 120 : yearEnd ? 90 : 45);
+  return { newest, next, due, kind: foreign ? newest.form : yearEnd ? "10-K" : "10-Q", current: day <= addDays(due, 5), notice: filings.find(({ form, date }) => /^NT 10-?[KQ]|^NT 20-?F/.test(form) && date > newest.date && date <= day) ?? null };
+}
+
 const asksWhether = (question) => /^\W*(?:did|has|have|is|are|was|were|does|any)\b|[.!?]\s*(?:did|has|have|is|are)\b/i.test(question);
 
 function body(entity, range, count, filings, answer) {
@@ -46,6 +63,16 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
   let down = null;
   const company = recall ? null : await findCompany(name.replace(/\b(?:10-?k|10-?q|8-?k|s-?1|form \d+)s?\b/gi, " ").replace(/\s+/g, " ").trim()).catch((error) => { down = error; return null; });
   const lead = asksWhether(question);
+  if (company && UP_TO_DATE.test(text.replace(NOT_THAT, " "))) {
+    const { name: legal, tickers, filings: all } = await companyFilings(company, [addDays(range[1], -800), range[1]]);
+    const found = standing(all, range[1]);
+    if (found) {
+      const { newest, due, kind, current, notice } = found;
+      const who = `${legal}${tickers.length ? ` (${tickers[0]})` : ""}`;
+      const recent = all.filter(({ form }) => PERIODIC.test(form));
+      return body(legal, range, recent.length, recent, `${current ? "Yes, " : "No, "}${who} ${current ? "is" : "is not"} current in its periodic SEC filings as of ${range[1]}. Its newest is the ${newest.form} for the period ended ${newest.covers}, filed ${newest.date}. The next one, a ${kind}, ${current ? "is" : "was"} due by about ${due}.${notice ? ` It filed a ${notice.form} notice of a late report on ${notice.date}.` : ""}`);
+    }
+  }
   if (company) {
     const { name: legal, tickers, filings: all } = await companyFilings(company, range);
     const topic = form ? null : TOPICS.find(([pattern]) => pattern.test(text));
