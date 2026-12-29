@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_SMALL, SMALL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You pick the keywords and key phrases of a text.
 - Choose the terms that say what the text is about: its main subjects, named people, places, products, methods and technical terms, the most important first. Keep multi-word terms whole ("machine learning", not "machine" and "learning"). Use the text's own words, in lower case unless they are names or acronyms.
@@ -41,10 +41,11 @@ export async function extract({ text, question = "" }, ai) {
   if ((text.match(/\p{L}{2,}/gu) ?? []).length < 3) throw badInput("Send the text to take keywords from.");
   const count = wanted(`${question} ${text.slice(0, 300)}`);
   const request = question && question !== text && !question.includes(text) ? `${text}\n\n[The whole request: ${question}]` : text;
-  const found = await ask(ai, RULES, request, ({ keywords, topic }) => {
+  const found = await askAbout(ai, RULES, request, ({ keywords, topic }) => {
     const list = [...new Map(phrases(keywords, 30, 80).map((term) => [term.toLowerCase(), term])).values()].slice(0, count ?? 12);
     return list.length ? { keywords: list, topic: tidy(topic, 80) || null, judgedBy: SMALL_NAME } : null;
   }, { model: MODEL_SMALL, maxTokens: 1200 }).catch(() => ({ keywords: byRules(text, count ?? 8), topic: null, judgedBy: "word statistics" }));
+  if (found.general) return explained(found);
   if (!found.keywords.length) throw badInput("That text has no keywords to take.");
-  return { keywords: found.keywords, topic: found.topic, keyword_count: found.keywords.length, judged_by: found.judgedBy, answer: `Keywords: ${found.keywords.join(", ")}.${found.topic ? ` The text is about ${found.topic.replace(/\.$/, "")}.` : ""}` };
+  return { keywords: found.keywords, topic: found.topic, keyword_count: found.keywords.length, judged_by: found.judgedBy, answer: `${found.reply ? `${found.reply} ` : ""}Keywords: ${found.keywords.join(", ")}.${found.topic ? ` The text is about ${found.topic.replace(/\.$/, "")}.` : ""}` };
 }

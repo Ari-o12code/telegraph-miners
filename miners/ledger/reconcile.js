@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { addUp, figuresIn, findMoney, sayMoney, toCents } from "../../lib/money.js";
 
 const RULES = `You reconcile an invoice, or a set of invoices, with ledger, bank or payment records, as a careful accountant would.
@@ -17,13 +17,13 @@ Never invent figures. Fields: exactly those above.`;
 const numbers = (list) => (Array.isArray(list) ? list : []).map((value) => Number(typeof value === "string" ? value.replaceAll(/[^\d.-]/g, "") : value)).filter(Number.isFinite).slice(0, 200);
 const REF = /\b(?:INV|INVOICE|BILL|REF)[-\s#]*(\d[\w-]*)\b/gi;
 
-export function report({ invoice, ledger, currency, issues, explanation, blocking, judgedBy }) {
+export function report({ invoice, ledger, currency, issues, explanation, reply, blocking, judgedBy }) {
   const gap = (toCents(ledger) - toCents(invoice)) / 100;
   const reconciled = gap === 0 && !blocking;
   const say = (amount) => sayMoney(amount, currency);
   const figures = `The invoice side is ${say(invoice)} and the ledger side is ${say(ledger)}`;
   const verdict = reconciled ? `Yes, it reconciles, with no discrepancy. Both sides come to ${say(invoice)}.` : gap === 0 ? `No, it does not reconcile. The amounts agree at ${say(invoice)}, but other details don't.` : `No, it does not reconcile. The discrepancy is ${say(Math.abs(gap))}: the ledger is ${gap < 0 ? "short" : "over"}. ${figures}.`;
-  return { reconciled, discrepancy: Math.abs(gap), difference: gap, invoice_total: invoice, ledger_total: ledger, currency: currency ?? null, issues, explanation, judged_by: judgedBy, answer: `${verdict} ${explanation}`.trim() };
+  return { reconciled, discrepancy: Math.abs(gap), difference: gap, invoice_total: invoice, ledger_total: ledger, currency: currency ?? null, issues, explanation, judged_by: judgedBy, answer: `${reply ? `${reply} ` : ""}${verdict} ${explanation}`.trim() };
 }
 
 // Matching by rules, for plain amounts only: one total a side, or one amount for each posting.
@@ -50,7 +50,7 @@ export function byRules(invoice, ledger) {
 
 export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
   const whole = `${invoice}\n${ledger}\n${question}`;
-  if (!/\d/.test(whole)) throw badInput("Send the invoice and the ledger or payment records, with their amounts.");
+  if (!/\d/.test(whole) && !/\b(?:how|why|what|which|when|should|explain)\b/i.test(whole)) throw badInput("Send the invoice and the ledger or payment records, with their amounts.");
   const parts = [`Invoice: ${invoice}`, ledger && `Ledger: ${ledger}`, question && question !== invoice && `The whole request: ${question}`].filter(Boolean);
   const known = figuresIn(whole);
   const read = (said) => {
@@ -60,10 +60,12 @@ export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
     return { billed, posted, said, explanation, sure: [...billed, ...posted].filter((value) => known.has(Math.abs(toCents(value)))).length };
   };
   try {
-    const { billed, posted, said, explanation } = await ask(ai, RULES, parts.join("\n\n"), read, { maxTokens: 2200 });
+    const found = await askAbout(ai, RULES, parts.join("\n\n"), read, { maxTokens: 2200 });
+    if (found.general) return explained(found);
+    const { billed, posted, said, explanation, reply } = found;
     const issues = phrases(said.issues);
     const currency = /^[A-Z]{3,4}$/.test(said.currency ?? "") ? said.currency : findMoney(whole)[0]?.[1];
-    return report({ invoice: addUp(billed), ledger: addUp(posted), currency, issues, explanation, blocking: Boolean(said.blocking && issues.length) || said.invoice_error === true, judgedBy: MODEL_NAME });
+    return report({ invoice: addUp(billed), ledger: addUp(posted), currency, issues, explanation, reply, blocking: Boolean(said.blocking && issues.length) || said.invoice_error === true, judgedBy: MODEL_NAME });
   } catch (error) {
     const split = ledger ? [invoice, ledger] : whole.split(/\b(?:ledger|bank (?:statement|record)|payments? (?:record|received)|general ledger|journal)\b/i);
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;

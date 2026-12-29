@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You grade one answer that a language model gave to a task.
 First solve the task yourself, step by step, and check every fact, sum, name and instruction in the answer against it. Then grade.
@@ -14,16 +14,17 @@ export const ratingOf = (score) => RATINGS.find(([from]) => score >= from)[1];
 export async function evaluate({ task, output = "", question = "" }, ai) {
   if (!output && !question && task.length < 40) throw badInput("Send the task and the output to grade.");
   const text = output ? `<task>\n${task}\n</task>\n<answer>\n${output}\n</answer>${question && question !== task ? `\n<request>\n${question}\n</request>` : ""}` : `The task and the answer are both in this request:\n${question || task}`;
-  const found = await ask(ai, RULES, text, ({ score, strengths, errors, reason }) => {
+  const found = await askAbout(ai, RULES, text, ({ score, strengths, errors, reason }) => {
     const mark = Number(score);
     const why = tidy(reason, 600);
     if (score === null || !(mark >= 0 && mark <= 10) || !why) return null;
     return { score: Math.round(mark * 10) / 10, strengths: phrases(strengths, 5, 200), errors: phrases(errors, 5, 200), why };
   }, { maxTokens: 2400 });
+  if (found.general) return explained(found);
   const rating = ratingOf(found.score);
   const list = (label, items) => (items.length ? ` ${label}: ${items.join("; ")}.` : "");
   return {
     rating, score: found.score, strengths: found.strengths, errors: found.errors, judged_by: MODEL_NAME,
-    answer: `${rating.replace(/^./, (letter) => letter.toUpperCase())}, ${found.score} out of 10. ${found.why}${list("Strengths", found.strengths)}${found.errors.length ? list("Errors", found.errors) : " No errors found."}`,
+    answer: `${found.reply ? `${found.reply} ` : ""}${rating.replace(/^./, (letter) => letter.toUpperCase())}, ${found.score} out of 10. ${found.why}${list("Strengths", found.strengths)}${found.errors.length ? list("Errors", found.errors) : " No errors found."}`,
   };
 }

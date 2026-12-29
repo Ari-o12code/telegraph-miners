@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { findMoney, sayMoney } from "../../lib/money.js";
 import { findAward, sameVendor } from "./awards.js";
 
@@ -49,13 +49,14 @@ export async function verifyOrder({ po_number: given = "", vendor = "", question
   }
   const details = question.length > 0 ? question : given;
   const thin = details.replace(number ?? "", "").replace(vendor, "").match(/\d/) === null && !/\b(?:approved|cancell?ed|received|closed|invoice|receipt|limit|signed|pending|rejected|delivered)\b/i.test(details);
-  if (thin) return unknown(number, vendor);
-  const said = await ask(ai, RULES, [number && `PO number: ${number}`, vendor && `Vendor: ${vendor}`, `Request: ${details}`].filter(Boolean).join("\n"), ({ verified, status, amount, currency, vendor: seller, po_number: named, problems, reason }) => {
+  if (thin && (number || vendor)) return unknown(number, vendor);
+  const said = await askAbout(ai, RULES, [number && `PO number: ${number}`, vendor && `Vendor: ${vendor}`, `Request: ${details}`].filter(Boolean).join("\n"), ({ verified, status, amount, currency, vendor: seller, po_number: named, problems, reason }) => {
     const why = tidy(reason, 600);
     if (typeof verified !== "boolean" || !why || typeof status !== "string") return null;
     return { po_number: number ?? (tidy(named, 60) || null), verified, status: tidy(status, 40).toLowerCase(), amount: amount === null || !Number.isFinite(Number(amount)) ? null : Number(amount), currency: /^[A-Z]{3,4}$/.test(currency ?? "") ? currency : null, vendor: tidy(seller, 120) || vendor || null, problems: phrases(problems, 5), why };
   });
-  const { why, ...rest } = said;
+  if (said.general) return explained(said);
+  const { why, reply, ...rest } = said;
   const worth = rest.amount === null ? "" : `, for ${sayMoney(rest.amount, rest.currency)}`;
-  return { ...rest, source: `the details in the request, read by ${MODEL_NAME}`, answer: `${rest.verified ? "Yes, verified" : "No, not verified"}. Purchase order ${rest.po_number ?? "in the request"}${rest.vendor ? ` from ${rest.vendor}` : ""}${worth}: status ${rest.status}. ${why}` };
+  return { ...rest, source: `the details in the request, read by ${MODEL_NAME}`, answer: `${reply ? `${reply} ` : ""}${rest.verified ? "Yes, verified" : "No, not verified"}. Purchase order ${rest.po_number ?? "in the request"}${rest.vendor ? ` from ${rest.vendor}` : ""}${worth}: status ${rest.status}. ${why}` };
 }

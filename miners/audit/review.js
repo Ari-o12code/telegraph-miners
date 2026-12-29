@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { findWeaknesses, looksLikeSource, ownerPowers } from "./patterns.js";
 import { publishedSource } from "./source.js";
 
@@ -13,14 +13,14 @@ const LEVELS = ["none", "low", "medium", "high", "critical"];
 const CHARS = 14_000;
 const ADDRESS = /\b0x[0-9a-f]{40}\b/i;
 
-function report({ findings, risk, summary, about = "", proxy = false, powers = [], judgedBy, cut = false }) {
+function report({ findings, risk, summary, reply = "", about = "", proxy = false, powers = [], judgedBy, cut = false }) {
   const count = findings.length;
   const list = findings.slice(0, 5).map(({ severity, title, fix }) => `${title} (${severity})${fix ? `: ${fix.replace(/\.$/, "")}` : ""}`).join("; ");
   const lead = risk === "none" ? "No vulnerability found" : `${risk.replace(/^./, (letter) => letter.toUpperCase())} risk, with ${count} ${count === 1 ? "finding" : "findings"}`;
   const notes = [powers.length && `The owner can ${powers.join(", ")}.`, proxy && "It is a proxy, so its code can be replaced.", cut && "Only the first part of its source was read."].filter(Boolean).join(" ");
   return {
     risk_level: risk, safe: LEVELS.indexOf(risk) <= 1, vulnerability_count: count, findings: findings.map(({ severity, title }) => `${severity}: ${title}`), fixes: findings.map(({ fix }) => fix).filter(Boolean), owner_powers: powers, judged_by: judgedBy,
-    answer: `${about ? `${about}: ` : ""}${lead}. ${summary}${count ? ` Findings: ${list}.` : ""}${notes ? ` ${notes}` : ""}`,
+    answer: `${reply ? `${reply} ` : ""}${about ? `${about}: ` : ""}${lead}. ${summary}${count ? ` Findings: ${list}.` : ""}${notes ? ` ${notes}` : ""}`,
   };
 }
 
@@ -38,13 +38,14 @@ export async function audit({ contract, question = "" }, ai) {
   const text = `${about ? `${about}, compiled with ${read.compiler || "an unknown compiler"}.\n${question ? `Request: ${question}\n` : ""}` : ""}${source.slice(0, CHARS)}${hints}`;
   const shared = { about, proxy: read?.proxy, powers, cut: source.length > CHARS };
   try {
-    const found = await ask(ai, RULES, text, ({ findings, risk, summary }) => {
+    const found = await askAbout(ai, RULES, text, ({ findings, risk, summary }) => {
       const said = tidy(summary, 700);
       if (!said || !LEVELS.includes(risk) || !Array.isArray(findings)) return null;
       const list = findings.filter((one) => LEVELS.indexOf(one?.severity) > 0 && one.title).map(({ severity, title, fix }) => ({ severity, title: phrases([title], 1, 140)[0], fix: tidy(fix, 220) })).filter(({ title }) => title).slice(0, 8);
       const worst = list.reduce((most, { severity }) => Math.max(most, LEVELS.indexOf(severity)), 0);
       return { findings: list, risk: LEVELS[worst], summary: said };
     }, { maxTokens: 3000 });
+    if (found.general) return explained(found);
     return report({ ...found, ...shared, judgedBy: MODEL_NAME });
   } catch (error) {
     if (!read && !code) throw error;

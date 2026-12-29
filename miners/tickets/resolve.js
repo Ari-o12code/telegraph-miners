@@ -1,5 +1,5 @@
 import { badInput } from "../../lib/errors.js";
-import { MODEL_SMALL, SMALL_NAME, ask, phrases, tidy } from "../../lib/model.js";
+import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You resolve one customer support ticket, as the best agent on the team would.
 - Find what the customer needs, the most likely cause, and the fix. Use policies, order facts and product details only when the ticket gives them. Never invent a policy, a refund, a date, a link or a phone number: where one is needed, say who must check it.
@@ -28,15 +28,16 @@ export function byRules(ticket) {
 export async function resolveTicket({ ticket, question = "" }, ai) {
   const text = question && question !== ticket ? `${ticket}\n\nThe whole request: ${question}` : ticket;
   if (text.replace(/[^\p{L}]/gu, "").length < 8) throw badInput("Send the text of the support ticket.");
-  const found = await ask(ai, RULES, text, ({ resolved, resolution, steps, escalate, category, priority, brief }) => {
+  const found = await askAbout(ai, RULES, text, ({ resolved, resolution, steps, escalate, category, priority, brief }) => {
     const said = tidy(resolution, 900);
     const list = phrases(steps, 6, 200);
     if (typeof resolved !== "boolean" || !said || !list.length) return null;
     return { resolved, resolution: said, steps: list, escalate: tidy(escalate, 80) || null, category: tidy(category, 40).toLowerCase() || "general", priority: ["low", "normal", "high", "urgent"].includes(priority) ? priority : "normal", brief: tidy(brief, 80) || said.slice(0, 80), judgedBy: SMALL_NAME };
   }, { model: MODEL_SMALL }).catch(() => byRules(text));
-  const { judgedBy, ...rest } = found;
+  if (found.general) return explained(found);
+  const { judgedBy, reply, ...rest } = found;
   return {
     ...rest, sources: ["the ticket's own text"], judged_by: judgedBy,
-    answer: `${rest.resolved ? "Resolved" : "Not resolved yet"}. ${rest.resolution} Steps: ${rest.steps.map((step, i) => `${i + 1}. ${step}`).join(". ")}.${rest.escalate ? ` Pass it to ${rest.escalate}.` : ""}`,
+    answer: `${reply ? `${reply} ` : ""}${rest.resolved ? "Resolved" : "Not resolved yet"}. ${rest.resolution} Steps: ${rest.steps.map((step, i) => `${i + 1}. ${step}`).join(". ")}.${rest.escalate ? ` Pass it to ${rest.escalate}.` : ""}`,
   };
 }

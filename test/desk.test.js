@@ -86,3 +86,11 @@ test("grades an answer and refuses a score out of range", async () => {
   assert.match(found.answer, /^Failing, 1 out of 10\. The answer is wrong\. Errors: the capital is Canberra, not Sydney\.$/);
   await assert.rejects(evaluate({ task: "Capital?", output: "x" }, says({ score: 40, reason: "Great" })), { status: 503 });
 });
+
+test("answers a general question, and puts the point asked about first", async () => {
+  const general = says({ general: true, reply: "Three-way matching compares the order, the goods receipt and the invoice before payment." });
+  assert.match((await verifyOrder({ po_number: "What is three-way matching, and why is it used?" }, general, NOW)).answer, /^Three-way matching compares/);
+  assert.match((await reconcile({ invoice: "How does three-way matching work?" }, general)).answer, /^Three-way matching compares/);
+  const point = says({ delay_probability: 0.4, factors: ["ice"], days: null, reason: "Ice slows the ferry.", action: "", general: false, reply: "Ice in the Baltic is the main reason." });
+  assert.match((await delayRisk({ shipment: "Paper from Helsinki to Gdansk by ferry", question: "What is the main reason it could be late?" }, point)).answer, /^Ice in the Baltic is the main reason\. Medium risk of delay/);
+});
