@@ -1,11 +1,13 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { findCountry } from "../../lib/countries.js";
-import { plain, shardOf, wordsOf } from "./names.js";
+import { plain, shardOf, telling, walletKey, wordsOf } from "./names.js";
 
-const LISTS = { S: "US OFAC SDN List", C: "US OFAC Consolidated Non-SDN List", K: "UK Sanctions List" };
-const UN = "UN Security Council list";
+const LISTS = { S: "US OFAC SDN List", C: "US OFAC Consolidated Non-SDN List", N: "UN Security Council Consolidated List", E: "EU Consolidated Financial Sanctions List", K: "UK Sanctions List", A: "Canadian Autonomous Sanctions List" };
+const DATED = { S: "ofac", C: "ofac", N: "un", E: "eu", K: "uk", A: "canada" };
 const ENOUGH = 0.85;
+const CLOSE = 0.6;
 const DAY = 86_400_000;
+const SHORT = { ofac: "US OFAC", un: "UN", eu: "EU", uk: "UK", canada: "Canadian" };
 
 // Words that come before the name in a question, and where the name ends.
 const BEFORE = /^(?:please|can|could|you|check|if|whether|screen|screening|run|do|does|did|is|are|was|has|have|been|there|an?|the|name|named|person|individual|entity|company|vessel|ship|called|sanctions?|sanctioned|match(?:es)?|hits?|result|status|look|up|lookup|search|find|verify|tell|me|show|against|ofac|sdn|lists?|for|of|on|in|to|any|aml|kyc|compliance)$/i;
@@ -20,7 +22,8 @@ export function parseName(text) {
     while (words.length > 1 && BEFORE.test(words[0].replace(/[,:]$/, ""))) words.shift();
     name = words.join(" ").replace(AFTER, "").replace(/[?!:;]+|\.$/g, " ");
   }
-  name = name.replace(/\([^)]*\)/g, " ").replace(/,?\s*\b(?:born|dob|date of birth|nationality)\b.*$/i, "").replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,-]+$/g, "");
+  name = name.replace(/\([^)]*\)/g, " ").replace(/,?\s*\b(?:born|dob|date of birth|nationality)\b.*$/i, "").replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,-]+$/g, "")
+    .replace(/^(?:the\s+)?(?:(?:motor\s+)?vessel|ship|tanker|m\/?[vt]|company|entity|individual|person)\s+(?=\S)/i, "");
   if (plain(name).length < 2) throw badInput("name must be the name of a person, company, group or ship, in Latin letters.");
   if (findCountry(name)) throw notCovered(`${name} is a country. This checks the names of people, companies, groups and ships.`);
   return name.slice(0, 160);
@@ -28,7 +31,9 @@ export function parseName(text) {
 
 function near(a, b) {
   if (a === b) return 1;
-  const allowed = Math.min(a.length, b.length) >= 8 ? 2 : Math.min(a.length, b.length) >= 5 ? 1 : 0;
+  if (/\d/.test(a) || /\d/.test(b)) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 0;
+  const allowed = Math.min(a.length, b.length) >= 8 ? 2 : Math.min(a.length, b.length) >= 4 ? 1 : 0;
   if (allowed === 0 || Math.abs(a.length - b.length) > allowed) return 0;
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
@@ -64,12 +69,34 @@ async function readFile(env, path) {
 
 const longDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+const WALLET = /(?<![A-Za-z0-9])(?:0x[0-9a-f]{40}|bc1[0-9a-z]{25,87}|ltc1[0-9a-z]{25,87}|(?=[A-Za-z0-9]*\d)[1-9A-HJ-NP-Za-km-z]{26,95})(?![A-Za-z0-9])/i;
+const SOURCE = "US Treasury OFAC, the UN Security Council, the European Commission, the UK Foreign, Commonwealth & Development Office and Global Affairs Canada";
+
+const entryOf = (cells) => { const [list, id, kind, main, programme, added, born] = cells; return { list, id, kind, main, programme, added, born }; };
+
+async function findWallet(address, env, about, base) {
+  const key = walletKey(address);
+  const line = (await readFile(env, "wallets.txt")).split("\n").find((row) => row.startsWith(`${key}\t`));
+  const common = { ...base, name: address, lists_checked: [LISTS.S], source: "US Treasury OFAC" };
+  if (!line) return { ...common, matched: false, matches: [], lists: [], match_score: 0, answer: `No. Wallet ${address} is not among the crypto addresses on the ${LISTS.S} published ${longDay(about.ofac)}. OFAC doesn't publish every address a listed party uses, so this doesn't prove the wallet is clear.` };
+  const entry = entryOf(line.split("\t").slice(1));
+  return {
+    ...common, matched: true, lists: [LISTS.S], match_score: 1, total_matches: 1,
+    matches: [{ list: LISTS.S, entry: entry.main, kind: "wallet", programme: entry.programme, entry_id: entry.id, date: about.ofac, date_is: "list published", match_score: 1 }],
+    answer: `Yes. Wallet ${address} is on the ${LISTS.S} published ${longDay(about.ofac)}, under the entry ${entry.main} (${entry.programme}). Exact address match, score 1.`,
+  };
+}
+
 export async function screen({ name: text }, env, now = Date.now()) {
-  const name = parseName(text);
+  const wallet = text.match(WALLET)?.[0];
+  const imo = text.match(/\bIMO\D{0,12}(\d{7})(?!\d)/i)?.[1];
+  const name = wallet ? "" : imo ? `IMO ${imo}` : parseName(text);
   const words = wordsOf(name);
   const about = JSON.parse(await readFile(env, "about.json"));
   // The lists are refreshed daily. An old copy could miss a new entry.
   if (now - Date.parse(about.fetched) > 7 * DAY) throw unavailable("The copy of the sanctions lists is more than a week old, so I can't answer from it.");
+  const base = { name, matched: false, matches: [], lists: [], match_score: 0, lists_checked: Object.values(LISTS), list_dates: { ofac: about.ofac, un: about.un, eu: about.eu, uk: about.uk, canada: about.canada }, source: SOURCE };
+  if (wallet) return findWallet(wallet, env, about, base);
   // A match shares nearly every word, so the three rarest words find it.
   const wanted = [...new Set(words.map(shardOf))].sort((a, b) => about.sizes[a] - about.sizes[b]).slice(0, 3);
   const files = await Promise.all(wanted.map((shard) => readFile(env, `s/${shard}.txt`)));
@@ -77,36 +104,44 @@ export async function screen({ name: text }, env, now = Date.now()) {
   for (const file of files) {
     for (const line of file.split("\n")) {
       if (!line) continue;
-      const [key, alias, list, id, kind, main, programme, added, born, un] = line.split("\t");
-      const { hits, covered, value } = score(words, wordsOf(key));
+      const [key, alias, ...rest] = line.split("\t");
+      const { hits, covered, value } = score(words, telling(key));
       if (hits === 0) continue;
-      const code = `${list}${id}`;
-      if (value > (found.get(code)?.value ?? 0)) found.set(code, { value, hits, covered, alias, list, id, kind, main, programme, added, born, un: un === "1" });
+      const entry = entryOf(rest);
+      const code = `${entry.list}${entry.id}`;
+      if (value > (found.get(code)?.value ?? 0)) found.set(code, { ...entry, alias, value, hits, covered });
     }
   }
   const all = [...found.values()].sort((a, b) => b.value - a.value || (a.alias ? 1 : 0) - (b.alias ? 1 : 0));
   // One word alone counts only when it is the whole name on the list.
   const single = words.length === 1;
   const good = all.filter(({ value, covered }) => value >= ENOUGH && (!single || covered >= 0.9));
-  const checked = `the US OFAC lists (published ${longDay(about.ofac)}) and the UK Sanctions List (${longDay(about.uk)}), which includes UN listings`;
-  const base = { name, list_dates: { ofac: about.ofac, uk: about.uk }, lists_checked: [LISTS.S, LISTS.C, LISTS.K, `${UN} (through the UK list)`], source: "US Treasury OFAC and the UK Foreign, Commonwealth & Development Office" };
-  const show = (entry) => ({ list: LISTS[entry.list], entry: entry.main, ...(entry.alias ? { matched_alias: entry.alias } : {}), kind: entry.kind, programme: entry.programme, entry_id: entry.id, date: entry.added || about.ofac, date_is: entry.added ? "designated" : "list published", ...(entry.born ? { born: entry.born } : {}), match_score: entry.value });
+  const checked = "the US OFAC, UN, EU, UK and Canadian sanctions lists";
+  const show = (entry) => ({ list: LISTS[entry.list], entry: entry.main, ...(entry.alias ? { matched_alias: entry.alias } : {}), kind: entry.kind, programme: entry.programme, entry_id: entry.id, date: entry.added || about[DATED[entry.list]], date_is: entry.added ? "designated" : "list published", ...(entry.born ? { born: entry.born } : {}), match_score: entry.value });
+  // The best entry on each list, leaving out one that OFAC carries on both of its lists.
+  const bestOf = (entries) => Object.keys(LISTS).map((list) => entries.find((entry) => entry.list === list)).filter((entry, _, picked) => entry && !(entry.list === "C" && picked[0]?.main === entry.main)).sort((a, b) => b.value - a.value);
+  const say = (entry, i, [first]) => `the ${LISTS[entry.list]}: ${entry.main}${entry.alias ? `, also listed as ${entry.alias}` : ""} (${[entry.programme, entry.born && `born ${entry.born}`, entry.added ? `designated ${longDay(entry.added)}` : `list published ${longDay(about[DATED[entry.list]])}`, entry.value !== first.value && `score ${entry.value}`].filter(Boolean).join(", ")})`;
   if (good.length === 0) {
     const partly = single ? all.filter(({ hits }) => hits > 0) : [];
-    const hint = partly.length > 0 ? ` One word is too little to check. It is part of ${partly.length} longer listed ${partly.length === 1 ? "name" : "names"}, such as ${partly[0].main}, so give the full name.` : all[0]?.value >= 0.6 && all[0].hits > 1 ? ` The closest entry is ${all[0].main} on the ${LISTS[all[0].list]}, which is not the same name.` : "";
-    return {
-      ...base, matched: false, matches: [], lists: [], match_score: single ? 0 : all[0]?.value ?? 0,
-      answer: `No name match found for "${name}" on ${checked}.${hint} This checks names only, so it doesn't prove that a person or company is clear.`,
-    };
+    const near = single ? [] : bestOf(all.filter(({ value, hits }) => value >= CLOSE && hits > 1)).slice(0, 2);
+    const hint = partly.length > 0 ? ` One word is too little to check. It is part of ${partly.length} longer listed ${partly.length === 1 ? "name" : "names"}, such as ${partly[0].main}, so give the full name.`
+      : near.length > 0 ? ` The closest ${near.length === 1 ? "entry is" : "entries are"} on ${near.map((entry) => `${say(entry, 0, [entry])}, score ${entry.value} of 1`).join("; and on ")}.` : "";
+    return { ...base, match_score: single ? 0 : all[0]?.value ?? 0, answer: `No name match found for "${name}" on ${checked}.${hint} This checks names only, so it doesn't prove that a person or company is clear.` };
   }
-  const top = [];
-  for (const list of ["S", "C", "K"]) top.push(...good.filter((entry) => entry.list === list).slice(0, 2));
-  const best = ["S", "C", "K"].map((list) => good.find((entry) => entry.list === list)).filter((entry, _, [first]) => entry && !(entry.list === "C" && entry.main === first?.main)).sort((a, b) => b.value - a.value);
-  const say = (entry) => `the ${LISTS[entry.list]}: ${entry.main}${entry.alias ? `, also listed as ${entry.alias}` : ""} (${[entry.programme, entry.born && `born ${entry.born}`, entry.added ? `designated ${longDay(entry.added)}` : `list published ${longDay(about.ofac)}`].filter(Boolean).join(", ")})`;
+  const best = bestOf(good);
+  const top = Object.keys(LISTS).flatMap((list) => good.filter((entry) => entry.list === list).slice(0, 2));
   const others = good.filter((entry) => !best.some(({ main }) => main === entry.main)).length;
-  const lists = [...new Set([...best.map(({ list }) => LISTS[list]), ...(best.some(({ un }) => un) ? [UN] : [])])];
+  const exact = good[0].value === 1;
+  const lists = best.map(({ list }) => LISTS[list]);
+  const from = (entries) => new Set(entries.map(({ list }) => DATED[list]));
+  // One word can sit inside a longer listed name, so that list isn't called clear.
+  const partly = single ? from(all.filter(({ hits }) => hits > 0)) : new Set();
+  const absent = Object.keys(SHORT).filter((list) => !from(good).has(list) && !partly.has(list)).map((list) => SHORT[list]);
+  const longer = [...partly].filter((list) => !from(good).has(list)).map((list) => { const { main } = all.find((entry) => DATED[entry.list] === list); return ` The word is part of a longer name on the ${SHORT[list]} list, ${main}.`; }).join("");
+  const year = text.match(/\b(?:born|dob|date of birth)\b\D{0,20}(?:\d{1,2}\D{1,12}){0,2}((?:19|20)\d\d)\b/i)?.[1];
+  const born = year && best[0].born && year !== best[0].born ? ` You gave ${year} as the birth year, and the first entry says ${best[0].born}.` : "";
   return {
     ...base, matched: true, matches: top.map(show), lists, match_score: good[0].value, total_matches: good.length,
-    answer: `Name match found for "${name}" on ${best.map(say).join("; and on ")}.${best.some(({ un }) => un) ? " The UN Security Council lists that one too." : ""}${others > 0 ? ` ${others} other ${others === 1 ? "entry has" : "entries have"} a similar name.` : ""} A name match alone doesn't show that it is the same ${best[0].kind === "person" ? "person" : "party"}, so compare the details.`,
+    answer: `${exact ? "Name match" : "Close name match"} found for "${name}", score ${good[0].value} of 1, on ${best.map(say).join("; and on ")}.${absent.length > 0 ? ` No match on the ${absent.join(", ").replace(/, ([^,]+)$/, " or $1")} ${absent.length === 1 ? "list" : "lists"}.` : ""}${longer}${born}${others > 0 ? ` ${others} other ${others === 1 ? "entry has" : "entries have"} a similar name.` : ""} A name match alone doesn't show that it is the same ${best[0].kind === "person" ? "person" : "party"}, so compare the details.`,
   };
 }

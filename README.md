@@ -30,9 +30,9 @@ Small services that answer single, checkable questions for the Telegraph network
 | `threats` | `/v1/hash?indicator=` | Whether a file hash is known malware | Team Cymru |
 | `prices` | `/v1/price?symbol=` | A coin's price in US dollars, now | Chainlink price feeds, read on chain |
 | `reserves` | `/v1/reserve?asset=` | The reserve reported on chain behind a token | Chainlink proof-of-reserve feeds, read on chain |
-| `weather` | `/v1/temperature?location=` | The temperature now in a town or at a point | Airport weather reports from the US National Weather Service |
+| `weather` | `/v1/temperature?location=` | The temperature now in a town or at a point | Open-Meteo, and airport weather reports from the US National Weather Service |
 | `papers` | `/v1/papers?query=` | Research papers on a topic, with DOIs | Crossref, arXiv |
-| `sanctions` | `/v1/screen?name=` | Whether a name matches an entry on a sanctions list | US OFAC lists, UK Sanctions List with its UN listings |
+| `sanctions` | `/v1/screen?name=` | Whether a name, ship or wallet matches an entry on a sanctions list | US OFAC, UN, EU, UK and Canadian lists |
 | `currency` | `/v1/fx?currency=` | Units of a currency for 1 US dollar, now | Coinbase, checked against the European Central Bank |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
@@ -101,9 +101,9 @@ The sanctions lists change often. `npm run lists` fetches them and cuts them int
 - `power` covers six US grid operators and 22 European bidding zones. PJM shares prices only with registered accounts, so it is left out. European prices are converted from euros at the European Central Bank's daily rate.
 - `sensors` needs a station number. Readings are provisional.
 - `prices` and `reserves` repeat what a feed reports, with the time it was written. A feed that has gone quiet is refused. `reserves` does not audit anything.
-- `weather` gives the last reading from the nearest airport station, so it can differ from a forecast site by a degree or two. It gives no forecasts.
+- `weather` gives Open-Meteo's current figure for the place, with the nearest airport reading beside it. The two can differ by a degree or two. If Open-Meteo is down, the airport reading stands in. It gives no forecasts.
 - `papers` matches titles and abstracts. It does not read or judge the papers.
-- `sanctions` compares names only. A match is not proof that it is the same person, and no match is not proof that anyone is clear. It covers the US and UK lists, and the UN listings that the UK list carries. It needs Latin letters.
+- `sanctions` compares names only. A match is not proof that it is the same person, and no match is not proof that anyone is clear. It allows for small spelling differences and says so. Wallets are checked against OFAC's published addresses. It needs Latin letters.
 - `threats` reports what public lists say. An address on no list is not proven safe.
 
 ## Notices
@@ -114,6 +114,6 @@ Rates are repeated from the sources in the table and may be revised by them. Non
 
 Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from Bundesnetzagentur | SMARD.de and energy-charts.info, both under CC BY 4.0, Energi Data Service, Elpriset just nu and Hva koster strømmen. Yields and pool sizes are from DefiLlama. None of them endorses this service.
 
-Town names are from GeoNames, under CC BY 4.0. Weather reports are from the US National Weather Service. The UK Sanctions List contains public sector information licensed under the Open Government Licence v3.0. Thank you to arXiv for use of its open access interoperability.
+Town names are from GeoNames, under CC BY 4.0. Weather data is by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0, and airport reports are from the US National Weather Service. Sanctions entries are from US Treasury OFAC, the UN Security Council, the European Commission and Global Affairs Canada. The UK Sanctions List contains public sector information licensed under the Open Government Licence v3.0. Thank you to arXiv for use of its open access interoperability.
 
 © 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.

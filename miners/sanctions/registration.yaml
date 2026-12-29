@@ -4,7 +4,7 @@ slug: plain-sanctions-names
 protocol: generic
 name: Plain Sanctions Names
 description: >-
-  Whether a name matches an entry on the US OFAC lists or the UK Sanctions List, which includes UN listings, with the list, entry and date. Reports name matches only and never says who a person is.
+  Whether a name, ship or crypto wallet matches an entry on the US OFAC, UN, EU, UK or Canadian sanctions lists, with the list, entry, date and match score. Reports matches only and never says who a person is.
 base_url: https://miner-sanctions.plain-checks.workers.dev
 auth:
   type: none
@@ -26,7 +26,7 @@ endpoints:
           - name: name
             type: string
             intents: ["*"]
-            description: Name of a person, company, group or ship, for example Rosneft.
+            description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
 semantics:
   supported_intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
   signal_mapping:
@@ -37,7 +37,7 @@ input_schema:
   properties:
     name:
       type: string
-      description: Name of a person, company, group or ship, for example Rosneft.
+      description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
 output_schema:
   type: object
   required: [answer]

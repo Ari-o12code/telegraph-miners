@@ -5,11 +5,13 @@ const COMMON = new Set("the of and for in de la el al ul bin ibn abu abd mr mrs 
 
 export const plain = (text) => String(text ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[øđłßæœıþð]/g, (letter) => LETTERS[letter]).replace(/['’`ʿʾ"]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
-export function wordsOf(name) {
-  const all = plain(name).split(" ").filter(Boolean);
-  const telling = all.filter((word) => !COMMON.has(word) && word.length > 1);
-  return telling.length > 0 ? telling : all;
+// For text that plain() has been through already.
+export function telling(text) {
+  const all = text.split(" ").filter(Boolean);
+  const kept = all.filter((word) => !COMMON.has(word) && word.length > 1);
+  return kept.length > 0 ? kept : all;
 }
+export const wordsOf = (name) => telling(plain(name));
 
 // The sound of a word, so that Hezbollah and Hizballah are filed together.
 const skeleton = (word) => {
@@ -23,3 +25,6 @@ export function shardOf(word) {
   for (const letter of skeleton(word)) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
   return (hash >>> 0) % SHARDS;
 }
+
+// Wallets written as hex mean the same in either case.
+export const walletKey = (address) => (/^0x/i.test(address) ? address.toLowerCase() : address);
