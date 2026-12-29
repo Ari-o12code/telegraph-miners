@@ -20,11 +20,14 @@ const skeleton = (word) => {
 };
 
 export const SHARDS = 2048;
-export function shardOf(word) {
+export const DETAIL_FILES = 1024;
+function hashOf(text) {
   let hash = 2166136261;
-  for (const letter of skeleton(word)) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
-  return (hash >>> 0) % SHARDS;
+  for (const letter of text) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
+  return hash >>> 0;
 }
+export const shardOf = (word) => hashOf(skeleton(word)) % SHARDS;
+export const detailFile = (code) => hashOf(code) % DETAIL_FILES;
 
 // Wallets written as hex mean the same in either case.
 export const walletKey = (address) => (/^0x/i.test(address) ? address.toLowerCase() : address);

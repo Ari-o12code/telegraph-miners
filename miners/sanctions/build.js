@@ -1,5 +1,5 @@
 // Turn the published lists into small files, one for each group of words.
-import { SHARDS, plain, shardOf, walletKey, wordsOf } from "./names.js";
+import { DETAIL_FILES, SHARDS, detailFile, plain, shardOf, walletKey, wordsOf } from "./names.js";
 
 export function* readCsv(text, comma = ",") {
   let row = [];
@@ -21,11 +21,19 @@ export function* readCsv(text, comma = ",") {
   if (cell || row.length > 0) yield [...row, cell];
 }
 
-const tidy = (text) => String(text ?? "").replace(/^-0-\s*$/, "").replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+const tidy = (text) => String(text ?? "").replaceAll("\\n", " ").replace(/^-0-\s*$/, "").replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 
 // OFAC cuts a long remark and carries on in a second file.
 const WALLET = /Digital Currency Address - \S+ ([A-Za-z0-9]{20,100})/g;
 const imoOf = (text) => String(text).match(/\bIMO (\d{7})\b/)?.[1] ?? "";
+
+// What an entry says about itself, as one line: "Title: x; Flag: y; ...".
+const LONGEST = 900;
+const says = (parts) => Object.entries(parts).filter(([, text]) => text).map(([name, text]) => (name === "_" ? text : `${name}: ${text}`)).join("; ").slice(0, LONGEST);
+const withoutWallets = (text) => {
+  const count = [...text.matchAll(WALLET)].length;
+  return `${tidy(text.replace(/(?:alt\. )?(?:Secondary sanctions risk:|Additional Sanctions Information|Transactions Prohibited For|Website|Email Address|Executive Order 13662 Directive Determination)[^;]*(?:;\s*|\.?$)/g, "").replace(/(?:alt\. )?Digital Currency Address - \S+ [A-Za-z0-9]{20,100}[;.]?\s*/g, ""))}${count ? ` ${count} crypto ${count === 1 ? "address is" : "addresses are"} listed for it.` : ""}`.trim();
+};
 
 // Each entry: list code, id, kind, main name, other names, programme, date added and birth year.
 export function readOfac(code, main, aliases, comments = "") {
@@ -35,7 +43,8 @@ export function readOfac(code, main, aliases, comments = "") {
     if (cells.length < 4 || !/^\d+$/.test(cells[0])) continue;
     const kind = { individual: "person", vessel: "ship", aircraft: "aircraft" }[tidy(cells[2])] ?? "body";
     const remarks = `${(cells[11] ?? "").trimEnd()}${rest.get(cells[0]) ?? ""}`;
-    entries.set(cells[0], { list: code, id: cells[0], kind, name: tidy(cells[1]), names: [], programme: tidy(cells[3]).replace(/\] \[/g, ", ").slice(0, 60), added: "", born: remarks.match(/DOB (?:circa )?(?:\d{1,2} )?(?:[A-Z][a-z]{2} )?(\d{4})/)?.[1] ?? "", imo: kind === "ship" ? imoOf(remarks) : "", wallets: [...remarks.matchAll(WALLET)].map(([, address]) => address) });
+    entries.set(cells[0], { list: code, id: cells[0], kind, name: tidy(cells[1]), names: [], programme: tidy(cells[3]).replace(/\] \[/g, ", ").slice(0, 120), added: "", born: remarks.match(/DOB (?:circa )?(?:\d{1,2} )?(?:[A-Z][a-z]{2} )?(\d{4})/)?.[1] ?? "", imo: kind === "ship" ? imoOf(remarks) : "", wallets: [...remarks.matchAll(WALLET)].map(([, address]) => address),
+      detail: says({ Title: tidy(cells[4]), "Vessel type": kind === "ship" ? tidy(cells[6]) : "", Flag: tidy(cells[9]), Owner: tidy(cells[10]), _: withoutWallets(tidy(remarks)) }) });
   }
   for (const cells of readCsv(aliases)) if (cells.length >= 4 && entries.has(cells[0])) entries.get(cells[0]).names.push(tidy(cells[3]));
   return [...entries.values()];
@@ -59,6 +68,7 @@ export function readUk(text) {
       entries.set(id, {
         list: "K", id, kind: { Individual: "person", Ship: "ship" }[at("Designation Type")] ?? "body", name: "", names: [], added: day(at("Date Designated")), born: at("D.O.B").match(/(\d{4})/)?.[1] ?? "",
         programme: at("Regime Name").replace(/^The /, "").replace(/ \((?:Sanctions|EU Exit)\).*$/, "").replace(/ Regulations.*$/, "").slice(0, 60), imo: at("IMO number").match(/\d{7}/)?.[0] ?? "",
+        detail: says({ Position: at("Position"), DOB: at("D.O.B"), nationality: at("Nationality(/ies)"), "Vessel type": at("Type of ship"), Flag: at("Current believed flag of ship"), "IMO": at("IMO number"), Reasons: at("UK Statement of Reasons"), Notes: at("Other Information") }),
       });
     }
     const entry = entries.get(id);
@@ -78,7 +88,7 @@ export function readEu(text) {
     const at = (name) => tidy(cells[header[name]]);
     const id = at("Entity_EU_ReferenceNumber");
     if (!id) continue;
-    if (!entries.has(id)) entries.set(id, { list: "E", id, kind: at("Entity_SubjectType") === "P" ? "person" : "body", name: "", names: [], programme: at("Entity_Regulation_Programme").slice(0, 60), added: at("Entity_DesignationDate"), born: "" });
+    if (!entries.has(id)) entries.set(id, { list: "E", id, kind: at("Entity_SubjectType") === "P" ? "person" : "body", name: "", names: [], programme: at("Entity_Regulation_Programme").slice(0, 60), added: at("Entity_DesignationDate"), born: "", detail: says({ nationality: at("Citizenship_CountryDescription"), Remark: at("Entity_Remark") }) });
     const entry = entries.get(id);
     const name = at("NameAlias_WholeName");
     if (LATIN.test(name)) { if (entry.name) entry.names.push(name); else entry.name = name; }
@@ -97,6 +107,7 @@ export function readUn(text) {
     name: ["FIRST_NAME", "SECOND_NAME", "THIRD_NAME", "FOURTH_NAME"].map((name) => tag(block, name)).filter(Boolean).join(" "),
     names: [...block.matchAll(/<ALIAS_NAME>([^<]*)<\/ALIAS_NAME>/g)].map(([, name]) => tidy(unescape(name))).filter((name) => LATIN.test(name)),
     programme: tag(block, "UN_LIST_TYPE").slice(0, 60), added: tag(block, "LISTED_ON").slice(0, 10), born: block.match(/<INDIVIDUAL_DATE_OF_BIRTH>[\s\S]*?<(?:YEAR|DATE)>(\d{4})/)?.[1] ?? "",
+    detail: says({ Role: tidy(unescape(block.match(/<DESIGNATION>\s*<VALUE>([^<]*)/)?.[1] ?? "")), nationality: tidy(unescape(block.match(/<NATIONALITY>\s*<VALUE>([^<]*)/)?.[1] ?? "")), Comments: tag(block, "COMMENTS1") }),
   })).filter(({ id, name }) => id && name);
 }
 
@@ -133,6 +144,16 @@ export function shards(entries) {
       const row = `${plain(one)}\t${one === entry.name ? "" : one}\t${line(entry)}`;
       for (const shard of new Set(words.map(shardOf))) files[shard].push(row);
     }
+  }
+  return files.map((rows) => rows.join("\n"));
+}
+
+// What each entry says and its other names, filed by the entry's own code.
+export function details(entries) {
+  const files = Array.from({ length: DETAIL_FILES }, () => []);
+  for (const { list, id, detail, names } of entries) {
+    const code = `${list}${id}`;
+    if (detail || names.length > 0) files[detailFile(code)].push([code, detail ?? "", [...new Set(names)].slice(0, 8).join(" | ").slice(0, 400)].join("\t"));
   }
   return files.map((rows) => rows.join("\n"));
 }

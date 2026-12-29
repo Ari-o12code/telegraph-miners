@@ -1,6 +1,6 @@
 // Fetch the US, UN, EU, UK and Canadian sanctions lists and cut them into small files for the sanctions miner.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { readCanada, readEu, readOfac, readUk, readUn, shards, wallets } from "../miners/sanctions/build.js";
+import { details, readCanada, readEu, readOfac, readUk, readUn, shards, wallets } from "../miners/sanctions/build.js";
 
 const OFAC = "https://www.treasury.gov/ofac/downloads";
 const UK = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv";
@@ -38,6 +38,9 @@ rmSync(folder, { recursive: true, force: true });
 mkdirSync(new URL("s/", folder), { recursive: true });
 const files = shards(Object.values(read).flat());
 files.forEach((text, i) => writeFileSync(new URL(`s/${i}.txt`, folder), text));
+mkdirSync(new URL("d/", folder), { recursive: true });
+details(Object.values(read).flat()).forEach((text, i) => writeFileSync(new URL(`d/${i}.txt`, folder), text));
+const told = Object.fromEntries(Object.entries(read).map(([name, entries]) => [name, entries.filter(({ detail }) => detail).length]));
 writeFileSync(new URL("wallets.txt", folder), held);
 writeFileSync(new URL("about.json", folder), JSON.stringify({ ...about, sizes: files.map((text) => text.length) }));
-console.log(JSON.stringify(about), `largest file ${Math.max(...files.map((text) => text.length))} bytes`);
+console.log(JSON.stringify(about), JSON.stringify({ told }), `largest file ${Math.max(...files.map((text) => text.length))} bytes`);

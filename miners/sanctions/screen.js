@@ -1,9 +1,12 @@
 import { badInput, notCovered, unavailable } from "../../lib/errors.js";
 import { findCountry } from "../../lib/countries.js";
-import { plain, shardOf, telling, walletKey, wordsOf } from "./names.js";
+import { givenIn, pairIn, weigh } from "./compare.js";
+import { detailFile, plain, shardOf, telling, walletKey, wordsOf } from "./names.js";
+import { explain, tagsIn } from "./programmes.js";
 
 const LISTS = { S: "US OFAC SDN List", C: "US OFAC Consolidated Non-SDN List", N: "UN Security Council Consolidated List", E: "EU Consolidated Financial Sanctions List", K: "UK Sanctions List", A: "Canadian Autonomous Sanctions List" };
 const DATED = { S: "ofac", C: "ofac", N: "un", E: "eu", K: "uk", A: "canada" };
+const ORDER = "SCNEKA";
 const ENOUGH = 0.85;
 const DAY = 86_400_000;
 const SHORT = { ofac: "US OFAC", un: "UN", eu: "EU", uk: "UK", canada: "Canadian" };
@@ -57,7 +60,7 @@ export function score(asked, listed) {
   }
   const covers = sum / asked.length;
   const covered = sum / listed.length;
-  return { hits, covered, value: Math.round((covers * 0.7 + Math.min(covered, 1) * 0.3) * 100) / 100 };
+  return { hits, covered, exact: asked.every((word) => listed.includes(word)), value: Math.round((covers * 0.7 + Math.min(covered, 1) * 0.3) * 100) / 100 };
 }
 
 async function readFile(env, path) {
@@ -76,7 +79,6 @@ const entryOf = (cells) => { const [list, id, kind, main, programme, added, born
 // The lists a question names, so the answer can start with them.
 const NAMED = { ofac: /\bofac\b|\bsdn\b|\bus(?:a)?\b(?= (?:treasury|sanction|list|consolidated))|\btreasury\b/i, un: /\bUN(?:SC)?\b|united nations|security council/, eu: /\bEU\b|european union|european commission/, uk: /\bUK\b|\bhmt\b|hm treasury|\bofsi\b|united kingdom|british/i, canada: /\bcanad|\bsema\b/i };
 const askedFor = (question) => Object.keys(NAMED).filter((list) => NAMED[list].test(question));
-const BORN = /\b(?:born|dob|d\.o\.b\.?|date of birth|birth year|year of birth)\b\D{0,20}(?:\d{1,2}\D{1,12}){0,2}((?:19|20)\d\d)\b/i;
 
 const percent = (value) => `${Math.round(value * 100)}%`;
 const joined = (names, word) => names.join(", ").replace(/, ([^,]+)$/, ` ${word} $1`);
@@ -103,14 +105,58 @@ async function search(words, env, about) {
     for (const line of file.split("\n")) {
       if (!line) continue;
       const [key, alias, ...rest] = line.split("\t");
-      const { hits, covered, value } = score(words, telling(key));
+      const { hits, covered, exact, value } = score(words, telling(key));
       if (hits === 0) continue;
       const entry = entryOf(rest);
       const code = `${entry.list}${entry.id}`;
-      if (value > (found.get(code)?.value ?? 0)) found.set(code, { ...entry, alias, value, covered });
+      if (value > (found.get(code)?.value ?? 0)) found.set(code, { ...entry, alias, value, covered, exact });
     }
   }
-  return [...found.values()].sort((a, b) => b.value - a.value || (a.alias ? 1 : 0) - (b.alias ? 1 : 0));
+  return [...found.values()].sort((a, b) => b.value - a.value || (a.alias ? 1 : 0) - (b.alias ? 1 : 0) || ORDER.indexOf(a.list) - ORDER.indexOf(b.list));
+}
+
+// What an entry says about itself, and its other names.
+async function detailOf(env, { list, id }) {
+  const code = `${list}${id}`;
+  const file = await readFile(env, `d/${detailFile(code)}.txt`).catch(() => "");
+  const [, detail = "", names = ""] = file.split("\n").find((row) => row.startsWith(`${code}\t`))?.split("\t") ?? [];
+  return { detail, names: names ? names.split(" | ") : [] };
+}
+
+// How many entries with the name are read in full and compared.
+const COMPARED = 24;
+const WANTS_DETAIL = /\b(?:remarks?|why|reasons?|grounds?|details?|identif\w+|alias(?:es)?|a\.?k\.?a|known as|other names?|passports?|birth|born|dob|role|position|title|flag|owner|addresses|programmes?|programs?|designat\w+)\b/i;
+const cut = (text, most) => (text.length <= most ? text : `${text.slice(0, text.lastIndexOf(" ", most))} ...`);
+const same = (kind) => ({ person: "person", ship: "ship" }[kind] ?? "party");
+const differing = (points) => points.map(({ what, given, listed }) => `you gave ${what === "kind" ? given : `${what} ${given}`}, and the entry has ${listed}`).join("; ");
+// One word counts only when it is the whole listed name. A person's near spelling gives way to longer names that hold the word itself.
+const goodOf = (all, single) => {
+  const held = single && all.some(({ exact }) => exact);
+  return all.filter(({ value, covered, exact, kind }) => value >= ENOUGH && (!single || (covered >= 0.9 && (exact || !held || kind !== "person"))));
+};
+
+async function findNamed(name, env, about) {
+  const words = wordsOf(name);
+  return words.length === 0 ? [] : goodOf(await search(words, env, about), words.length === 1);
+}
+
+// Whether two names lead to one entry.
+async function comparePair(pair, env, about, base) {
+  const [one, two] = pair.map((text) => { try { return parseName(text); } catch { return text.trim(); } });
+  const [first, second] = await Promise.all([findNamed(one, env, about), findNamed(two, env, about)]);
+  if (first.length === 0 && second.length === 0) return null;
+  const say = (entry) => `${entry.main} (${LISTS[entry.list]}, ${explain(entry.programme)})`;
+  const shared = first.find((a) => second.some((b) => a.list === b.list && a.id === b.id));
+  const show = (entry) => ({ list: LISTS[entry.list], entry: entry.main, kind: entry.kind, programme: entry.programme, entry_id: entry.id, match_score: entry.value });
+  if (shared) {
+    const { names } = await detailOf(env, shared);
+    return { ...base, name: `${one}; ${two}`, matched: true, matches: [show(shared)], lists: [LISTS[shared.list]], match_score: shared.value, answer: `Yes. "${one}" and "${two}" lead to the same entry: ${say(shared)}.${names.length > 0 ? ` Its other names include ${names.slice(0, 5).join("; ")}.` : ""}` };
+  }
+  const found = [first[0], second[0]].filter(Boolean);
+  const answer = found.length === 2
+    ? `No, they are separate entries. "${one}" is ${say(first[0])}, and "${two}" is ${say(second[0])}. Neither entry gives the other as another name.`
+    : `Nothing on the lists shows that they are the same. "${first[0] ? one : two}" is listed as ${say(found[0])}, but "${first[0] ? two : one}" is not on any of the ${Object.keys(LISTS).length} lists, and that entry doesn't give it as another name.`;
+  return { ...base, name: `${one}; ${two}`, matched: false, matches: found.map(show), lists: found.map(({ list }) => LISTS[list]), match_score: 0.2, answer };
 }
 
 export async function screen({ name: text, question = "" }, env, now = Date.now()) {
@@ -123,24 +169,33 @@ export async function screen({ name: text, question = "" }, env, now = Date.now(
   const base = { name, matched: false, matches: [], lists: [], match_score: 0, lists_checked: Object.values(LISTS), list_dates: { ofac: about.ofac, un: about.un, eu: about.eu, uk: about.uk, canada: about.canada }, source: SOURCE };
   if (wallet) return findWallet(wallet, env, about, base);
 
+  const whole = question || text;
+  const pair = pairIn(whole);
+  const compared = pair && await comparePair(pair, env, about, base);
+  if (compared) return compared;
   const words = wordsOf(name);
   const all = await search(words, env, about);
-  // One word alone counts only when it is the whole name on the list.
   const single = words.length === 1;
-  const good = all.filter(({ value, covered }) => value >= ENOUGH && (!single || covered >= 0.9));
+  const given = givenIn(`${text} ${question}`);
   const asked = askedFor(`${text} ${question}`);
+  const rank = ({ agree, differ, unread }) => (unread ? -1 : (agree.length > 0 ? 2 : 0) + (differ.length === 0 ? 1 : 0));
+  const weighed = await Promise.all(goodOf(all, single).map((entry, i) => (i < COMPARED ? detailOf(env, entry).then((told) => ({ ...entry, ...told, ...weigh(entry, told.detail, given) })) : { ...entry, detail: "", names: [], agree: [], differ: [], unread: true })));
+  const good = weighed.sort((a, b) => rank(b) - rank(a) || b.value - a.value);
   const order = [...asked, ...Object.keys(SHORT).filter((list) => !asked.includes(list))];
   const from = (entries) => new Set(entries.map(({ list }) => DATED[list]));
-  const year = `${text} ${question}`.match(BORN)?.[1];
 
   const show = (entry) => ({ list: LISTS[entry.list], entry: entry.main, ...(entry.alias ? { matched_alias: entry.alias } : {}), kind: entry.kind, programme: entry.programme, entry_id: entry.id, date: entry.added || about[DATED[entry.list]], date_is: entry.added ? "designated" : "list published", ...(entry.born ? { born: entry.born } : {}), match_score: entry.value });
-  const say = (entry) => `${LISTS[entry.list]}: ${entry.main}${entry.alias ? `, also listed as ${entry.alias}` : ""} (${[entry.programme, entry.born && `born ${entry.born}`, entry.added ? `designated ${longDay(entry.added)}` : `list of ${longDay(about[DATED[entry.list]])}`, `match confidence ${percent(entry.value)}`].filter(Boolean).join(", ")})`;
+  const say = (entry) => `${LISTS[entry.list]}: ${entry.main}${entry.alias ? `, also listed as ${entry.alias}` : ""} (${[explain(entry.programme), entry.born && `born ${entry.born}`, entry.added ? `designated ${longDay(entry.added)}` : `list of ${longDay(about[DATED[entry.list]])}`, `match confidence ${percent(entry.value)}`].filter(Boolean).join(", ")})`;
 
   if (good.length === 0) {
     const where = asked.length > 0 ? `the ${joined(asked.map((list) => SHORT[list]), "or")} sanctions ${asked.length === 1 ? "list" : "lists"} you asked about${asked.length < order.length ? `, or on the ${joined(order.slice(asked.length).map((list) => SHORT[list]), "or")} ${order.length - asked.length === 1 ? "list" : "lists"}` : ""}` : `the ${joined(order.map((list) => SHORT[list]), "or")} sanctions lists`;
     const near = all[0];
+    if (single && !imo && near && plain(name).split(" ").length === 1) {
+      const shown = all.toSorted((a, b) => b.exact - a.exact).filter((entry, i) => all.findIndex(({ main }) => main === entry.main) === i).slice(0, 5);
+      return { ...base, match_score: 0.5, total_matches: all.length, matches: [], possible_matches: shown.map(show), answer: `Possible match only. "${name}" is one word, and it is part of ${all.length} longer listed ${all.length === 1 ? "name" : "names"}: ${shown.map((entry) => `${entry.main} (${LISTS[entry.list]}, ${entry.programme})`).join("; ")}${all.length > shown.length ? "; and others" : ""}. That isn't enough to say it is any of them, so check the full name, birth date or number.` };
+    }
     const hint = !near || imo || (!single && near.value < 0.6) ? ` No listed ${imo ? "ship has that number" : "name comes close to it"}.`
-      : single ? ` One word is too little to check. It is part of ${all.length} longer listed ${all.length === 1 ? "name" : "names"}, such as ${near.main} on the ${LISTS[near.list]}, so give the full name.`
+      : single ? ` The word is part of ${all.length} longer listed ${all.length === 1 ? "name" : "names"}, such as ${near.main} on the ${LISTS[near.list]}, but none is this name.`
         : ` The closest listed name is on the ${LISTS[near.list]}: ${near.main}${near.alias ? `, also listed as ${near.alias}` : ""}, with ${percent(near.value)} similarity, which is below the ${percent(ENOUGH)} needed to count as a match.`;
     return { ...base, match_score: near && !single ? near.value : 0, answer: `No match. "${name}" is not on ${where}, exactly or with a close spelling.${hint} This checks names only, so it doesn't prove that a person or company is clear.` };
   }
@@ -154,12 +209,25 @@ export async function screen({ name: text, question = "" }, env, now = Date.now(
   const partly = single ? from(all) : new Set();
   const absent = order.filter((list) => !from(good).has(list) && !partly.has(list)).map((list) => SHORT[list]);
   const longer = [...partly].filter((list) => !from(good).has(list)).map((list) => ` The word is part of a longer name on the ${SHORT[list]} list, ${all.find((entry) => DATED[entry.list] === list).main}.`).join("");
-  const born = !year || !best[0].born ? "" : year === best[0].born ? ` The birth year you gave, ${year}, agrees with the first entry.` : ` You gave ${year} as the birth year, but the first entry says ${best[0].born}, so it may be someone else.`;
   const listed = `${best.length} sanctions ${best.length === 1 ? "list" : "lists"}`;
   const kind = `${best[0].value === 1 ? "an exact" : "a close"} name match`;
-  const verdict = asked.length === 0 || asked.includes(DATED[best[0].list]) ? `Yes, ${kind}. "${name}" matches ${listed}.` : `No match on the ${joined(asked.map((list) => SHORT[list]), "or")} ${asked.length === 1 ? "list" : "lists"} you asked about, but "${name}" has ${kind} on ${listed}.`;
+  const [first] = best;
+  const tags = tagsIn(whole);
+  const under = first.programme.split(", ");
+  const missing = tags.length > 0 && "SC".includes(first.list) ? tags.filter((tag) => !under.includes(tag)) : [];
+  const onAsked = asked.length === 0 || asked.includes(DATED[first.list]);
+  const other = first.differ.length > 0 && first.agree.length === 0;
+  const said = first.agree.length > 0 ? `, and the ${joined(first.agree.map(({ what }) => what), "and")} ${first.agree.length === 1 ? "agrees" : "agree"}` : "";
+  const verdict = other ? `Probably not the same ${same(first.kind)}. "${name}" is ${kind.replace(" match", "")} match with ${first.main}, but the details differ: ${differing(first.differ)}.`
+    : missing.length > 0 ? `No, not under ${joined(missing, "or")}. "${name}" is listed, but under ${explain(first.programme)}.`
+    : onAsked ? `Yes, ${kind}${said}. "${name}" matches ${listed}.`
+    : `No match on the ${joined(asked.map((list) => SHORT[list]), "or")} ${asked.length === 1 ? "list" : "lists"} you asked about, but "${name}" has ${kind}${said} on ${listed}.`;
+  const partial = !other && first.differ.length > 0 ? ` One detail differs: ${differing(first.differ)}.` : "";
+  const full = WANTS_DETAIL.test(whole);
+  const told = first.detail ? ` The ${SHORT[DATED[first.list]]} entry says: ${cut(first.detail, full ? 600 : 220).replace(/\.$/, "")}.` : "";
+  const known = first.names.length > 0 && full ? ` Other names on it: ${first.names.slice(0, 6).join("; ")}.` : "";
   return {
-    ...base, matched: true, matches: top.map(show), lists: best.map(({ list }) => LISTS[list]), match_score: good[0].value, total_matches: good.length,
-    answer: `${verdict} ${best.map(say).join(". ")}.${absent.length > 0 ? ` No match on the ${joined(absent, "or")} ${absent.length === 1 ? "list" : "lists"}.` : ""}${longer}${born}${others > 0 ? ` ${others} other ${others === 1 ? "entry has" : "entries have"} a similar name.` : ""} A name match alone doesn't show that it is the same ${best[0].kind === "person" ? "person" : "party"}, so compare the details.`,
+    ...base, matched: !other, matches: top.map(show), lists: best.map(({ list }) => LISTS[list]), match_score: other ? 0.3 : good[0].value, total_matches: good.length,
+    answer: `${verdict}${full ? `${told}${known}` : ""} ${best.map(say).join(". ")}.${partial}${full ? "" : told}${absent.length > 0 ? ` No match on the ${joined(absent, "or")} ${absent.length === 1 ? "list" : "lists"}.` : ""}${longer}${others > 0 ? ` ${others} other ${others === 1 ? "entry has" : "entries have"} a similar name.` : ""}${first.agree.length > 0 || other ? "" : ` A name match alone doesn't show that it is the same ${same(first.kind)}, so compare the details.`}`,
   };
 }

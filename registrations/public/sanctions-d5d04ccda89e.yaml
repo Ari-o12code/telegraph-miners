@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-sanctions-names
+protocol: generic
+name: Plain Sanctions Names
+description: >-
+  Whether a name, ship or crypto wallet matches an entry on the US OFAC, UN, EU, UK or Canadian sanctions lists, with the list, entry, programme, remarks and match score.
+  Weighs a birth date, nationality or IMO number you give against the entry, and says whether two names lead to the same entry.
+base_url: https://miner-sanctions.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/screen
+    external_path: /v1/screen
+    method: GET
+    description: Whether a name matches an entry on a sanctions list.
+    intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
+    params:
+      query:
+        required:
+          - name: name
+            type: string
+            intents: ["*"]
+            description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SANCTIONS_SCREENING_MATCH_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      description: Name of a person, company, group or ship, for example Rosneft. A ship's IMO number or a crypto wallet address also works.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    name: { type: [string, "null"] }
+    matched: { type: [boolean, "null"] }
+    matches: { type: [array, "null"], items: { type: object } }
+    lists: { type: [array, "null"], items: { type: string } }
+    match_score: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SANCTIONS_SCREENING_MATCH_GENERAL:
+    endpoint: /v1/screen
+    input:
+      name: { from: name }
+      question: { from: question }
+    output:
+      name: { path: name }
+      matched: { path: matched }
+      matches: { path: matches }
+      lists: { path: lists }
+      match_score: { path: match_score }
