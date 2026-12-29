@@ -58,6 +58,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
+| `search` | `/v1/search?query=` | An answer from the web to a question about now, with its pages | Wikipedia, the `news` miner, Hacker News, endoflife.date, the live figures of other miners here, a language model |
 | `answers` | `/v1/answer?question=` | An answer to a question, with the facts behind it | Wikipedia, a language model |
 | `documents` | `/v1/document?document=` | Whether a document looks authentic, with the evidence | A language model |
 | `audit` | `/v1/audit?contract=` | The weaknesses in a smart contract, with fixes | Sourcify, pattern checks, a language model |

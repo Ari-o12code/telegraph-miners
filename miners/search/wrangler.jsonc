@@ -1,0 +1,26 @@
+{
+  "name": "miner-search",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": { "NOTE_CALLS": "yes" },
+  "ai": { "binding": "AI" },
+  "services": [
+    { "binding": "NEWS", "service": "miner-news" },
+    { "binding": "PRICES", "service": "miner-prices" },
+    { "binding": "STOCKS", "service": "miner-stocks" },
+    { "binding": "CONVERT", "service": "miner-convert" },
+    { "binding": "RATES", "service": "miner-rates" },
+    { "binding": "WEATHER", "service": "miner-weather" },
+    { "binding": "STORMS", "service": "miner-storms" },
+    { "binding": "ECONOMY", "service": "miner-economy" },
+    { "binding": "CVE", "service": "miner-cve" }
+  ],
+  "ratelimits": [
+    { "name": "CALLER_LIMIT", "namespace_id": "5091", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TOTAL_LIMIT", "namespace_id": "5092", "simple": { "limit": 300, "period": 60 } }
+  ]
+}

@@ -1,0 +1,70 @@
+version: "1"
+kind: miner
+slug: plain-web-search
+protocol: generic
+name: Plain Web Search
+description: >-
+  Answers a question that needs current information from the web, with the pages it used. Searches Wikipedia, over 300 news outlets and links people posted, and reads live prices, exchange rates, interest rates, weather and economic figures straight from their sources when the question is about one.
+base_url: https://miner-search.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/search
+    external_path: /v1/search
+    method: GET
+    description: A sourced answer to a question that needs the web.
+    intents: [WEB_SEARCH_GENERAL]
+    params:
+      query:
+        required:
+          - name: query
+            type: string
+            intents: ["*"]
+            description: What to search for, as a question or as keywords, for example latest stable version of PostgreSQL.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [WEB_SEARCH_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [query]
+  properties:
+    query:
+      type: string
+      description: What to search for, as a question or as keywords, for example latest stable version of PostgreSQL.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    query: { type: [string, "null"] }
+    results: { type: [array, "null"], items: { type: string } }
+    urls: { type: [array, "null"], items: { type: string } }
+    live_figures: { type: [array, "null"], items: { type: string } }
+    searched_at: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  WEB_SEARCH_GENERAL:
+    endpoint: /v1/search
+    input:
+      query: { from: query }
+      question: { from: question }
+    output:
+      answer: { path: answer }
+      results: { path: results }
+      urls: { path: urls }
