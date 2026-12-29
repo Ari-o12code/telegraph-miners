@@ -43,6 +43,8 @@ Small services that answer single, checkable questions for the Telegraph network
 | `blocks` | `/v1/account?address=&block=&chain=&metric=` | An address's balance in Gwei and transaction count at a past block | Public archive nodes |
 | `links` | `/v1/scan?url=` | Whether a link is safe to visit, from its address, its domain's age and threat lists | Cloudflare's malware-blocking DNS, OpenPhish, malware-filter, Spamhaus, Feodo Tracker, domain registries |
 | `risk` | `/v1/risk?transaction=` | A risk level and score for a transaction hash or a payment described in words | Public nodes, OFAC's wallet list, the Chainalysis oracle, ScamSniffer, Sourcify, mempool.space, a language model |
+| `uptime` | `/v1/uptime?target=` | Whether a website or server is up, with its status and response time, or an uptime percentage from figures given | The site itself, Cloudflare DNS, Globalping, companies' status pages |
+| `health` | `/v1/health?api=` | Whether an API is healthy, degraded or down, with its status code and latency | The API itself, Cloudflare DNS, Globalping, companies' status pages |
 
 Every answer has a short `answer` sentence with the value first. When a source is down, two sources disagree or a question is out of scope, the service says so. It does not guess. Every miner but `cve` and `domain` gives an out-of-scope reply as a 200 with `found: false` and the reason in `code`.
 

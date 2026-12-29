@@ -53,6 +53,8 @@ const FIELDS = {
   URL_SCAN_VERDICT: "safe",
   TRANSACTION_RISK_GENERAL: "risk_score",
   ONCHAIN_METRIC_VERIFY_GENERAL: "balance_gwei",
+  SERVER_UPTIME_MONITOR_GENERAL: "up",
+  API_HEALTH_CHECK_GENERAL: "healthy",
 };
 
 export function check(config, source, { ready = false } = {}) {

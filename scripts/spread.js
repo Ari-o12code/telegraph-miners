@@ -364,4 +364,26 @@ export const FRESH = [
   )),
   ...ask("supply", "/v1/supply", "total_supply", number)(...["Verify the total supply of USDT on Ethereum mainnet.", "0xdAC17F958D2ee523a2206206994597C13D831ec7 (Ethereum)", "GRT", "Maker (MKR) on Ethereum", "SUSHI", "CRV, Ethereum", "Render Token", "1INCH", "Wrapped Ether on Arbitrum", "DEGEN on Base", "EURC on Base", "How many SHIB tokens are there in total?", "Immutable X", "SNX on Optimism", "WETH on Base", "USDC.e on Polygon", "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174 Polygon", "the current total supply of Compound's COMP token", "MATIC", "FLOKI on BNB Chain", "RLUSD", "XAUt", "tBTC", "FET", "0x912CE59144191C1204E64559FE8253a0e49E6548 on Arbitrum One", "Starknet STRK", "APE", "LINK on Base", "WAVAX on Avalanche", "BAT"].map((token) => ({ token }))),
   ...ask("stocks", "/v1/share", "price_usd", num(1, 10_000))(...["Tesla, Inc.", "What is Apple's share price in USD?", "AMZN stock price", "Alphabet Class A", "microsoft corporation", "Facebook parent Meta", "S&P 500 ETF SPY", "How much does NVDA trade for right now?", "JPMorgan Chase & Co.", "Palantir Technologies", "Advanced Micro Devices", "nflx", "Oracle Corp", "Pfizer Inc", "Gamestop (GME)"].map((ticker) => ({ ticker }))),
+  ...ask("uptime", "/v1/uptime", "up", is(true))(...[
+    ["wikipedia.org"], ["https://www.bbc.co.uk/news", "Is the BBC news page loading right now?"], ["https://example.com", "Is example.com up?"], ["GitHub", "Is GitHub down right now?"], ["Is anyone else having trouble with reddit.com today?"],
+    ["news.ycombinator.com", "Check whether Hacker News is reachable and how fast it answers."], ["1.1.1.1", "Is the server at 1.1.1.1 up?"], ["https://www.gov.uk/no-such-page-here", "Is www.gov.uk up?"], ["unilag.edu.ng"], ["https://httpbin.org/status/404"],
+  ].map(([target, question]) => ({ target, ...(question ? { question } : {}) }))),
+  ...ask("uptime", "/v1/uptime", "up", is(false))({ target: "https://this-name-is-not-registered-48151623.com" }, { target: "no-such-site-zz9871.org", question: "Is no-such-site-zz9871.org online?" }, { target: "https://httpbin.org/status/503", question: "Is this server up: https://httpbin.org/status/503 ?" }),
+  ...ask("uptime", "/v1/uptime", "uptime_pct", num(99.89, 99.91))({ target: "our web server", question: "Our web server was down for 43 minutes in a 30-day month. What was its uptime?" }, { target: "Uptime check log: 4,320 pings sent, 4 of 4320 pings failed. What is the uptime percentage?" }),
+  ...[
+    ["wikipedia.org", "Is wikipedia.org down?", /^No, wikipedia\.org is up\. It answered HTTP 200 OK in \d+ ms/], ["cloudflare.com", "Is cloudflare.com online at the moment?", /^Yes, cloudflare\.com is up\..*status page says/],
+    ["shop", "Does 2 hours of downtime in a year meet a 99.95% uptime SLA?", /^Yes, uptime was 99\.97/], ["api", "How much downtime does 99.99% uptime allow in a month?", /4\.3 minutes/], ["example.com", "What was example.com's uptime over the last 90 days?", /example\.com is up\..*not a record of past uptime/],
+  ].map(([target, question, pattern]) => ["uptime", "/v1/uptime", { target, question }, "answer", (answer) => pattern.test(answer)]),
+  ...ask("health", "/v1/health", "healthy", is(true))(...[
+    ["https://api.github.com"], ["Stripe API", "Is the Stripe API working?"], ["https://api.coingecko.com/api/v3/ping", "Check the health of https://api.coingecko.com/api/v3/ping"], ["https://pokeapi.co/api/v2/pokemon/ditto"], ["https://api.open-meteo.com/v1/forecast?latitude=9&longitude=7&current=temperature_2m"],
+    ["https://jsonplaceholder.typicode.com/todos/1", "Is the JSONPlaceholder API healthy, and does it return JSON?"], ["Hugging Face API"], ["https://api.openai.com/v1/models", "Is the OpenAI models endpoint up?"], ["Paystack API", "Can I rely on the Paystack API right now?"],
+    ["orders", "Our orders API handled 20,000 requests with an error rate of 0.02% and p95 latency of 180 ms. Is it healthy?"],
+  ].map(([api, question]) => ({ api, ...(question ? { question } : {}) }))),
+  ...ask("health", "/v1/health", "healthy", is(false))(...[
+    ["https://api.no-such-service-48151623.com/health"], ["https://httpbin.org/status/500", "Is https://httpbin.org/status/500 healthy?"], ["payments", "The payments API returned HTTP 503 on 60 of the last 100 requests. Is it healthy?"], ["search", "If a search API answers in 8 seconds with status 200, is it healthy?"],
+  ].map(([api, question]) => ({ api, ...(question ? { question } : {}) }))),
+  ...[
+    ["https://api.github.com", "Is the GitHub API down?", /^No, api\.github\.com is healthy\. It answered HTTP 200 OK in \d+ ms.*valid JSON.*GitHub's status page/], ["https://api.openai.com/v1/models", "", /HTTP 401 Unauthorized.*wants a key/],
+    ["checkout", "12 of 1,000 calls to the checkout API failed. Is that healthy?", /^No, it is degraded.*1\.2% of calls failed/],
+  ].map(([api, question, pattern]) => ["health", "/v1/health", { api, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
 ];

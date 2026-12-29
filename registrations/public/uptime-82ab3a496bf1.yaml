@@ -1,0 +1,84 @@
+version: "1"
+kind: miner
+slug: plain-website-uptime
+protocol: generic
+name: Plain Website Uptime
+description: >-
+  Whether a website or server is up right now, with its HTTP status and response time, checked twice before it is called down and again from servers in other countries. Reads the owner's status page where there is one, and works out uptime percentages from downtime or failed checks.
+base_url: https://miner-uptime.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/uptime
+    external_path: /v1/uptime
+    method: GET
+    description: One live check of a website or server, or an uptime percentage from figures given.
+    intents: [SERVER_UPTIME_MONITOR_GENERAL]
+    params:
+      query:
+        required:
+          - name: target
+            type: string
+            intents: ["*"]
+            description: The website, server or service to check, such as https://example.com, or the uptime figures to work out.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SERVER_UPTIME_MONITOR_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [target]
+  properties:
+    target:
+      type: string
+      description: The website, server or service to check, such as https://example.com, or the uptime figures to work out.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    up: { type: [boolean, "null"] }
+    status: { type: [string, "null"] }
+    target: { type: [string, "null"] }
+    http_status: { type: [integer, "null"] }
+    response_ms: { type: [number, "null"] }
+    uptime_pct: { type: [number, "null"] }
+    downtime_minutes: { type: [number, "null"] }
+    target_pct: { type: [number, "null"] }
+    target_met: { type: [boolean, "null"] }
+    dns_resolves: { type: [boolean, "null"] }
+    status_page: { type: [string, "null"] }
+    incidents: { type: [array, "null"], items: { type: string } }
+    checked_from: { type: [array, "null"], items: { type: string } }
+    checked_at: { type: [string, "null"] }
+    final_url: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SERVER_UPTIME_MONITOR_GENERAL:
+    endpoint: /v1/uptime
+    input:
+      target: { from: target }
+      question: { from: question }
+    output:
+      up: { path: up }
+      status: { path: status }
+      target: { path: target }
+      http_status: { path: http_status }
+      response_ms: { path: response_ms }
+      uptime_pct: { path: uptime_pct }
+      checked_at: { path: checked_at }
