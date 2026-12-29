@@ -168,6 +168,14 @@ export async function screen({ name: text, question = "" }, env, now = Date.now(
   if (now - Date.parse(about.fetched) > 7 * DAY) throw unavailable("The copy of the sanctions lists is more than a week old, so I can't answer from it.");
   const base = { name, matched: false, matches: [], lists: [], match_score: 0, lists_checked: Object.values(LISTS), list_dates: { ofac: about.ofac, un: about.un, eu: about.eu, uk: about.uk, canada: about.canada }, source: SOURCE };
   if (wallet) return findWallet(wallet, env, about, base);
+  // A wallet named only in the question is what the caller wants checked, unless the name itself is listed.
+  const address = /\b(?:wallets?|address(?:es)?|0x[0-9a-f]{6,}|bc1[0-9a-z]{6,})\b/i.test(question) ? question.match(WALLET)?.[0] : null;
+  if (address) {
+    const checked = await findWallet(address, env, about, base);
+    if (checked.matched) return checked;
+    const named = await screen({ name: text, question: question.replaceAll(address, " ") }, env, now);
+    return named.matched ? { ...named, answer: `${named.answer} ${checked.answer.replace(/^No match\. /, "")}` } : checked;
+  }
 
   const whole = question || text;
   const pair = pairIn(whole);
