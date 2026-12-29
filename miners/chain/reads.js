@@ -1,7 +1,8 @@
+import { whenFree } from "../../lib/upstream.js";
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { findWallet, parseAddress } from "./address.js";
 import { parseChain } from "./chains.js";
-import { LATEST, inUnits, race, read, readBlock, toBig } from "./rpc.js";
+import { LATEST, inUnits, patience, race, read, readBlock, toBig } from "./rpc.js";
 
 const NATIVE = /^(?:native(?: coin| token)?|coin|gas token)$/i;
 
@@ -64,7 +65,9 @@ function outcome(tx, { status, gasUsed }) {
   return status === undefined && /^0x[0-9a-f]+$/i.test(gasUsed ?? "") && /^0x[0-9a-f]+$/i.test(tx.gas ?? "") && BigInt(gasUsed) < BigInt(tx.gas) ? "confirmed" : null;
 }
 
-export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
+const NODES_TO_AGREE = 2;
+export const lookUpTransaction = (params) => whenFree(() => lookOnce(params), patience.pauses);
+async function lookOnce({ tx_hash: rawHash, chain: rawChain }) {
   const hash = rawHash.trim().toLowerCase().replace(/^(?=[0-9a-f]{64}$)/, "0x");
   if (!/^0x[0-9a-f]{64}$/.test(hash)) throw badInput("tx_hash must be 0x followed by 64 hex digits.");
   const chain = parseChain(rawChain);
@@ -84,9 +87,9 @@ export async function lookUpTransaction({ tx_hash: rawHash, chain: rawChain }) {
       return { tx, receipt };
     });
   } catch (error) {
-    // Only say it isn't there when every node says so.
-    if (missing < chain.hosts.length) throw missing > 0 ? unavailable(`One ${chain.name} node doesn't have that transaction and another didn't answer, so I can't tell.`) : error;
-    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. Every ${chain.name} node I ask has no transaction ${hash}. It may be on another chain, or never have been sent.` };
+    // Only say it isn't there when two nodes say so.
+    if (missing < NODES_TO_AGREE) throw missing > 0 ? unavailable(`One ${chain.name} node doesn't have that transaction and another didn't answer, so I can't tell.`) : error;
+    return { ...base, status: "not_found", from: null, to: null, block_number: null, value_eth: null, source: chain.hosts.join(", "), answer: `Not found. ${missing} ${chain.name} nodes have no transaction ${hash}. It may be on another chain, or never have been sent.` };
   }
   const { tx, receipt, node } = found;
   const value = inUnits(toBig(tx.value, chain.name), 18);

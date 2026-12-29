@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { keccak256 } from "../miners/chain/keccak.js";
+import { patience } from "../miners/chain/rpc.js";
 import service from "../miners/lending/index.js";
 import { parseProject, supplyYield, yearly } from "../miners/lending/yields.js";
-import { get, json, openLimits } from "./helpers.js";
+import { findPair, findYield } from "../lib/llama.js";
+import { get, json, mockFetch, openLimits } from "./helpers.js";
 
+patience.pauses = [1, 1];
 afterEach(() => mock.restoreAll());
 const word = (value) => BigInt(value).toString(16).padStart(64, "0");
 const text = (value) => `0x${word(32)}${word(value.length)}${Buffer.from(value).toString("hex").padEnd(64, "0")}`;
@@ -12,7 +15,7 @@ const BLOCK = { number: "0x10", timestamp: "0x6950f000", baseFeePerGas: "0x1" };
 const selector = (name) => `0x${Buffer.from(keccak256(new TextEncoder().encode(name))).toString("hex").slice(0, 8)}`;
 
 // Answer each call in a batch by its method and selector.
-const node = (answers) => mock.method(globalThis, "fetch", async (url, { body }) => json(JSON.parse(body).map(({ id, method, params }) => ({ id, result: method === "eth_getBlockByNumber" ? BLOCK : answers[params[0].data.slice(0, 10)] }))));
+const node = (answers) => mock.method(globalThis, "fetch", async (url, { body }) => (new URL(url).hostname === "yields.llama.fi" ? json({}, 404) : json(JSON.parse(body).map(({ id, method, params }) => ({ id, result: method === "eth_getBlockByNumber" ? BLOCK : answers[params[0].data.slice(0, 10)] })))));
 const reserve = (rate, token = 5) => `0x${[1, 1, rate, 1, 1, 1, 1, 1, token, 0].map(word).join("")}`;
 const ask = (project, symbol, chain) => supplyYield({ project, symbol, chain });
 
@@ -30,7 +33,7 @@ test("reads Aave in basis points", async () => {
   node({ "0x35ea6a75": reserve(5n * 10n ** 25n), "0x95d89b41": text("USDC") });
   const found = await ask("aave-v3", "USDC", "Ethereum");
   assert.deepEqual([found.supply_apy, found.supply_apr_pct, found.unit], [512.71, 5, "basis points"]);
-  assert.match(found.answer, /^512\.71 basis points \(5\.13%\)/);
+  assert.match(found.answer, /^The supply APY for USDC on Aave v3 \(Ethereum\) is 5\.13%, or 512\.71 basis points/);
 });
 
 test("reads Compound and savings rates", async () => {
@@ -50,6 +53,32 @@ test("refuses a wrong token, a missing market and an absurd rate", async () => {
   await assert.rejects(ask("aave", "USDC", "Ethereum"), { status: 503 });
   for (const [project, symbol, chain] of [["uniswap", "USDC", "Ethereum"], ["spark", "USDC", "Base"], ["compound", "DAI", "Ethereum"], ["sky", "USDS", "Base"], ["aave", "NOPE", "Ethereum"], ["aave", "USDC", "Fantom"]]) await assert.rejects(ask(project, symbol, chain), { status: 422 }, project);
   assert.throws(() => parseProject("__proto__"), { status: 422 });
+});
+
+const chart = (point, at = Date.now()) => json({ status: "success", data: [{ timestamp: "2024-01-01T00:00:00.000Z", apy: 99, apyBase: 99 }, { timestamp: new Date(at).toISOString(), ...point }] });
+
+test("finds a listed pool from the words people use", () => {
+  const found = (project, symbol, chain) => { const row = findYield({ project, symbol, chain }); return row && [row.project, row.symbol, row.chain].join(" "); };
+  assert.equal(found("Aave V3", "usdc", "Ethereum Mainnet"), "aave-v3 USDC Ethereum");
+  assert.equal(found("Lido", "ETH", "eth"), "lido STETH Ethereum");
+  assert.equal(found("sky", "USDS", "Ethereum"), "sky-lending SUSDS Ethereum");
+  assert.equal(found("Compound III", "USDT", "Ethereum"), "compound-v3 USDT Ethereum");
+  assert.equal(found("uniswap v3", "ETH-USDC", "Base"), "uniswap-v3 WETH-USDC Base");
+  assert.equal(found("aave", "USDC", "optimism"), "aave-v3 USDC OP Mainnet");
+  for (const [project, symbol, chain] of [["aave", "NOPE", "Ethereum"], ["nothing", "USDC", "Ethereum"], ["__proto__", "USDC", "Ethereum"], ["aave", "USDC", "Fantom"], ["", "USDC", "Ethereum"]]) assert.equal(found(project, symbol, chain), null, project);
+  assert.equal(findPair({ tokens: ["USDC", "WETH"], fee: 0.05, venue: "uniswap", version: "3", chain: "Ethereum" }).note, "0.05%");
+  assert.equal(findPair({ tokens: ["USDC", "WETH"], fee: 0.77, venue: null, version: null, chain: "Ethereum" }), null);
+});
+
+test("reads the newest listed rate, keeps rewards apart and falls back to the contract", async () => {
+  mockFetch({ "yields.llama.fi": () => chart({ tvlUsd: 9, apy: 5, apyBase: 3.4211, apyReward: 1.5789 }) });
+  const found = await ask("aave-v3", "USDC", "Ethereum");
+  assert.deepEqual([found.supply_apy, found.reward_apy_pct, found.source], [342.11, 1.5789, "DefiLlama"]);
+  assert.match(found.answer, /^The supply APY for USDC on Aave v3 \(Ethereum\) is 3\.42%, or 342\.11 basis points, as of .* from DefiLlama\. Reward tokens add 1\.58%\.$/);
+  assert.match((await ask("morpho", "USDC", "Ethereum")).answer, /This is its \w*USDC pool, the largest that fits\.$/);
+  mock.restoreAll();
+  mockFetch({ "yields.llama.fi": () => chart({ apy: 5, apyBase: 5 }, Date.now() - 9 * 86_400_000) });
+  await assert.rejects(ask("morpho", "USDC", "Ethereum"), { status: 503 });
 });
 
 test("answers over HTTP", async () => {

@@ -30,6 +30,6 @@ export async function otherYield(project, { symbol, chain }) {
   }
   return {
     project, symbol: token, chain: home, supply_apy: bps, unit: "basis points", supply_apy_pct: Number(yearly.toFixed(4)), supply_apr_pct: apr ? Number(rate.toFixed(4)) : null, contract: null, block_number: null, as_of, source: `${title}'s own API`,
-    answer: `${bps} basis points (${yearly.toFixed(2)}%). That is the yearly yield on ${token} from ${title}${as_of ? `, updated ${as_of.slice(0, 10)}` : ""}, from ${title}'s own service${apr ? `, which gives a ${rate.toFixed(2)}% rate before compounding` : ""}.`,
+    answer: `The yearly yield on ${token} from ${title} is ${Number(yearly.toFixed(2))}%, or ${bps} basis points${as_of ? `, updated ${as_of.slice(0, 10)}` : ""}, from ${title}'s own service${apr ? `, which gives a ${rate.toFixed(2)}% rate before compounding` : ""}.`,
   };
 }

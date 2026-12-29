@@ -1,8 +1,9 @@
-import { notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { PublicError, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { CHAINS, parseChain } from "../chain/chains.js";
 import { readSymbol, sameSymbol } from "../chain/reads.js";
 import { LATEST, read, readBlock } from "../chain/rpc.js";
 import { findOther, otherYield } from "./others.js";
+import { findYield, latest, title } from "../../lib/llama.js";
 import { AAVE, COMPOUND, COMPOUND_BASE, MORE, SAVINGS } from "./markets.js";
 
 const YEAR = 31_536_000;
@@ -12,13 +13,13 @@ const PROJECTS = {
   "compound-v3": "compound-v3", compound: "compound-v3", "compound v3": "compound-v3", "compound iii": "compound-v3", comet: "compound-v3",
   sky: "sky", "sky-lending": "sky", "sky savings": "sky", "sky savings rate": "sky", susds: "sky", makerdao: "makerdao", maker: "makerdao", "dai savings rate": "makerdao", dsr: "makerdao", sdai: "makerdao",
 };
-const TITLES = { "aave-v3": "Aave v3", spark: "SparkLend", "compound-v3": "Compound v3", sky: "the Sky savings rate", makerdao: "the Dai savings rate" };
+const TITLES = { "aave-v3": "Aave v3", spark: "SparkLend", "compound-v3": "Compound v3", "sky-lending": "Sky", sky: "the Sky savings rate", makerdao: "the Dai savings rate" };
 
 export function parseProject(text) {
   const plain = text.toLowerCase().replace(/\s+/g, " ").replace(/ (?:finance|protocol)$/, "").trim();
   const loose = plain.replace(/[-_]+/g, " ").replace(/\bversion |\bv(?=\d)/g, "v").replace(/\(.*\)/, "").trim();
   const name = Object.hasOwn(PROJECTS, plain) ? plain : loose;
-  if (!Object.hasOwn(PROJECTS, name)) throw notCovered(`I read lending rates from ${Object.values(TITLES).join(", ")}, not ${text.slice(0, 40)}.`);
+  if (!Object.hasOwn(PROJECTS, name)) throw notCovered(`I know no ${text.slice(0, 40)} pool of $400,000 or more for that asset and chain. Name the project, its asset and the chain, for example aave-v3, USDC and Ethereum.`);
   return PROJECTS[name];
 }
 
@@ -66,7 +67,35 @@ async function savings(project, key, chain, asset) {
   return read(chain, [call(found.to, found.call), LATEST], ([rate, latest]) => ({ perSecond: Number(words(rate, 1, chain.name)[0] - 10n ** 27n) / RAY, block: readBlock(latest, chain.name), contract: found.to }));
 }
 
-export async function supplyYield({ project: rawProject, symbol, chain: rawChain }) {
+const percent = (value) => `${Number(value.toFixed(2))}%`;
+// DefiLlama's hourly figure. Reward tokens are kept apart from the plain yield.
+async function listedYield(listed, asked) {
+  const { apy, apyBase, apyReward, timestamp } = await latest(listed.id);
+  const plain = typeof apyBase === "number" ? apyBase : apy;
+  if (typeof plain !== "number" || plain < 0 || plain > 1000) throw unavailable("DefiLlama has no usable rate for that right now. Try again shortly.");
+  const reward = typeof apyBase === "number" && apyReward > 0 ? apyReward : 0;
+  const bps = Number((plain * 100).toFixed(2));
+  const name = TITLES[listed.project] ?? title(listed.project);
+  const as_of = new Date(timestamp).toISOString();
+  return {
+    project: listed.project, symbol: listed.symbol, chain: listed.chain, supply_apy: bps, unit: "basis points", supply_apy_pct: Number(plain.toFixed(4)), reward_apy_pct: Number(reward.toFixed(4)), as_of, source: "DefiLlama",
+    answer: `The supply APY for ${asked.symbol} on ${name} (${listed.chain}) is ${percent(plain)}, or ${bps} basis points, as of ${as_of.slice(0, 16).replace("T", " ")} UTC, from DefiLlama.${reward ? ` Reward tokens add ${percent(reward)}.` : ""}${listed.note || !listed.symbol.toUpperCase().includes(asked.symbol.toUpperCase()) || (listed.project === "morpho-blue" && listed.symbol !== asked.symbol.toUpperCase()) ? ` This is its ${listed.symbol}${listed.note ? ` (${listed.note})` : ""} pool, the largest that fits.` : ""}`,
+  };
+}
+
+// DefiLlama lists most projects. For the few I can read myself, their contracts are the second source.
+export async function supplyYield(params) {
+  const listed = findYield(params);
+  if (!listed) return contractYield(params);
+  try {
+    return await listedYield(listed, params);
+  } catch (error) {
+    if (!(error instanceof PublicError)) throw error;
+    return contractYield(params).catch((later) => { throw later.status === 422 ? error : later; });
+  }
+}
+
+async function contractYield({ project: rawProject, symbol, chain: rawChain }) {
   const other = findOther(rawProject);
   if (other) return otherYield(other, { symbol, chain: rawChain });
   const project = parseProject(rawProject);
@@ -82,6 +111,6 @@ export async function supplyYield({ project: rawProject, symbol, chain: rawChain
   return {
     project, symbol: asset, chain: chain.name, supply_apy: bps, unit: "basis points", supply_apy_pct: Number((apy * 100).toFixed(4)), supply_apr_pct: Number((perSecond * YEAR * 100).toFixed(4)),
     contract, block_number: block.number, as_of: block.time, source: node,
-    answer: `${bps} basis points (${(apy * 100).toFixed(2)}%). That is the supply APY for ${asset} on ${TITLES[project]}, ${chain.name}, read from its contract at block ${block.number}, ${block.time.slice(0, 16).replace("T", " ")} UTC. It leaves out reward tokens and changes with demand.`,
+    answer: `The supply APY for ${asset} on ${TITLES[project]} (${chain.name}) is ${percent(apy * 100)}, or ${bps} basis points, read from its contract at block ${block.number}, ${block.time.slice(0, 16).replace("T", " ")} UTC. Reward tokens are left out.`,
   };
 }

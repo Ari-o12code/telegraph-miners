@@ -2,8 +2,10 @@ import { PublicError, unavailable } from "../../lib/errors.js";
 import { fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HEX = /^0x[0-9a-f]*$/i;
-// Both free nodes take at least this many calls in one batch.
+// Every free node takes at least this many calls in one batch.
 const BATCH = 3;
+// How long to wait before asking again when every node is busy. Telegraph allows 90 seconds.
+export const patience = { pauses: [2000, 5000, 9000, 12_000] };
 // How long to wait on one node before asking the next as well.
 const HEAD_START_MS = 1000;
 
@@ -17,8 +19,8 @@ async function batch(host, name, calls) {
 // One batch of read calls to one node. A call error inside the batch fails it.
 async function send(host, name, calls) {
   const body = calls.map(([method, params], id) => ({ jsonrpc: "2.0", id, method, params }));
-  const { data } = await fetchJson(`https://${host}/`, {
-    name, hosts: [host], method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), timeoutMs: 6000,
+  const { data } = await fetchJson(`https://${host}`, {
+    name, hosts: [host.split("/")[0]], method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), timeoutMs: 6000,
   });
   if (!Array.isArray(data) || data.length !== calls.length) throw unavailable(`${name} sent an unreadable answer. Try again shortly.`);
   return calls.map((_, id) => {
@@ -30,7 +32,7 @@ async function send(host, name, calls) {
 
 // Ask the first node, and the next one too when it fails or is slow. The first usable
 // answer wins. usable() can throw to leave the answer to the other node.
-export const read = (chain, calls, usable, headStart) => whenFree(() => race(chain, calls, usable, headStart), [1000]);
+export const read = (chain, calls, usable, headStart) => whenFree(() => race(chain, calls, usable, headStart), patience.pauses);
 
 export function race(chain, calls, usable = (results) => results, headStart = HEAD_START_MS) {
   return new Promise((resolve, reject) => {

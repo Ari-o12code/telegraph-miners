@@ -2,6 +2,7 @@ import { notCovered } from "../../lib/errors.js";
 
 const at = (id, name, coin, node, drpc, tokens, more = []) => ({ id, name, coin, hosts: [`${node}.publicnode.com`, `${drpc}.drpc.org`, ...more], tokens });
 
+// Two free node services for every chain, then the chain's own public node where it runs one.
 // Contract addresses are checked against the contract's own symbol on every read.
 export const CHAINS = {
   ethereum: at(1, "Ethereum", "ETH", "ethereum-rpc", "eth", {
@@ -10,14 +11,14 @@ export const CHAINS = {
     SHIB: "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce", PEPE: "0x6982508145454ce325ddbe47a25d4ec3d2311933", STETH: "0xae7ab96520de3a18e5e111b5eaab095312d7fe84", LDO: "0x5a98fcbea516cf06857215779fd812ca3bef1b32",
     ENS: "0xc18360217d8f7ab5e7c516566761ea12ce7f9d72", PYUSD: "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
   }),
-  base: at(8453, "Base", "ETH", "base-rpc", "base", { USDC: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", WETH: "0x4200000000000000000000000000000000000006", CBBTC: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf" }),
+  base: at(8453, "Base", "ETH", "base-rpc", "base", { USDC: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", WETH: "0x4200000000000000000000000000000000000006", CBBTC: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf" }, ["mainnet.base.org"]),
   arbitrum: at(42161, "Arbitrum One", "ETH", "arbitrum-one-rpc", "arbitrum", {
     USDC: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", USDT: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", ARB: "0x912ce59144191c1204e64559fe8253a0e49e6548", WETH: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
-  }),
-  optimism: at(10, "OP Mainnet", "ETH", "optimism-rpc", "optimism", { USDC: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", OP: "0x4200000000000000000000000000000000000042", WETH: "0x4200000000000000000000000000000000000006" }),
+  }, ["arb1.arbitrum.io/rpc"]),
+  optimism: at(10, "OP Mainnet", "ETH", "optimism-rpc", "optimism", { USDC: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", OP: "0x4200000000000000000000000000000000000042", WETH: "0x4200000000000000000000000000000000000006" }, ["mainnet.optimism.io"]),
   polygon: at(137, "Polygon", "POL", "polygon-bor-rpc", "polygon", { USDC: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", USDT: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", WETH: "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619" }),
   bsc: at(56, "BNB Smart Chain", "BNB", "bsc-rpc", "bsc", { USDT: "0x55d398326f99059ff775485246999027b3197955", USDC: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", CAKE: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82" }, ["bsc-dataseed.bnbchain.org"]),
-  avalanche: at(43114, "Avalanche C-Chain", "AVAX", "avalanche-c-chain-rpc", "avalanche", { USDC: "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e", USDT: "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7" }),
+  avalanche: at(43114, "Avalanche C-Chain", "AVAX", "avalanche-c-chain-rpc", "avalanche", { USDC: "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e", USDT: "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7" }, ["api.avax.network/ext/bc/C/rpc"]),
   gnosis: at(100, "Gnosis Chain", "xDAI", "gnosis-rpc", "gnosis", {}),
   sepolia: at(11155111, "Ethereum Sepolia", "ETH", "ethereum-sepolia-rpc", "sepolia", {}),
 };

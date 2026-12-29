@@ -10,7 +10,7 @@ export default createService({
   about: {
     service: "Day-ahead power prices",
     paths: ["/v1/price?node_or_zone=TH_NP15_GEN-APND&interval_start=2026-12-28T18:00:00Z"],
-    sources: ["CAISO OASIS", "NYISO", "energy-charts.info (CC BY 4.0)", "European Central Bank, through Frankfurter"],
+    sources: ["CAISO OASIS", "NYISO", "ERCOT", "MISO", "ISO New England", "SPP", "Bundesnetzagentur | SMARD.de (CC BY 4.0)", "Energi Data Service", "Elpriset just nu", "Hva koster strømmen", "energy-charts.info (CC BY 4.0)", "European Central Bank, through Frankfurter"],
   },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },

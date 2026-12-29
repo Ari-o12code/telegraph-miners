@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import service from "../miners/pools/index.js";
-import { parseNetwork, parsePair, readPool } from "../miners/pools/pools.js";
+import { parseNetwork, parsePair, patience, readPool } from "../miners/pools/pools.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
+Object.assign(patience, { once: 1, pauses: [1] });
 afterEach(() => mock.restoreAll());
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
@@ -23,7 +24,7 @@ test("reads a pool by address", async () => {
   mockFetch({ "api.geckoterminal.com": () => json({ data: pool(1, "WETH / USDC 0.05%", "58043845.3812") }) });
   const found = await readPool({ pool: at(1), chain: "Ethereum" });
   assert.equal(found.liquidity_usd, 58043845.38);
-  assert.match(found.answer, /^\$58,043,845\. The WETH \/ USDC 0\.05% pool on uniswap v3/);
+  assert.match(found.answer, /^The WETH \/ USDC 0\.05% pool on uniswap v3 \(Ethereum\) holds \$58,043,845 of liquidity/);
 });
 
 test("moves to the second source, and only says missing when both do", async () => {
@@ -59,6 +60,26 @@ test("finds the deepest pool among those listed for a known token", async () => 
 test("won't choose between two tokens with one name", async () => {
   mockFetch({ "api.geckoterminal.com": () => json({ data: [pool(1, "NOVA / WETH 1%", "900", { base: FAKE }), pool(2, "NOVA / WETH 1%", "5", { base: `0x${"88".repeat(20)}` })] }) });
   await assert.rejects(readPool({ pool: "NOVA/WETH", chain: "Ethereum" }), { status: 422, message: /More than one token/ });
+});
+
+test("reads a listed pair from DefiLlama's newest figure", async () => {
+  const calls = mockFetch({ "yields.llama.fi": () => json({ status: "success", data: [{ timestamp: new Date().toISOString(), tvlUsd: 58493210.4, apy: 9 }] }) });
+  const found = await readPool({ pool: "USDC/WETH 0.05% Uniswap v3", chain: "Ethereum" });
+  assert.deepEqual([found.name, found.liquidity_usd, found.source, calls.length], ["USDC/WETH 0.05%", 58493210.4, "DefiLlama", 1]);
+  assert.match(found.answer, /^The USDC\/WETH 0\.05% pool on Uniswap v3 \(Ethereum\) holds \$58,493,210 of liquidity, from DefiLlama/);
+});
+
+test("works a pool out from its own balances when the lists are busy", async () => {
+  const word = (value) => `0x${BigInt(value).toString(16).padStart(64, "0")}`;
+  const nodes = { "0x0dfe1681": word(USDC), "0xd21220a7": word(WETH) };
+  mock.method(globalThis, "fetch", async (input, init) => {
+    const url = new URL(input);
+    if (url.hostname === "coins.llama.fi") return json({ coins: { [`ethereum:${USDC}`]: { price: 1, decimals: 6, symbol: "USDC", confidence: 0.99 }, [`ethereum:${WETH}`]: { price: 3000, decimals: 18, symbol: "WETH", confidence: 0.99 } } });
+    if (!url.hostname.endsWith("publicnode.com")) return json({}, 429);
+    return json(JSON.parse(init.body).map(({ id, method, params }) => ({ id, result: method === "eth_getBlockByNumber" ? { number: "0x1", timestamp: "0x1" } : params[0].data.startsWith("0x70a08231") ? word(params[0].to === USDC ? 5_000_000n : 10n ** 18n) : nodes[params[0].data] })));
+  });
+  const found = await readPool({ pool: at(1), chain: "Ethereum" });
+  assert.deepEqual([found.liquidity_usd, found.name], [3005, "USDC / WETH"]);
 });
 
 test("refuses unreadable figures and bad addresses", async () => {

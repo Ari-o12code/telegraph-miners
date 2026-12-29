@@ -8,7 +8,7 @@ export default createService({
   about: {
     service: "Trading pool liquidity",
     paths: ["/v1/liquidity?pool=USDC/WETH%200.05%25&chain=ethereum"],
-    sources: ["GeckoTerminal", "DexScreener"],
+    sources: ["DefiLlama", "GeckoTerminal", "DexScreener", "the pool's own contract"],
   },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },

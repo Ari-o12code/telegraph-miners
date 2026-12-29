@@ -1,7 +1,10 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { edgeCache, fetchBytes, fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
+import { fetchBytes, fetchText } from "../../lib/upstream.js";
 import { unzip } from "../../lib/zip.js";
-import { findPlace } from "./places.js";
+import { local } from "./clock.js";
+import { europe } from "./europe.js";
+import { findPlace, needsAccount } from "./places.js";
+import { ercot, isoNe, miso, spp } from "./us.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -17,12 +20,6 @@ export function parseHour(text, now) {
   if (Number.isNaN(time) || new Date(`${parts[1]}T00:00:00Z`).toISOString().slice(0, 10) !== parts[1]) throw badInput("interval_start is not a real date and time.");
   if (time > now + 2 * DAY) throw notCovered("Day-ahead prices are published only for today and tomorrow.");
   return { hour: Math.floor(time / HOUR) * HOUR, assumedUtc: !parts[5] };
-}
-
-// The wall clock in a zone, as numbers, and its gap from UTC.
-function local(time, timeZone) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(time)).map(({ type, value }) => [type, value]));
-  return { day: `${parts.year}${parts.month}${parts.day}`, stamp: `${parts.month}/${parts.day}/${parts.year} ${parts.hour}:${parts.minute}`, offset: Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) - time };
 }
 
 const NY = "America/New_York";
@@ -71,27 +68,21 @@ export async function caisoDay(node, hour, wait = 5500) {
   return Object.fromEntries(lines.filter((line) => line[kind] === "LMP" && line[id] === node).map((line) => [Date.parse(line[from].replace(/-00:00$/, "Z")), Number(line[price])]));
 }
 
-async function europe(zone, hour) {
-  const query = new URLSearchParams({ bzn: zone, start: iso(hour).slice(0, 16) + "Z", end: iso(hour + HOUR - 60_000).slice(0, 16) + "Z" });
-  const [{ status, data }, fx] = await Promise.all([
-    whenFree(() => fetchJson(`https://api.energy-charts.info/price?${query}`, { name: "energy-charts", hosts: ["api.energy-charts.info"], maxBytes: 100_000, cf: edgeCache(3600) })),
-    fetchJson(`https://api.frankfurter.dev/v1/${iso(Math.min(hour, Date.now())).slice(0, 10)}?base=EUR&symbols=USD`, { name: "Frankfurter", hosts: ["api.frankfurter.dev"], maxBytes: 10_000 }),
-  ]);
-  const inHour = (data?.unix_seconds ?? []).flatMap((second, i) => (second * 1000 >= hour && second * 1000 < hour + HOUR && typeof data.price?.[i] === "number" ? [data.price[i]] : []));
-  if (status === 404 || inHour.length === 0) throw notFound(`There is no day-ahead price for ${zone} at ${said(hour)} yet, or it is not open data.`);
-  const rate = fx.data?.rates?.USD;
-  if (typeof rate !== "number" || !(rate > 0.5 && rate < 2)) throw unavailable("I can't convert euros to dollars right now. Try again shortly.");
-  const euros = inHour.reduce((sum, value) => sum + value, 0) / inHour.length;
-  return { price: euros * rate, euros: Number(euros.toFixed(2)), rate, currency: "USD", source: "energy-charts.info (CC BY 4.0)" };
-}
+const MARKETS = {
+  NYISO: { title: "NYISO", read: nyiso },
+  EPEX: { title: "European day-ahead auction", read: europe },
+  ERCOT: { title: "ERCOT", read: ercot },
+  MISO: { title: "MISO", read: miso },
+  "ISO-NE": { title: "ISO New England", read: isoNe },
+  SPP: { title: "SPP", read: spp },
+};
 
 export async function dayAheadPrice({ node_or_zone, interval_start }, keep = (key, work) => work(), now = Date.now()) {
   const place = findPlace(node_or_zone);
-  if (!place) throw notCovered("I cover CAISO nodes, NYISO zones and European bidding zones. Try TH_NP15_GEN-APND, N.Y.C. or DE-LU.");
+  if (!place) throw notCovered(needsAccount(node_or_zone) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and most European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
   const { hour, assumedUtc } = parseHour(interval_start, now);
   const found = await keep(`${place.market} ${place.id} ${hour}`, async () => {
-    if (place.market === "NYISO") return nyiso(place.id, hour);
-    if (place.market === "EPEX") return europe(place.id, hour);
+    if (place.market !== "CAISO") return MARKETS[place.market].read(place.id, hour);
     const { offset } = local(hour, CAL);
     const day = await keep(`CAISO ${place.id} day ${Math.floor((hour + offset) / DAY)}`, () => caisoDay(place.id, hour));
     if (!Object.hasOwn(day, hour)) throw notFound(`CAISO lists no ${place.id} price for ${said(hour)}.`);
@@ -99,9 +90,9 @@ export async function dayAheadPrice({ node_or_zone, interval_start }, keep = (ke
   });
   if (!Number.isFinite(found.price)) throw unavailable(`${place.market} sent an unreadable price. Try again shortly.`);
   const price = Number(found.price.toFixed(5));
-  const market = { NYISO: "NYISO day-ahead", CAISO: "CAISO day-ahead", EPEX: "European day-ahead auction" }[place.market];
+  const market = place.market === "EPEX" ? MARKETS.EPEX.title : `${MARKETS[place.market]?.title ?? "CAISO"} day-ahead`;
   return {
     node_or_zone: place.id, market, interval_start: iso(hour), interval_end: iso(hour + HOUR), lmp_usd_per_mwh: price, currency: found.currency, price_eur_per_mwh: found.euros ?? null, source: found.source,
-    answer: `$${price} per MWh. That is the ${market} price for ${place.id} in the hour from ${said(hour)}${found.euros === undefined ? "" : `, converted from ${found.euros} euros at ${found.rate}`}, from ${found.source}.${assumedUtc ? " I read the time as UTC." : ""}`,
+    answer: `The ${market} price for ${place.id} in the hour from ${said(hour)} is $${price} per MWh${found.euros === undefined ? "" : `, converted from ${found.euros} euros at ${found.rate}`}, from ${found.source}.${assumedUtc ? " I read the time as UTC." : ""}`,
   };
 }

@@ -5,9 +5,10 @@ import { CHAINS, parseChain } from "../miners/chain/chains.js";
 import service from "../miners/chain/index.js";
 import { keccak256, nameHash } from "../miners/chain/keccak.js";
 import { gasPrice, lookUpTransaction, readSymbol, walletBalance } from "../miners/chain/reads.js";
-import { inUnits, read } from "../miners/chain/rpc.js";
+import { inUnits, patience, read } from "../miners/chain/rpc.js";
 import { call, get, json } from "./helpers.js";
 
+patience.pauses = [1, 1];
 afterEach(() => mock.restoreAll());
 const WALLET = `0x${"1a".repeat(20)}`;
 const TX = `0x${"ab".repeat(32)}`;
@@ -134,7 +135,7 @@ test("reads old receipts that carry no status only when gas was left over", asyn
   await assert.rejects(look(), { status: 503 });
 });
 
-test("says not found only when every node agrees", async () => {
+test("says not found only when two nodes agree", async () => {
   const none = { eth_getTransactionByHash: null, eth_getTransactionReceipt: null };
   node([FIRST, none], [SECOND, none]);
   assert.equal((await look()).status, "not_found");

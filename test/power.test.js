@@ -19,9 +19,9 @@ test("unpacks one file and refuses broken or oversized zips", async () => {
 });
 
 test("knows its zones and nodes", () => {
-  const cases = { NP15: "TH_NP15_GEN-APND", "TH_SP15_GEN-APND": "TH_SP15_GEN-APND", "CAISO SP15": "TH_SP15_GEN-APND", NYC: "N.Y.C.", "Zone J": "N.Y.C.", "NYISO Long Island": "LONGIL", CAPITL: "CAPITL", "DE-LU": "DE-LU", Germany: "DE-LU", France: "FR", "SLAP_PGCC-APND": "SLAP_PGCC-APND" };
+  const cases = { NP15: "TH_NP15_GEN-APND", "TH_SP15_GEN-APND": "TH_SP15_GEN-APND", "CAISO SP15": "TH_SP15_GEN-APND", NYC: "N.Y.C.", "Zone J": "N.Y.C.", "NYISO Long Island": "LONGIL", CAPITL: "CAPITL", "DE-LU": "DE-LU", Germany: "DE-LU", France: "FR", "SLAP_PGCC-APND": "SLAP_PGCC-APND", "ERCOT Houston Hub": "HB_HOUSTON", LZ_WEST: "LZ_WEST", "MISO Indiana Hub": "INDIANA.HUB", "ISO-NE Internal Hub": ".H.INTERNAL_HUB", ".Z.MAINE": ".Z.MAINE", "SPP South Hub": "SPPSOUTH_HUB", Stockholm: "SE3" };
   for (const [text, id] of Object.entries(cases)) assert.equal(findPlace(text)?.id, id, text);
-  for (const text of ["ERCOT North Hub", "Lagos", "&node=x", "a b"]) assert.equal(findPlace(text), null, text);
+  for (const text of ["PJM Western Hub", "Lagos", "&node=x", "a b"]) assert.equal(findPlace(text), null, text);
 });
 
 test("reads times with or without a zone", () => {
@@ -66,15 +66,44 @@ test("tells the two 1 AM hours apart when clocks go back", async () => {
   assert.equal((await ask("NYC", "2026-11-01T06:00:00Z")).lmp_usd_per_mwh, 20);
 });
 
-test("averages a European hour and converts it to dollars", async () => {
-  const start = Date.parse("2026-12-28T18:00:00Z") / 1000;
-  mockFetch({ "api.energy-charts.info": () => json({ unix_seconds: [0, 900, 1800, 2700, 3600].map((s) => start + s), price: [100, 110, 120, 130, 999] }), "api.frankfurter.dev": () => json({ rates: { USD: 1.1 } }) });
+const FX = { "api.frankfurter.dev": () => json({ rates: { USD: 1.1 } }) };
+const HOUR = Date.parse("2026-12-28T18:00:00Z");
+test("reads a European hour from the German regulator and converts it to dollars", async () => {
+  const calls = mockFetch({ ...FX, "www.smard.de": ({ pathname }) => json(pathname.endsWith("index_hour.json") ? { timestamps: [HOUR - 9e8, HOUR - 6e7, HOUR + 6e8] } : { series: [[HOUR - 3_600_000, 1], [HOUR, 115], [HOUR + 3_600_000, null]] }) });
   const found = await ask("Germany", "2026-12-28T18:00:00Z");
   assert.deepEqual([found.lmp_usd_per_mwh, found.price_eur_per_mwh], [126.5, 115]);
-  assert.match(found.answer, /converted from 115 euros at 1\.1/);
+  assert.match(found.answer, /is \$126\.5 per MWh, converted from 115 euros at 1\.1/);
+  assert.ok(calls.some(({ pathname }) => pathname.endsWith(`/4169_DE_hour_${HOUR - 6e7}.json`)));
+  await assert.rejects(ask("France", "2026-12-28T19:00:00Z"), { status: 404 });
+});
+
+test("falls back to another source for a European hour, averaging its quarters", async () => {
+  const down = { "www.smard.de": () => new Response("", { status: 500 }) };
+  const at = (minutes) => new Date(HOUR + minutes * 60_000).toISOString().slice(0, 19);
+  mockFetch({ ...FX, ...down, "api.energidataservice.dk": () => json({ records: [0, 15, 30, 45].map((minutes, i) => ({ TimeUTC: at(minutes), PriceArea: "SE4", DayAheadPriceEUR: 10 + i * 10 })) }) });
+  assert.equal((await ask("SE4", "2026-12-28T18:00:00Z")).price_eur_per_mwh, 25);
+  mock.restoreAll();
+  mockFetch({ ...FX, "www.elprisetjustnu.se": ({ pathname }) => (pathname === "/api/v1/prices/2026/12-28_SE1.json" ? json([{ EUR_per_kWh: 0.02, time_start: "2026-12-28T19:00:00+01:00" }, { EUR_per_kWh: 0.04, time_start: "2026-12-28T19:15:00+01:00" }, { EUR_per_kWh: 9, time_start: "2026-12-28T20:00:00+01:00" }]) : new Response("", { status: 404 })) });
+  assert.equal((await ask("SE1", "2026-12-28T18:00:00Z")).price_eur_per_mwh, 30);
+  await assert.rejects(ask("SE1", "2026-12-29T18:00:00Z"), { status: 404 });
+});
+
+test("reads Texas, Midwest, New England and Southwest prices for the right local hour", async () => {
+  const page = (cells) => `<tr>${cells.map((cell) => `<td class="x">${cell}</td>`).join("")}</tr>`;
+  mockFetch({
+    "www.ercot.com": () => new Response(`<table><tr><th>Oper Day</th><th>Hour Ending</th><th>HB_HOUSTON</th><th>HB_NORTH</th></tr>${page(["12/28/2026", "12", "8", "5"])}${page(["12/28/2026", "13", "7.31", "5.01"])}</table>`),
+    "docs.misoenergy.org": () => new Response(`Day Ahead Market ExPost LMPs\r\n12/28/2026\r\n\r\n,,,All Hours-Ending are Eastern Standard Time (EST)\r\nNode,Type,Value,HE 1\r\nINDIANA.HUB,Hub,LMP,${Array.from({ length: 24 }, (_, i) => i + 1).join(",")}\r\nINDIANA.HUB,Hub,MCC,0\r\n`),
+    "www.iso-ne.com": () => new Response(`"D","12/28/2026","13","4000",".H.INTERNAL_HUB","HUB",41.5,1,2,3\n"D","12/28/2026","14","4000",".H.INTERNAL_HUB","HUB",42.5,1,2,3\n`),
+    "portal.spp.org": ({ searchParams }) => (searchParams.get("path") === "/2026/12/By_Day/DA-LMP-SL-202612280100.csv" ? new Response("Interval,GMTIntervalEnd,BAA,Settlement Location,Pnode,LMP,MLC,MCC,MEC\n12/28/2026 13:00:00,12/28/2026 19:00:00,SPP,SPPSOUTH_HUB,SPPSOUTH_HUB,-1.25,0,0,0\n") : new Response("", { status: 404 })),
+  });
+  const price = async (node) => (await ask(node, "2026-12-28T18:00:00Z")).lmp_usd_per_mwh;
+  assert.deepEqual([await price("HB_NORTH"), await price("Indiana Hub"), await price("Mass Hub"), await price("SPP South Hub")], [5.01, 14, 42.5, -1.25]);
+  await assert.rejects(ask("MISO NOPE.X", "2026-12-28T18:00:00Z"), { status: 404 });
 });
 
 test("answers over HTTP and refuses other markets", async () => {
-  const { body } = await call(service, get("/v1/price?node_or_zone=ERCOT%20North&interval_start=2026-12-28T18:00:00Z"));
-  assert.equal(body.code, "not_covered");
+  for (const node of ["PJM Western Hub", "Lagos"]) {
+    const { body } = await call(service, get(`/v1/price?node_or_zone=${encodeURIComponent(node)}&interval_start=2026-12-28T18:00:00Z`));
+    assert.equal(body.code, "not_covered");
+  }
 });
