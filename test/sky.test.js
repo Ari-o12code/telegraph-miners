@@ -111,12 +111,13 @@ test("reads one past day, or several", async () => {
 });
 
 test("asks the other record when one has nothing, starting with the one that fits the day", async () => {
-  const calls = mockFetch({ "archive-api.open-meteo.com": daily([[null, null, null, null]]), "api.open-meteo.com": daily([[9, 2, 0, 0]]) });
+  const calls = mockFetch({ "archive-api.open-meteo.com": daily([[null, null, null, null]]), "historical-forecast-api.open-meteo.com": daily([[9, 2, 0, 0]]), "api.open-meteo.com": daily([[8, 2, 0, 0]]) });
   assert.equal((await record({ location: "Rome", date: "2025-07-14" }, NOW)).temp_max_c, 9);
   assert.equal(calls[0].hostname, "archive-api.open-meteo.com");
   calls.length = 0;
   await record({ location: "Rome", date: "yesterday" }, NOW);
   assert.deepEqual(calls.map(({ hostname, searchParams }) => [hostname, searchParams.get("start_date")]), [["api.open-meteo.com", "2026-12-28"]]);
+  await assert.rejects(record({ location: "Rome", date: "1999-07-14" }, NOW), { status: 503 });
 });
 
 test("refuses days with no record", () => {

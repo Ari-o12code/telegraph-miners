@@ -6,10 +6,12 @@ import { placeIn } from "../forecast/where.js";
 
 const ARCHIVE = "archive-api.open-meteo.com";
 const RECENT = "api.open-meteo.com";
+const ARCHIVED_FORECASTS = "historical-forecast-api.open-meteo.com";
 const FIELDS = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum", "weather_code", "wind_gusts_10m_max"];
 const FIRST = "1940-01-01";
+const ARCHIVED_FROM = "2022-01-01";
 const LONGEST_DAYS = 31;
-export const waits = { pauses: [1500, 4000, 8000] };
+export const waits = { pauses: [1500, 4000, 8000, 12_000] };
 
 // The day or days asked about, oldest first.
 export function readDays(text, now) {
@@ -31,7 +33,7 @@ export function readDays(text, now) {
 
 async function read(host, path, place, { first, last }) {
   const url = `https://${host}${path}?latitude=${place.lat}&longitude=${place.lon}&start_date=${first}&end_date=${last}&daily=${FIELDS.join(",")}&timezone=auto`;
-  const { data } = await fetchJson(url, { hosts: [host], name: "Open-Meteo", cf: edgeCache(3600) });
+  const { data } = await fetchJson(url, { hosts: [host], name: "Open-Meteo", cf: edgeCache(3600), timeoutMs: 6000 });
   const daily = data?.daily;
   if (!Array.isArray(daily?.time) || !Number.isFinite(daily.temperature_2m_max?.[0]) || !Number.isFinite(daily.temperature_2m_min?.[0])) throw unavailable("Open-Meteo has no figures for that day yet. Try again later.");
   return daily;
@@ -47,10 +49,12 @@ export async function record({ location, date, question = "" }, now = Date.now()
     days = readDays(question, now);
   }
   // The long record runs a few days behind, so the newest days come from the weather models' own analysis.
-  const sources = [[ARCHIVE, "/v1/archive"], [RECENT, "/v1/forecast"]];
+  const sources = [[ARCHIVE, "/v1/archive"], now - Date.parse(days.first) > 60 * DAY_MS ? [ARCHIVED_FORECASTS, "/v1/forecast"] : [RECENT, "/v1/forecast"]];
   const old = now - Date.parse(days.last) > 7 * DAY_MS;
   const [main, other] = old ? sources : [...sources].reverse();
-  const daily = await whenFree(() => read(...main, place, days), waits.pauses.slice(0, 2)).catch(() => whenFree(() => read(...other, place, days), waits.pauses));
+  const reaches = other[0] !== ARCHIVED_FORECASTS || days.first >= ARCHIVED_FROM;
+  const once = () => read(...main, place, days).catch((error) => { if (!reaches) throw error; return read(...other, place, days); });
+  const daily = await whenFree(once, waits.pauses);
   const usable = (name) => (daily[name] ?? []).filter(Number.isFinite);
   const high = one(Math.max(...usable("temperature_2m_max")));
   const low = one(Math.min(...usable("temperature_2m_min")));

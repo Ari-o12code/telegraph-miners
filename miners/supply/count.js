@@ -124,7 +124,7 @@ async function solana(method, params, hosts = SOLANA) {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
   const once = async () => {
     for (const host of hosts) {
-      const { data } = await fetchJson(`https://${host}/`, { name: "Solana", hosts: [host], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 8000 }).catch(() => ({}));
+      const { data } = await fetchJson(`https://${host}/`, { name: "Solana", hosts: [host], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 6000 }).catch(() => ({}));
       if (data?.error?.code === -32602) throw notFound("That is not a token on Solana.");
       if (data?.result) return { ...data.result, host };
     }
