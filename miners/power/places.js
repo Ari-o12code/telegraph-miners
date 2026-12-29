@@ -52,4 +52,23 @@ export function findPlace(text) {
   return /^[A-Z0-9][A-Z0-9_.-]{4,38}-(?:APND|[A-Z]?\d*)$|^[A-Z0-9]+(?:_[A-Z0-9.-]+){2,5}$/.test(node) ? { market: "CAISO", id: node } : null;
 }
 
+const BARE = { caiso: "TH_NP15_GEN-APND", "california iso": "TH_NP15_GEN-APND", california: "TH_NP15_GEN-APND" };
+const NAMES = [...LOOKUP.keys()].filter((name) => name.length > 3 && !/^(?:north|west|north hub)$/.test(name)).sort((a, b) => b.length - a.length);
+const SHORT = /(?<![\w.-])(?:NP15|NP-15|SP15|SP-15|ZP26|ZP-26|NYC|N\.Y\.C\.?|PG&E|SCE|SDG&E|VEA|DE[-_/]LU|SE[1-4]|NO[1-5]|DK[12])(?![\w-])/;
+
+// A node, hub or zone named inside a sentence.
+export function placeIn(text) {
+  if (!text) return null;
+  const codes = text.match(/(?<![\w.])\.?[A-Z][A-Z0-9]*(?:[_.][A-Z0-9-]+)+(?![\w])/g) ?? [];
+  const short = text.match(SHORT)?.[0];
+  const coded = [...codes, ...(short ? [short] : [])].map((code) => findPlace(code.replace(/-$/, ""))).find(Boolean);
+  if (coded) return coded;
+  const words = ` ${key(text)} `;
+  const market = Object.keys(MARKETS).find((name) => new RegExp(`[^a-z0-9]${name}[^a-z0-9]`).test(words));
+  const name = NAMES.find((each) => LOOKUP.get(each) && (!market || LOOKUP.get(each).market === MARKETS[market]) && words.search(new RegExp(`[^a-z0-9.]${each.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^a-z0-9]`)) !== -1);
+  if (name) return LOOKUP.get(name);
+  const bare = Object.keys(BARE).find((each) => words.includes(` ${each}`));
+  return bare ? { market: "CAISO", id: BARE[bare] } : null;
+}
+
 export const needsAccount = (text) => (/\bpjm\b/i.test(text) ? "PJM shares its prices only with registered accounts, so I can't read them. I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones." : null);

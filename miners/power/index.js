@@ -16,7 +16,8 @@ export default createService({
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, digits: /\d/ },
   routes: {
     "/v1/price": {
-      params: { node_or_zone: { required: true, max: 60 }, interval_start: { required: true, max: 40 } },
+      params: { node_or_zone: { required: true, max: 300 }, interval_start: { required: true, max: 300 } },
+      reads: "node_or_zone",
       handle: (params) => dayAheadPrice(params, keep),
     },
   },

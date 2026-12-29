@@ -10,6 +10,7 @@ const vies = (body) => mockFetch({ "ec.europa.eu": () => json(body) });
 test("reads numbers however they are written", () => {
   const cases = { "FR 27 552 032 534": "FR27552032534", "vat no. IE6388047V": "IE6388047V", "GR123456789": "EL123456789", "PL-526-025-09-95": "PL5260250995", "DE129273398": "DE129273398", "NL 0012.34.567.B01": "NL001234567B01" };
   for (const [text, full] of Object.entries(cases)) { const { code, number } = parseVat(text); assert.equal(`${code}${number}`, full, text); }
+  assert.deepEqual(parseVat("129273398", "Is the German firm's VAT number 129273398 valid?"), { code: "DE", number: "129273398" });
   for (const text of ["GB220430231", "US123456789", "CHE116281710"]) assert.throws(() => parseVat(text), { status: 422 }, text);
   for (const text of ["129273398", "", "!!", "../../x"]) assert.throws(() => parseVat(text), { status: 400 }, text);
 });
@@ -43,6 +44,21 @@ test("says no to a wrong format without asking, and can't tell when a register i
   mock.restoreAll();
   vies({ isValid: true, userError: "TIMEOUT" });
   await assert.rejects(checkVat({ vendor: "X", vat_number: "DE129273398" }), { status: 503 });
+});
+
+test("checks Norwegian numbers, and British check digits", async () => {
+  mockFetch({ "data.brreg.no": (url) => (url.pathname.endsWith("/923609016") ? json({ navn: "EXEMPEL ASA", registrertIMvaregisteret: true, forretningsadresse: { adresse: ["Gate 1"], postnummer: "0150", poststed: "OSLO" } }) : json({}, 404)) });
+  const good = await checkVat({ vendor: "Exempel", vat_number: "NO 923 609 016 MVA" });
+  assert.deepEqual([good.valid, good.vat_number, good.registered_name, good.registered_address], [true, "NO923609016MVA", "EXEMPEL ASA", "Gate 1, 0150 OSLO"]);
+  assert.equal((await checkVat({ vendor: "Exempel", vat_number: "NO999999999" })).valid, false);
+  assert.equal((await checkVat({ vendor: "Shop Ltd", vat_number: "GB220430232" })).valid, false);
+  await assert.rejects(checkVat({ vendor: "Shop Ltd", vat_number: "GB220430231" }), { status: 422 });
+});
+
+test("reads the number from the question when the field can't be read", async () => {
+  vies({ isValid: true, userError: "VALID", name: "EXEMPLE", address: "X" });
+  const query = new URLSearchParams({ vendor: "Exemple", vat_number: "not given", question: "Can we book Exemple's invoice? Its number is FR27552032534." });
+  assert.deepEqual((await call(service, get(`/v1/vat?${query}`))).body.vat_number, "FR27552032534");
 });
 
 test("compares names without their legal form", () => {

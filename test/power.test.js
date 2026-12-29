@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { unzip } from "../lib/zip.js";
 import service from "../miners/power/index.js";
-import { findPlace } from "../miners/power/places.js";
-import { caisoDay, dayAheadPrice, parseHour } from "../miners/power/prices.js";
+import { findPlace, placeIn } from "../miners/power/places.js";
+import { caisoDay, dayAheadPrice } from "../miners/power/prices.js";
+import { readHour } from "../miners/power/when.js";
 import { call, get, json, mockFetch, zip } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
 const NOW = Date.parse("2026-12-28T20:00:00Z");
-const ask = (node_or_zone, interval_start) => dayAheadPrice({ node_or_zone, interval_start }, undefined, NOW);
+const ask = (node_or_zone, interval_start, question) => dayAheadPrice({ node_or_zone, interval_start, question }, undefined, NOW);
 
 test("unpacks one file and refuses broken or oversized zips", async () => {
   const bytes = zip({ "a.csv": "first", "b.csv": "second" });
@@ -24,11 +25,25 @@ test("knows its zones and nodes", () => {
   for (const text of ["PJM Western Hub", "Lagos", "&node=x", "a b"]) assert.equal(findPlace(text), null, text);
 });
 
-test("reads times with or without a zone", () => {
-  const cases = { "2026-12-28T18:00:00Z": 18, "2026-12-28T10:30:00-08:00": 18, "2026-12-28 18:00": 18, "2026-12-28T18": 18, "2026-12-28 18:45 UTC": 18 };
-  for (const [text, hour] of Object.entries(cases)) assert.equal(new Date(parseHour(text, NOW).hour).getUTCHours(), hour, text);
-  for (const text of ["yesterday", "2026-13-01T00:00", "2026-02-30T00:00", "2026-12-28"]) assert.throws(() => parseHour(text, NOW), { status: 400 }, text);
-  assert.throws(() => parseHour("2027-03-01T00:00Z", NOW), { status: 422 });
+test("finds a node, hub or market inside a sentence", () => {
+  const cases = { "day-ahead LMP at TH_SP15_GEN-APND for 18:00Z?": "TH_SP15_GEN-APND", "What did power cost at the NP15 trading hub?": "TH_NP15_GEN-APND", "California power price yesterday": "TH_NP15_GEN-APND", CAISO: "TH_NP15_GEN-APND", "ERCOT north hub price": "HB_NORTH", "NYISO Zone J price": "N.Y.C.", "power price in France": "FR", "the SCE load point": "DLAP_SCE-APND" };
+  for (const [text, id] of Object.entries(cases)) assert.equal((findPlace(text) ?? placeIn(text))?.id, id, text);
+  for (const text of ["PJM western hub", "Lagos", ""]) assert.equal(placeIn(text), null, text);
+});
+
+test("reads the hour from the field, then from the question", () => {
+  const hour = (field, question, market = "CAISO") => new Date(readHour(field, question, market, NOW).hour).toISOString().slice(0, 13);
+  const cases = [
+    ["2026-12-28T18:00:00Z", "", "2026-12-28T18"], ["2026-12-28T10:30:00-08:00", "", "2026-12-28T18"], ["2026-12-28 18:00", "", "2026-12-28T18"], ["2026-12-28T18", "", "2026-12-28T18"], ["2026-12-28 18:45 UTC", "", "2026-12-28T18"], ["20261228T18:00Z", "", "2026-12-28T18"],
+    ["2026-12-28 10:00 PST", "", "2026-12-28T18"], ["2026-12-28 10:00", "NP15 at 10:00 Pacific on 28 December", "2026-12-28T18"], ["2026-12-28T18:00", "NP15 at 10 AM Pacific on 28 December", "2026-12-28T18"],
+    ["2026-12-27 HE14", "", "2026-12-27T21"], ["2026-12-27T14:00", "price for hour ending 14 on December 27", "2026-12-27T21"], ["2026-12-28T10:00", "NP15, December 28 2026, hour ending 10: day-ahead LMP", "2026-12-28T17"], ["2026-12-27T21:00:00Z", "price for hour ending 14 Pacific on December 27", "2026-12-27T21"], ["hour ending 2026-12-28T19:00:00Z", "", "2026-12-28T18"],
+    ["2026-12-28", "", "2026-12-28T08"], ["2026-12-27", "at 6 PM on December 27", "2026-12-28T02"], ["December 27, 2026 at 6 PM", "", "2026-12-28T02"], ["yesterday 5pm", "", "2026-12-28T01"], [undefined, "the CAISO price now", "2026-12-28T20"],
+  ];
+  for (const [field, question, wanted] of cases) assert.equal(hour(field, question), wanted, `${field} ${question}`);
+  assert.equal(hour("2026-07-04 14:00 ET", "", "NYISO"), "2026-07-04T18");
+  assert.equal(hour("28 Dec 2026, 18:00 CET", "", "EPEX"), "2026-12-28T17");
+  for (const text of ["whenever", "2026-13-01T00:00", "2026-02-30T00:00"]) assert.throws(() => readHour(text, "", "CAISO", NOW), { status: 400 }, text);
+  assert.throws(() => readHour("2027-03-01T00:00Z", "", "CAISO", NOW), { status: 422 });
 });
 
 const HEAD = "INTERVALSTARTTIME_GMT,INTERVALENDTIME_GMT,NODE_ID,LMP_TYPE,MW";
@@ -39,6 +54,7 @@ test("reads a California hour from the day's file", async () => {
   assert.deepEqual([found.lmp_usd_per_mwh, found.interval_start, found.currency], [43.18875, "2026-12-28T18:00:00.000Z", "USD"]);
   assert.equal(calls[0].searchParams.get("startdatetime"), "20261228T08:00-0000");
   assert.equal(calls[0].searchParams.get("enddatetime"), "20261229T08:00-0000");
+  assert.match((await ask("NP15", "2026-12-28T18:00:00Z", "Was the real-time price above $50 at 18:00Z on Dec 28?")).answer, /^No\. The CAISO day-ahead price .*not the real-time one\.$/);
   await assert.rejects(ask("NP15", "2026-12-28T20:00:00Z"), { status: 404 });
   mock.restoreAll();
   mockFetch({ "oasis.caiso.com": () => new Response(zip({ "x.xml": "<m:ERR_CODE>1000</m:ERR_CODE>" })) });
@@ -48,7 +64,7 @@ test("reads a California hour from the day's file", async () => {
 test("waits and asks California again when it limits calls", async () => {
   let asked = 0;
   mockFetch({ "oasis.caiso.com": () => ((asked += 1) === 1 ? new Response("", { status: 429 }) : new Response(zip({ "x.csv": `${HEAD}\n2026-12-28T18:00:00-00:00,x,N,LMP,7` }))) });
-  assert.deepEqual(Object.values(await caisoDay("N", Date.parse("2026-12-28T18:00:00Z"), 1)), [7]);
+  assert.deepEqual(Object.values(await caisoDay("N", Date.parse("2026-12-28T18:00:00Z"), [1])), [7]);
   assert.equal(asked, 2);
 });
 

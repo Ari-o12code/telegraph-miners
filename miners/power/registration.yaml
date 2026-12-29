@@ -31,6 +31,11 @@ endpoints:
             type: string
             intents: ["*"]
             description: Start of the hour, for example 2026-12-28T18:00:00Z. A time with no zone is read as UTC.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 semantics:
   supported_intents: [GRID_POWER_PRICE_GENERAL]
   signal_mapping:
@@ -45,6 +50,9 @@ input_schema:
     interval_start:
       type: string
       description: "Start of the hour, for example 2026-12-28T18:00:00Z. A time with no zone is read as UTC."
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 output_schema:
   type: object
   required: [answer]
@@ -66,6 +74,7 @@ intent_mapping:
     input:
       node_or_zone: { from: node_or_zone }
       interval_start: { from: interval_start }
+      question: { from: question }
     output:
       lmp_usd_per_mwh: { path: lmp_usd_per_mwh }
       node_or_zone: { path: node_or_zone }

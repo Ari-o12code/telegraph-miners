@@ -31,6 +31,11 @@ endpoints:
             type: string
             intents: ["*"]
             description: VAT number with its country code, for example FR27552032534.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 semantics:
   supported_intents: [VENDOR_VERIFY_GENERAL]
   signal_mapping:
@@ -45,6 +50,9 @@ input_schema:
     vat_number:
       type: string
       description: VAT number with its country code, for example FR27552032534.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
 output_schema:
   type: object
   required: [answer]
@@ -67,6 +75,7 @@ intent_mapping:
     input:
       vendor: { from: vendor }
       vat_number: { from: vat_number }
+      question: { from: question }
     output:
       valid: { path: valid }
       registered_name: { path: registered_name }

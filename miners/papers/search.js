@@ -7,7 +7,7 @@ const OPENALEX = "api.openalex.org";
 const DATACITE = "api.datacite.org";
 const KINDS = "filter=type:journal-article,type:proceedings-article,type:posted-content";
 const FIELDS = "select=title,DOI,issued,type,score,is-referenced-by-count,author,container-title";
-export const waits = { pauses: [2000, 5000], help: [1500], enough: 20_000 };
+export const waits = { pauses: [2000, 5000], help: [1500], enough: 30_000 };
 const RECENT_YEARS = 2;
 
 // Words that ask for papers but say nothing about the topic.
@@ -88,7 +88,7 @@ async function openAlex({ topic, from, to }) {
 async function dataCite({ topic, from, to }) {
   const words = plain(topic).split(" ").filter((word) => word.length > 1 && !SMALL.has(word)).slice(0, 8);
   const query = [...words.map((word) => `titles.title:${word}`), "prefix:10.48550", ...(from || to ? [`publicationYear:[${from ?? "*"} TO ${to ?? "*"}]`] : [])].join(" AND ");
-  const { data } = await fetchJson(`https://${DATACITE}/dois?${new URLSearchParams({ query, "page[size]": "10", sort: "-citation-count", "fields[dois]": "titles,citationCount,publicationYear,creators" })}`, { hosts: [DATACITE], name: "DataCite", timeoutMs: 18_000, cf: edgeCache(86_400) });
+  const { data } = await fetchJson(`https://${DATACITE}/dois?${new URLSearchParams({ query, "page[size]": "10", sort: "-citation-count", "fields[dois]": "titles,citationCount,publicationYear,creators" })}`, { hosts: [DATACITE], name: "DataCite", timeoutMs: 28_000, cf: edgeCache(86_400) });
   return (data?.data ?? []).map(({ id, attributes }) => ({
     title: tidy(attributes?.titles?.[0]?.title), doi: String(id ?? "").replace(/^10\.48550\/arxiv\./, "10.48550/arXiv."), year: attributes?.publicationYear ?? null, cited: (attributes?.citationCount ?? 0) * 100, score: 0,
     author: tidy(attributes?.creators?.[0]?.familyName ?? attributes?.creators?.[0]?.name?.split(",")[0]), venue: "arXiv", from: "DataCite",

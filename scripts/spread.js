@@ -251,6 +251,24 @@ export const FRESH = [
     { location: "Toronto, Canada", date: "2025-02-14", question: "What were the high and low in Toronto on 14 February 2025?" }, { location: "Accra", date: "2026-11-30" }, { location: "Lisbon, Portugal", date: "2023-08-07" }, { location: "Austin, Texas", date: "2021-02-15" }, { location: "Seoul", date: "last week" }, { location: "Buenos Aires, Argentina", date: "Christmas 2025" },
     { location: "Honolulu, HI", date: "2026-12-27" }, { location: "Jeddah", date: "15/06/2024" }, { location: "Stockholm, Sweden", date: "June 21, 2025" }, { location: "Quito", date: "2000-01-01" }, { location: "Port Harcourt", date: "2026-07-10" }, { location: "Yakutsk", date: "2020-06-20" },
   ),
+  ...ask("power", "/v1/price", "lmp_usd_per_mwh", is(45.76964))(...[
+    ["TH_NP15_GEN-APND", "2026-12-28T17:00:00Z", "What was the CAISO day-ahead LMP at TH_NP15_GEN-APND for the interval starting 2026-12-28T17:00:00Z?"], ["NP15", "2026-12-28 09:00", "Day-ahead price at NP15 for 09:00 Pacific on December 28, 2026?"], ["CAISO NP15 hub", "2026-12-28T10:00", "CAISO NP15, December 28 2026, hour ending 10: day-ahead LMP in $/MWh"],
+    ["CAISO", "2026-12-28T17:00:00.000Z", "How much was a megawatt hour at the NP15 trading hub?"], ["NP15", "December 28, 2026 at 9 AM PST"], ["np15", "2026-12-28", "NP15 day-ahead at 9am PT on Dec 28"], ["California NP15", "2026-12-28T09:00:00-08:00"], ["TH_NP15_GEN-APND node", "20261228T17:00Z"], ["NP-15", "2026-12-28 HE10"],
+  ].map(([node_or_zone, interval_start, question]) => ({ node_or_zone, interval_start, ...(question ? { question } : {}) }))),
+  ...ask("power", "/v1/price", "lmp_usd_per_mwh", number)(...[
+    ["TH_SP15_GEN-APND", "2025-08-14T01:00:00Z"], ["TH_ZP26_GEN-APND", "2024-02-10T20:00:00Z"], ["DLAP_SCE-APND", "2026-06-30T03:00:00Z"], ["DLAP_SDGE-APND", "2026-10-05T14:00:00Z"], ["PG&E", "2026-12-01T00:00:00Z"], ["TH_NP15_GEN-APND", "2026-12-29T20:00:00Z"], ["SP15", "yesterday 6 pm"], ["ERCOT", "Dec 27, 2026 at noon"],
+    ["New York City", "2026-12-27T14:00:00-05:00"], ["Indiana Hub", "2026-12-27 HE 18"], ["Germany", "28 Dec 2026, 18:00 CET"], ["Paris, France", "2026-12-28 19:00"], ["SP15", "2026-12-26T00:00:00Z"],
+  ].map(([node_or_zone, interval_start]) => ({ node_or_zone, interval_start }))),
+  ...ask("power", "/v1/price", "answer", (answer) => /^Yes\. The CAISO/.test(answer))({ node_or_zone: "NP15", interval_start: "2026-12-28T17:00:00Z", question: "Did the NP15 day-ahead price clear above $40 per MWh at 17:00Z on 28 December 2026?" }),
+  ...ask("power", "/v1/price", "answer", (answer) => /^No\. The CAISO/.test(answer))({ node_or_zone: "NP15", interval_start: "2026-12-28T17:00:00Z", question: "Was NP15 under $20/MWh for that hour?" }),
+  ...ask("vat", "/v1/vat", "valid", is(true))(
+    { vendor: "Danone", vat_number: "27552032534", question: "Is the French VAT number 27552032534 of Danone valid?" }, { vendor: "Google Ireland Limited", vat_number: "IE 6388047V", question: "Before we pay Google Ireland Limited, confirm its VAT number IE 6388047V is valid and who it is registered to." }, { vendor: "Orange Polska", vat_number: "unknown", question: "Vendor Orange Polska S.A. gave us PL5260250995. Is that registration real?" },
+    { vendor: "Equinor ASA", vat_number: "NO923609016MVA" }, { vendor: "Telenor", vat_number: "NO 982 463 718 MVA", question: "Does Telenor's Norwegian VAT number 982 463 718 MVA check out?" }, { vendor: "Carlsberg", vat_number: "VAT: DK-61056416" }, { vendor: "Tesco", vat_number: "FR27552032534", question: "Does FR27552032534 belong to Tesco?" },
+  ),
+  ...ask("vat", "/v1/vat", "valid", is(false))(
+    { vendor: "Shady Supplies", vat_number: "GB123456789", question: "Is GB123456789 a valid VAT number for Shady Supplies?" }, { vendor: "Nordic Example AS", vat_number: "NO999999999MVA" }, { vendor: "Example SARL", vat_number: "FR12345678901" }, { vendor: "Example SpA", vat_number: "IT12345678901", question: "Verify Italian supplier Example SpA, partita IVA 12345678901" }, { vendor: "Mock BV", vat_number: "NL123456789B99" }, { vendor: "Test Oy", vat_number: "FI1234567" },
+  ),
+  ...ask("vat", "/v1/vat", "answer", (answer) => /but it is registered to/.test(answer))({ vendor: "Tesco", vat_number: "FR27552032534", question: "Does FR27552032534 belong to Tesco?" }),
   ...ask("storms", "/v1/storm", "risk_level", (value) => ["low", "moderate", "high", "severe"].includes(value))(...places(
     ["Key West, FL", "What is the storm risk in Key West, FL over the next 72 hours?", 72], ["Galway, Ireland", "Any gales forecast for Galway tomorrow?"], ["Dhaka, Bangladesh", "", 24], ["Tulsa, OK", "Tornado risk for Tulsa, OK tonight"], ["Taipei"], ["Darwin, Australia", "Is a cyclone likely to hit Darwin this week?"], ["Boston, Massachusetts", "", 36], ["Lagos, Nigeria", "Assess severe weather risk for Lagos, Nigeria in the coming 24 hours", 24], ["Anchorage, Alaska"], ["Mumbai", "", 120],
   )),

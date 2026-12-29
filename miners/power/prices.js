@@ -1,26 +1,16 @@
-import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
-import { fetchBytes, fetchText } from "../../lib/upstream.js";
+import { notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { edgeCache, fetchBytes, fetchText, whenFree } from "../../lib/upstream.js";
 import { unzip } from "../../lib/zip.js";
 import { local } from "./clock.js";
 import { europe } from "./europe.js";
-import { findPlace, needsAccount } from "./places.js";
+import { findPlace, needsAccount, placeIn } from "./places.js";
 import { ercot, isoNe, miso, spp } from "./us.js";
+import { readHour } from "./when.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const iso = (time) => new Date(time).toISOString();
 const said = (time) => `${iso(time).slice(0, 16).replace("T", " ")} UTC`;
-
-export function parseHour(text, now) {
-  const plain = text.trim().replace(/\s*(?:UTC|GMT)$/i, "Z").replace(/^(\d{4}-\d{2}-\d{2}) (\d{2})/, "$1T$2");
-  const parts = plain.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})(?::(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(Z|[+-]\d{2}:?\d{2})?$/i);
-  if (!parts) throw badInput("interval_start must be a date and hour, for example 2026-12-28T18:00:00Z.");
-  const zone = parts[5] ? parts[5].toUpperCase().replace(/^([+-]\d{2})(\d{2})$/, "$1:$2") : "Z";
-  const time = Date.parse(`${parts[1]}T${parts[2]}:${parts[3] ?? "00"}:${parts[4] ?? "00"}${zone}`);
-  if (Number.isNaN(time) || new Date(`${parts[1]}T00:00:00Z`).toISOString().slice(0, 10) !== parts[1]) throw badInput("interval_start is not a real date and time.");
-  if (time > now + 2 * DAY) throw notCovered("Day-ahead prices are published only for today and tomorrow.");
-  return { hour: Math.floor(time / HOUR) * HOUR, assumedUtc: !parts[5] };
-}
 
 const NY = "America/New_York";
 async function nyiso(zone, hour) {
@@ -44,18 +34,15 @@ async function nyiso(zone, hour) {
 
 const CAL = "America/Los_Angeles";
 const compact = (time) => `${iso(time).slice(0, 16).replaceAll("-", "")}-0000`;
-export async function caisoDay(node, hour, wait = 5500) {
+const PAUSES = [5500, 6500, 9000];
+export async function caisoDay(node, hour, pauses = PAUSES) {
   // Ask for the whole trading day once, since CAISO limits how often it can be called.
   const { offset } = local(hour, CAL);
   const start = Math.floor((hour + offset) / DAY) * DAY - offset;
   const query = new URLSearchParams({ resultformat: "6", queryname: "PRC_LMP", version: "12", market_run_id: "DAM", node });
-  const ask = () => fetchBytes(`https://oasis.caiso.com/oasisapi/SingleZip?${query}&startdatetime=${compact(start)}&enddatetime=${compact(start + DAY)}`, { name: "CAISO", hosts: ["oasis.caiso.com"], timeoutMs: 12_000, maxBytes: 300_000 });
-  // CAISO takes one call every five seconds, so wait once and ask again.
-  const { bytes } = await ask().catch(async (error) => {
-    if (!/limiting calls/.test(error.message)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    return ask();
-  });
+  const ask = () => fetchBytes(`https://oasis.caiso.com/oasisapi/SingleZip?${query}&startdatetime=${compact(start)}&enddatetime=${compact(start + DAY)}`, { name: "CAISO", hosts: ["oasis.caiso.com"], timeoutMs: 12_000, maxBytes: 300_000, ...(start + DAY < Date.now() ? { cf: edgeCache(86_400) } : {}) });
+  // CAISO takes one call every five seconds, so wait and ask again.
+  const { bytes } = await whenFree(ask, pauses);
   const file = await unzip(bytes, () => true).catch(() => null);
   if (!file) throw unavailable("CAISO sent an unreadable answer. Try again shortly.");
   if (file.text.includes("<m:ERR_CODE>")) {
@@ -77,10 +64,18 @@ const MARKETS = {
   SPP: { title: "SPP", read: spp },
 };
 
-export async function dayAheadPrice({ node_or_zone, interval_start }, keep = (key, work) => work(), now = Date.now()) {
-  const place = findPlace(node_or_zone);
-  if (!place) throw notCovered(needsAccount(node_or_zone) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
-  const { hour, assumedUtc } = parseHour(interval_start, now);
+// A yes or no when the question sets a limit on the price.
+function verdict(question, price) {
+  const [, word, limit] = question?.match(/\b(above|over|exceed(?:s|ed)?|more than|higher than|greater than|at least|below|under|less than|lower than|cheaper than|at most)\s+(?:US)?\$?\s?(-?\d+(?:\.\d+)?)/i) ?? [];
+  if (!word) return "";
+  const [bound, up] = [Number(limit), !/below|under|less|lower|cheaper|at most/i.test(word)];
+  return (up ? price > bound : price < bound) || (/^at /i.test(word) && price === bound) ? "Yes. " : "No. ";
+}
+
+export async function dayAheadPrice({ node_or_zone = "", interval_start, question }, keep = (key, work) => work(), now = Date.now()) {
+  const place = findPlace(node_or_zone) ?? placeIn(node_or_zone) ?? (needsAccount(node_or_zone) ? null : placeIn(question ?? ""));
+  if (!place) throw notCovered(needsAccount(`${node_or_zone} ${question ?? ""}`) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
+  const { hour, zone, assumedUtc } = readHour(interval_start, question, place.market, now);
   const found = await keep(`${place.market} ${place.id} ${hour}`, async () => {
     if (place.market !== "CAISO") return MARKETS[place.market].read(place.id, hour);
     const { offset } = local(hour, CAL);
@@ -93,6 +88,6 @@ export async function dayAheadPrice({ node_or_zone, interval_start }, keep = (ke
   const market = place.market === "EPEX" ? MARKETS.EPEX.title : `${MARKETS[place.market]?.title ?? "CAISO"} day-ahead`;
   return {
     node_or_zone: place.id, market, interval_start: iso(hour), interval_end: iso(hour + HOUR), lmp_usd_per_mwh: price, currency: found.currency, price_eur_per_mwh: found.euros ?? null, source: found.source,
-    answer: `The ${market} price for ${place.id} in the hour from ${said(hour)} is $${price} per MWh${found.euros === undefined ? "" : `, converted from ${found.euros} euros at ${found.rate}`}, from ${found.source}.${assumedUtc ? " I read the time as UTC." : ""}`,
+    answer: `${verdict(question, price)}The ${market} price for ${place.id} in the hour from ${said(hour)}${zone && zone !== "UTC" ? ` (${local(hour, zone).stamp} in ${zone})` : ""} is $${price} per MWh${found.euros === undefined ? "" : `, converted from ${found.euros} euros at ${found.rate}`}, from ${found.source}.${assumedUtc ? " I read the time as UTC." : ""}${/\breal[- ]?time\b|\bRTM?\b/.test(question ?? "") ? " That is the day-ahead price, not the real-time one." : ""}`,
   };
 }

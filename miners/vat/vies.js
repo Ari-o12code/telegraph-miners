@@ -9,9 +9,13 @@ const FORMATS = {
   FI: /^\d{8}$/, FR: /^[A-HJ-NP-Z0-9]{2}\d{9}$/, HR: /^\d{11}$/, HU: /^\d{8}$/, IE: /^(?:\d{7}[A-Z]{1,2}|\d[A-Z+*]\d{5}[A-Z])$/, IT: /^\d{11}$/, LT: /^(?:\d{9}|\d{12})$/, LU: /^\d{8}$/, LV: /^\d{11}$/,
   MT: /^\d{8}$/, NL: /^\d{9}B\d{2}$/, PL: /^\d{10}$/, PT: /^\d{9}$/, RO: /^\d{2,10}$/, SE: /^\d{12}$/, SI: /^\d{8}$/, SK: /^\d{10}$/, XI: /^(?:\d{9}|\d{12}|GD\d{3}|HA\d{3})$/,
 };
+// Words that name a country next to a number written without its code.
+const PEOPLE = { AT: "austrian", BE: "belgian", BG: "bulgarian", CY: "cypriot", CZ: "czech", DE: "german", DK: "danish", EE: "estonian", EL: "greek", ES: "spanish", FI: "finnish", FR: "french", HR: "croatian", HU: "hungarian", IE: "irish", IT: "italian", LT: "lithuanian", LU: "luxembourgish", LV: "latvian", MT: "maltese", NL: "dutch", PL: "polish", PT: "portuguese", RO: "romanian", SE: "swedish", SI: "slovenian|slovene", SK: "slovak|slovakian", XI: "northern irish" };
 const place = (code) => (code === "XI" ? "Northern Ireland" : countryName(code === "EL" ? "GR" : code));
 
-export function parseVat(text) {
+const countryIn = (text) => Object.keys(FORMATS).filter((code) => new RegExp(`\\b(?:${place(code)}|${PEOPLE[code]})\\b`, "i").test(text));
+
+export function parseVat(text, question = "") {
   const joined = text.toUpperCase().replace(/^(?:VAT|TVA|IVA|BTW|UST-?IDNR|MWST)?\s*(?:REG(?:ISTRATION)?)?\s*(?:ID|NO|NUMBER|NR)?\.?\s*[:#]?\s*(?=[A-Z0-9])/, "").replace(/[\s.\-/]/g, "");
   let code = joined.slice(0, 2);
   if (code === "GR") code = "EL";
@@ -27,6 +31,9 @@ export function parseVat(text) {
   }
   if (!/^[A-Z]{2}/.test(joined)) {
     const fits = Object.keys(FORMATS).filter((name) => FORMATS[name].test(joined));
+    const named = countryIn(`${text} ${question}`);
+    const bare = joined.length > 14 ? (text.match(/\b[A-Z]?\d[\d .-]{5,14}\d[A-Z]?\b/)?.[0].replace(/[\s.-]/g, "") ?? "") : joined;
+    if (named.length === 1 && /\d{6}/.test(bare)) return { code: named[0], number: bare };
     if (fits.length === 1) return { code: fits[0], number: joined };
   }
   if (/^[A-Z]{2}/.test(joined) && findCountry(joined.slice(0, 2))) throw notCovered(`I check EU and Northern Ireland VAT numbers, not ones from ${countryName(findCountry(joined.slice(0, 2)))}.`);
@@ -54,21 +61,54 @@ async function askVies(code, number) {
   return { data, verdict };
 }
 
-export async function checkVat({ vendor, vat_number }) {
-  const { code, number } = parseVat(vat_number);
+const BRREG = "data.brreg.no";
+const NORWAY = /\bNO[\s-]?(\d{3}[\s.]?\d{3}[\s.]?\d{3})[\s-]?(?:MVA)?\b|\b(\d{3}[\s.]?\d{3}[\s.]?\d{3})[\s-]?MVA\b/i;
+const BRITAIN = /\bGB[\s-]?(\d{3}[\s.]?\d{4}[\s.]?\d{2}|\d{3}[\s.]?\d{3}[\s.]?\d{3})\b/i;
+
+// The last two digits of a British number check the first seven.
+export function britishDigits(number) {
+  const sum = [...number.slice(0, 7)].reduce((total, digit, i) => total + Number(digit) * (8 - i), 0) + Number(number.slice(7));
+  return sum % 97 === 0 || (sum + 55) % 97 === 0;
+}
+
+async function askNorway(number) {
+  const { status, data } = await whenFree(() => fetchJson(`https://${BRREG}/enhetsregisteret/api/enheter/${number}`, { name: "Norway's company register", hosts: [BRREG], maxBytes: 60_000, missing: [400, 404, 410] }), [1500]);
+  if (status === 404) return { valid: false, name: null, address: null };
+  const { adresse = [], postnummer, poststed } = data?.forretningsadresse ?? {};
+  return { valid: data?.registrertIMvaregisteret === true, name: shown(data?.navn), address: shown([...adresse, [postnummer, poststed].filter(Boolean).join(" ")].filter(Boolean).join(", ")) };
+}
+
+// Numbers from outside the EU that can still be checked.
+async function elsewhere(vendor, text) {
+  const norway = text.match(NORWAY);
+  if (norway) {
+    const number = (norway[1] ?? norway[2]).replace(/\D/g, "");
+    const { valid, name, address } = await askNorway(number);
+    return verdictOn({ vendor, full: `NO${number}MVA`, country: "Norway", valid, name, address, source: "Norway's register of business enterprises (Brønnøysund)" });
+  }
+  const british = text.match(BRITAIN)?.[1].replace(/\D/g, "");
+  if (british && !britishDigits(british)) return verdictOn({ vendor, full: `GB${british}`, country: "the United Kingdom", valid: false, name: null, address: null, source: "the number's own check digits" });
+  return null;
+}
+
+function verdictOn({ vendor, full, country, valid, name, address, source }) {
+  const matches = valid ? sameName(vendor, name) : null;
+  const holder = !valid ? "" : name === null ? ` ${country} doesn't share the holder's name.` : ` It is registered to ${name}.`;
+  return {
+    vendor, vat_number: full, country, valid, registered_name: name, registered_address: address, name_matches: matches, source, checked_at: new Date().toISOString(),
+    // A valid number held by another firm is no yes for this vendor.
+    answer: matches === false ? `${full} is a valid VAT number in ${country}, but it is registered to ${name}, which doesn't look like ${vendor.slice(0, 80)}, from ${source}.` : `${valid ? "Yes" : "No"}. ${full} is ${valid ? "" : "not "}a valid VAT number in ${country}, from ${source}.${holder}`,
+  };
+}
+
+export async function checkVat({ vendor, vat_number, question }) {
+  const other = await elsewhere(vendor, vat_number);
+  if (other) return other;
+  const { code, number } = parseVat(vat_number, question);
   const full = `${code}${number}`;
-  const result = { vendor, vat_number: full, country: place(code) };
   if (!FORMATS[code].test(number)) {
-    return { ...result, valid: false, registered_name: null, registered_address: null, name_matches: null, source: "number format", checked_at: new Date().toISOString(), answer: `No. ${full.slice(0, 24)} is not a valid ${place(code)} VAT number: it doesn't have that country's format.` };
+    return { ...verdictOn({ vendor, full, country: place(code), valid: false, name: null, address: null, source: "number format" }), answer: `No. ${full.slice(0, 24)} is not a valid ${place(code)} VAT number: it doesn't have that country's format.` };
   }
   const { data, verdict } = await whenFree(() => askVies(code, number), [1500, 4000, 10_000]);
-  const name = verdict ? shown(data.name) : null;
-  const matches = verdict ? sameName(vendor, name) : null;
-  const holder = !verdict ? "" : name === null ? ` ${place(code)} doesn't share the holder's name.` : ` It is registered to ${name}.`;
-  const plain = `${verdict ? "Yes" : "No"}. ${full} is ${verdict ? "" : "not "}a valid VAT number in ${place(code)}, from the EU's VIES service.${holder}`;
-  return {
-    ...result, valid: verdict, registered_name: name, registered_address: verdict ? shown(data.address) : null, name_matches: matches, source: "EU VIES", checked_at: new Date().toISOString(),
-    // A valid number held by another firm is no yes for this vendor.
-    answer: matches === false ? `${full} is a valid VAT number in ${place(code)}, but it is registered to ${name}, which doesn't look like ${vendor.slice(0, 80)}, from the EU's VIES service.` : plain,
-  };
+  return verdictOn({ vendor, full, country: place(code), valid: verdict, name: verdict ? shown(data.name) : null, address: verdict ? shown(data.address) : null, source: "the EU's VIES service" });
 }

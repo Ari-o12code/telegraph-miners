@@ -20,7 +20,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `chain` | `/v1/transaction?tx_hash=&chain=` | Whether a transaction confirmed | The same sources |
 | `chain` | `/v1/gas?chain=` | The current gas price | The same sources |
 | `validator` | `/v1/validator?validator_index=` | An Ethereum validator's effective balance | A beacon node run by PublicNode |
-| `vat` | `/v1/vat?vendor=&vat_number=` | Whether an EU VAT number is valid, and who holds it | European Commission VIES |
+| `vat` | `/v1/vat?vendor=&vat_number=` | Whether an EU or Norwegian VAT number is valid, and who holds it | European Commission VIES, Brønnøysund Register Centre |
 | `pools` | `/v1/liquidity?pool=&chain=` | Liquidity in a trading pool, by address or name | DefiLlama, GeckoTerminal, DexScreener, the pool's own balances |
 | `lending` | `/v1/yield?project=&symbol=&chain=` | Supply or staking APY for an asset on a project and chain | DefiLlama, then the protocols' own contracts or services |
 | `power` | `/v1/price?node_or_zone=&interval_start=` | Day-ahead power price for one hour | CAISO, ERCOT, NYISO, ISO New England, MISO, SPP, SMARD.de and Nordic sources |
@@ -121,7 +121,7 @@ This product uses the NVD API but is not endorsed or certified by the NVD.
 
 Rates are repeated from the sources in the table and may be revised by them. None of them endorses this service or is liable for its use.
 
-Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from Bundesnetzagentur | SMARD.de and energy-charts.info, both under CC BY 4.0, Energi Data Service, Elpriset just nu and Hva koster strømmen. Yields and pool sizes are from DefiLlama. None of them endorses this service.
+Economic figures are from the World Bank's World Development Indicators, under CC BY 4.0. Company records are from the GLEIF Global LEI Index. Norwegian VAT records are from the Brønnøysund Register Centre, under NLOD 2.0. Airport status is from the Federal Aviation Administration. London line status is powered by TfL Open Data. European power prices are from Bundesnetzagentur | SMARD.de and energy-charts.info, both under CC BY 4.0, Energi Data Service, Elpriset just nu and Hva koster strømmen. Yields and pool sizes are from DefiLlama. None of them endorses this service.
 
 Town names are from GeoNames, under CC BY 4.0. Weather data is by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0, and airport reports are from the US National Weather Service. Sanctions entries are from US Treasury OFAC, the UN Security Council, the European Commission and Global Affairs Canada. The UK Sanctions List contains public sector information licensed under the Open Government Licence v3.0. Thank you to arXiv for use of its open access interoperability.
 
