@@ -156,7 +156,7 @@ const READ = {
   async boe(id, { from, to }) {
     const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep").replace(/ /g, "/");
     const params = new URLSearchParams({ "csv.x": "yes", Datefrom: day(from), Dateto: day(to), SeriesCodes: id, CSVF: "TN", UsingCodes: "Y", VPD: "Y", VFD: "N" });
-    const { text } = await fetchText(`https://${BOE}/boeapps/database/_iadb-fromshowcolumns.asp?${params}`, { name: "The Bank of England", hosts: [BOE] });
+    const { text } = await whenFree(() => fetchText(`https://${BOE}/boeapps/database/_iadb-fromshowcolumns.asp?${params}`, { name: "The Bank of England", hosts: [BOE] }), [1000, 3000, 6000]);
     if (!/^DATE,/i.test(text)) return [];
     return text.trim().split(/\r?\n/).slice(1).map(cells).map(([date, value]) => [new Date(`${date} UTC`).toISOString().slice(0, 10), rate(value)]);
   },

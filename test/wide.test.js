@@ -113,6 +113,7 @@ test("reads loan questions without taking one place or product for another", asy
   assert.deepEqual(rewrite("mortgage APR 15 year").text, "mortgage rate 15-year");
   assert.deepEqual(rewrite("mortgage rate Apr 9, 2026").text, "mortgage rate Apr 9, 2026");
   assert.deepEqual([rewrite("30_year_fixed").text, rewrite("30Y fixed refinance rate").text], ["30-year fixed mortgage", "30-year fixed rate mortgage"]);
+  assert.equal(rewrite("ECB main refinancing rate").text, "ECB main refinancing rate");
   assert.equal(rewrite("Wells Fargo 30-year mortgage").notes.length, 1);
   assert.deepEqual([matchMore("5-year fixed mortgage rate canada").id, matchMore("uk 2-year fixed mortgage").id], ["V80691335", "IUMBV34"]);
   const none = async () => ({});

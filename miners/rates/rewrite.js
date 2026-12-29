@@ -1,7 +1,8 @@
 import { isStudentLoan } from "./loans.js";
 
 const LENDERS = /\b(?:wells fargo|chase|bank of america|rocket|quicken|citi(?:bank)?|sofi|navy federal|pnc|truist|ally|capital one|discover|upstart|lendingclub|loandepot|better\.com|credit score|fico)\b/i;
-const REFINANCE = /\brefi(?:nanc\w+)?\b/gi;
+// The ECB's "main refinancing rate" is another thing.
+const REFINANCE = /(?<!main )(?<!\becb )(?<!\becb main )\brefi(?:nanc\w+)?\b/gi;
 // "APR" is a rate unless a day or a year follows it, as in "Apr 9, 2026".
 const APR = /\bapr\b(?! ?\d{1,2}(?:st|nd|rd|th)?,? (?:19|20)\d\d)(?!,? (?:19|20)\d\d)/gi;
 
@@ -18,7 +19,7 @@ export function rewrite(input) {
   if (/^\s*pmms\s*$/i.test(text)) text = "30-year mortgage";
   const notes = [];
   if (LENDERS.test(text)) notes.push("That is the market average, and not one lender's or one borrower's quote.");
-  if (/\brefi(?:nanc\w+)?\b/i.test(text) && !isStudentLoan(text.toLowerCase())) {
+  if (text.search(REFINANCE) !== -1 && !/\becb\b|euro/i.test(text) && !isStudentLoan(text.toLowerCase())) {
     text = text.replace(REFINANCE, " ");
     notes.push("It covers loans to buy a home, so a refinance can differ.");
   }
