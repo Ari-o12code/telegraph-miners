@@ -1,6 +1,7 @@
 import { badInput, notCovered } from "../../lib/errors.js";
 import { minute, readFeed } from "../../lib/feeds.js";
 import { ROWS } from "./assets.js";
+import { coverage } from "./figures.js";
 import { stable, stableIn } from "./stable.js";
 
 export const ASSETS = ROWS.trim().split("\n").map((row) => {
@@ -43,6 +44,8 @@ function claimIn(question, unit) {
 }
 
 export async function reserve({ asset: text, question = "" }) {
+  const worked = coverage(text, question || text);
+  if (worked) return worked;
   const dollar = stableIn(text, question);
   if (dollar) return stable(dollar);
   const wanted = parseAsset(text);
