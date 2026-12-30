@@ -10,6 +10,9 @@ const RULES = `You answer one question correctly and briefly.
 - If the question rests on something false, say what is wrong with it and give the true fact. If the answer isn't known or has changed too recently to be sure, say that. Never invent a source.
 Fields: "answer": the full reply in plain sentences. "short": the bare answer in a few words. "confidence": a number from 0 to 1. "used": the titles of the notes you used, or [].`;
 
+// A piece of writing, an opinion, a ranking or a sum can't come from an article.
+const TASK = /^\W*(?:please |can you |could you )?(?:write|rewrite|draft|compose|turn|convert|sort|rank|order|translate|summari[sz]e|give|suggest|fix|correct|complete|solve|calculate|if)\b|\d[^?]*\b(?:how many|how much|before|left|average|percent|total|discount|altogether)\b|\d\s*[-+*/x×÷%]\s*\d/i;
+
 // Without the model: the nearest sentence in the passage given, or in Wikipedia.
 async function nearest(question, given) {
   if (given) {
@@ -17,6 +20,7 @@ async function nearest(question, given) {
     const best = passage && bestSentence([{ title: "", text: passage.trim().replace(/[^.!?]$/, "$&.") }], asked ?? question.replace(passage, " "));
     return best && { answer: best.line, short_answer: null, confidence: 0.5, sources: ["the passage given"] };
   }
+  if (TASK.test(question)) return null;
   const pages = await encyclopedia(question).catch(() => []);
   const answer = pages.length ? closest(pages, question) : null;
   return answer && { answer, short_answer: null, confidence: 0.5, sources: [`Wikipedia: ${pages[0].title}`] };
