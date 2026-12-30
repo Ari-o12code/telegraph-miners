@@ -105,13 +105,16 @@ async function hoops() {
 }
 async function baseball() {
   const teams = new Map((await read("https://www.retrosheet.org/TEAMABR.TXT")).split(/\r?\n/).map(cells).filter(([code]) => /^\w{3}$/.test(code ?? "")).map(([code, , city, nick]) => [code, `${city} ${nick}`]));
+  // The list gives each club its first name, so later names go by season.
+  const later = { CLE: [2022, "Cleveland Guardians"], ANA: [2005, "Los Angeles Angels"], TBA: [2008, "Tampa Bay Rays"], ATH: [2025, "Athletics"], OAK: [2025, "Athletics"] };
+  const named = (code, date) => (later[code] && Number(date.slice(0, 4)) >= later[code][0] ? later[code][1] : teams.get(code));
   const kinds = { glws: "World Series", gllc: "league championship series", gldv: "division series", glwc: "wild card" };
   for (const part of ["gl1871_2026", "glws", "gllc", "gldv", "glwc"]) for (const [file, text] of unzip(await read(`https://www.retrosheet.org/gamelogs/${part}.zip`, "bytes"))) {
     if (part.startsWith("gl1") && !/gl\d{4}\.txt$/i.test(file)) continue;
     for (const line of text.split(/\r?\n/)) {
       const row = cells(line.slice(0, 160));
       if (row.length < 11) continue;
-      game("mlb", { date: row[0].replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"), event: kinds[part] ?? "MLB", home: teams.get(row[6]), away: teams.get(row[3]), a: Number.parseInt(row[10], 10), b: Number.parseInt(row[9], 10), note: row[1] === "1" ? "first game of two" : row[1] === "2" ? "second game of two" : "" });
+      game("mlb", { date: row[0].replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"), event: kinds[part] ?? "MLB", home: named(row[6], row[0]), away: named(row[3], row[0]), a: Number.parseInt(row[10], 10), b: Number.parseInt(row[9], 10), note: row[1] === "1" ? "first game of two" : row[1] === "2" ? "second game of two" : "" });
     }
   }
 }
