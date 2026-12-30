@@ -21,7 +21,8 @@ const print = (code) => [...keccak256(Uint8Array.from((code.slice(2).match(/../g
 
 export function chainsIn(text) {
   const found = SAID.filter(([, pattern]) => pattern.test(text)).map(([key]) => key);
-  const ids = [...text.matchAll(/\b(?:chain ?ids?:?|eip155:)\s*(\d+)/gi)].map(([, id]) => Object.keys(CHAINS).find((key) => CHAINS[key].id === Number(id))).filter(Boolean);
+  const numbers = /^[\s\d,;/&]+(?:and[\s\d]+)?$/.test(text) ? [text] : [...text.matchAll(/\b(?:chain ?ids?|eip155)\b\s*:?\s*((?:\d+[\s,;/&]*(?:and\s+)?)+)/gi)].map(([, run]) => run);
+  const ids = numbers.flatMap((run) => run.match(/\d+/g) ?? []).map((id) => Object.keys(CHAINS).find((key) => CHAINS[key].id === Number(id))).filter(Boolean);
   return [...new Set([...found, ...ids])];
 }
 

@@ -23,6 +23,7 @@ const code = `0x${"60".repeat(1000)}`;
 test("state: reads the chains that are named", () => {
   assert.deepEqual(chainsIn("Compare Ethereum, Base, Arbitrum One and Optimism"), ["ethereum", "base", "arbitrum", "optimism"]);
   assert.deepEqual(chainsIn("chain ID 137 and eip155:56"), ["polygon", "bsc"]);
+  assert.deepEqual([chainsIn("chain ids: 1, 8453 and 137"), chainsIn("1, 56")], [["ethereum", "base", "polygon"], ["ethereum", "bsc"]]);
   assert.deepEqual([bytesApart("0x6001", "0x6002"), bytesApart("0x60", "0x6002")], [1, null]);
 });
 
