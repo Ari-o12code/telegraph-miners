@@ -43,7 +43,7 @@ async function warnings({ lat, lon, label }) {
   }
 }
 
-export async function stormRisk(params, now) {
+export async function stormRisk(params, now = Date.now()) {
   const { place, window, inside } = await during(params, now);
   const alerts = await warnings(place);
   const peak = Math.max(...inside.map(({ gust }) => gust).filter(Number.isFinite), 0);
@@ -65,6 +65,6 @@ export async function stormRisk(params, now) {
     location: place.label, risk_score: score, risk_level: level, peak_gust_kmh: one(peak), precipitation_mm: one(rain), window: window.label,
     thunderstorms_expected: thunder > 0, official_alerts: alerts === null ? null : names, latitude: place.lat, longitude: place.lon,
     source: alerts === null ? "Open-Meteo" : "Open-Meteo; US National Weather Service",
-    answer: `Storm risk for ${place.label} is ${level} (${score} out of 1) for ${window.label}. The strongest gust forecast is ${one(peak)} km/h and total precipitation is ${one(rain)} mm. ${hazards.length > 0 ? `Expected: ${hazards.join(", ")}.` : "No storm is forecast."}${alerts === null ? "" : names.length > 0 ? ` In force from the US National Weather Service: ${names.join(", ")}.` : " The US National Weather Service has no storm warning in force there."}`,
+    answer: `Storm risk for ${place.label} is ${level} (${score} out of 1) for ${window.label}. The strongest gust forecast is ${one(peak)} km/h (a gale starts at 62), total precipitation is ${one(rain)} mm, and ${thunder ? "thunderstorms are" : "no thunderstorm is"} forecast. ${hazards.length > 0 ? `Expected: ${hazards.join(", ")}.` : "No storm is expected."}${alerts === null ? "" : names.length > 0 ? ` In force from the US National Weather Service: ${names.join(", ")}.` : " The US National Weather Service has no storm warning in force there."}${alerts === null ? " For official warnings, check the national weather service." : ""} Source: Open-Meteo's hourly forecast (open-meteo.com), read ${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC.`,
   };
 }
