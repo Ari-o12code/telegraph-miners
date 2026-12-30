@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { hasGoodChecksum } from "../miners/chain/address.js";
+import { onCurve, tokenAccount } from "../miners/chain/base58.js";
 import { CHAINS, parseChain } from "../miners/chain/chains.js";
 import service from "../miners/chain/index.js";
 import { keccak256, nameHash } from "../miners/chain/keccak.js";
@@ -174,8 +175,9 @@ test("reads Tron balances and Solana tokens", async () => {
     const { hostname, pathname } = new URL(input);
     if (pathname === "/wallet/triggerconstantcontract") { asked = JSON.parse(body); return json({ result: { result: true }, constant_result: [(2_500_000).toString(16).padStart(64, "0")] }); }
     if (hostname === "api.trongrid.io") return json(JSON.parse(body).address === holder ? { address: holder, balance: 12_345_678 } : {});
-    const amount = (text) => ({ account: { data: { parsed: { info: { tokenAmount: { amount: text, decimals: 6 } } } } } });
-    return json({ jsonrpc: "2.0", id: 1, result: { context: { slot: 7 }, value: [amount("1500000"), amount("250000")] } });
+    const [address] = JSON.parse(body).params;
+    const info = address.startsWith("EPj") ? { owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", data: { parsed: { type: "mint", info: { decimals: 6 } } } } : { data: { parsed: { info: { tokenAmount: { amount: "1750000" } } } } };
+    return json({ jsonrpc: "2.0", id: 1, result: { context: { slot: 7 }, value: info } });
   });
   const tron = (token, address = holder) => otherBalance("tron", { address, token });
   assert.equal((await tron()).answer.split(". ")[0], "12.345678 TRX");
@@ -190,4 +192,12 @@ test("reads Tron balances and Solana tokens", async () => {
   const sol = await otherBalance("solana", { address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", token: "USDC" });
   assert.deepEqual([sol.balance_exact, sol.token_symbol], ["1.75", "USDC"]);
   assert.equal(otherChain("TRC-20"), "tron");
+});
+
+test("finds a Solana wallet's token account", async () => {
+  // The base point is on the curve, and y = 2 is not.
+  assert.equal(onCurve(new Uint8Array(32).fill(0x66).with(0, 0x58)), true);
+  assert.equal(onCurve(new Uint8Array(32).with(0, 2)), false);
+  const found = await tokenAccount("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+  assert.match(found, /^[1-9A-HJ-NP-Za-km-z]{43,44}$/);
 });

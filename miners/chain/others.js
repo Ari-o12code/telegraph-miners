@@ -1,15 +1,11 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { fetchJson, whenFree } from "../../lib/upstream.js";
+import { inHex, tokenAccount } from "./base58.js";
 import { inUnits } from "./rpc.js";
 
 const EXPLORERS = ["mempool.space", "blockstream.info"];
 const SOLANA = "solana-rpc.publicnode.com";
-// The one free node that lists the tokens an address holds.
-const SOLANA_TOKENS = "api.mainnet-beta.solana.com";
 const TRON = "api.trongrid.io";
-const LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-// A Tron address is an Ethereum one behind a 41, with a four byte checksum.
-const inHex = (address) => [...address].reduce((sum, letter) => sum * 58n + BigInt(LETTERS.indexOf(letter)), 0n).toString(16).padStart(50, "0").slice(2, 42);
 const TRON_USDT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 const BITCOIN_ADDRESS = /^(?:bc1[02-9ac-hj-np-z]{8,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/;
@@ -40,9 +36,9 @@ async function explorer(path) {
   throw last;
 }
 
-async function solana(method, params, host = SOLANA) {
+async function solana(method, params) {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const { data } = await whenFree(() => fetchJson(`https://${host}/`, { name: "Solana", hosts: [host], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 9000 }), [1000, 3000, 6000]);
+  const { data } = await whenFree(() => fetchJson(`https://${SOLANA}/`, { name: "Solana", hosts: [SOLANA], method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 9000 }), [1000, 3000, 6000]);
   if (!data || data.error || !("result" in data)) throw data?.error?.code === -32602 ? badInput("Solana can't read that address or signature.") : unavailable("Solana could not answer that. Try again shortly.");
   return data.result;
 }
@@ -58,7 +54,7 @@ async function tronBalance(address, token) {
   if (token && !usdt && !/^(?:trx|tron|native(?: coin| token)?|coin)$/i.test(token)) throw notCovered("On Tron I read TRX and USDT balances only.");
   const ask = (path, body) => whenFree(() => fetchJson(`https://${TRON}/wallet/${path}`, { name: "Tron", hosts: [TRON], method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, visible: true }), timeoutMs: 8000 }), [1200, 3000]);
   const { data } = usdt
-    ? await ask("triggerconstantcontract", { owner_address: address, contract_address: TRON_USDT, function_selector: "balanceOf(address)", parameter: inHex(address).padStart(64, "0") })
+    ? await ask("triggerconstantcontract", { owner_address: address, contract_address: TRON_USDT, function_selector: "balanceOf(address)", parameter: inHex(address, 25).slice(2, 42).padStart(64, "0") })
     : await ask("getaccount", { address });
   // An address that has never been used comes back empty, so it holds nothing.
   const units = usdt ? `0x${data?.constant_result?.[0]}` : String(data?.balance ?? 0);
@@ -72,13 +68,15 @@ const MINTS = { USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", USDT: "Es9
 async function solanaToken(address, token) {
   const mint = MINTS[token.toUpperCase()] ?? (BASE58.test(token) && token.length >= 32 && token.length <= 44 ? token : null);
   if (!mint) throw notCovered("On Solana I read SOL, USDC and USDT, or a token by its mint address.");
-  const { context, value } = await solana("getTokenAccountsByOwner", [address, { mint }, { encoding: "jsonParsed", commitment: "finalized" }], SOLANA_TOKENS);
-  if (!Array.isArray(value)) throw unavailable("Solana sent an unreadable answer. Try again shortly.");
-  const amounts = value.map((one) => one.account?.data?.parsed?.info?.tokenAmount);
-  if (amounts.some((one) => !/^\d+$/.test(one?.amount ?? "") || !Number.isInteger(one.decimals))) throw unavailable("Solana sent an unreadable answer. Try again shortly.");
-  const exact = inUnits(amounts.reduce((sum, { amount }) => sum + BigInt(amount), 0n), amounts[0]?.decimals ?? 6);
+  const { value: kind } = await solana("getAccountInfo", [mint, { encoding: "jsonParsed", commitment: "finalized" }]);
+  const decimals = kind?.data?.parsed?.info?.decimals;
+  if (kind?.data?.parsed?.type !== "mint" || !Number.isInteger(decimals)) throw notFound("Solana has no token at that mint address.");
+  const { context, value } = await solana("getAccountInfo", [await tokenAccount(address, mint, kind.owner), { encoding: "jsonParsed", commitment: "finalized" }]);
+  const amount = value === null ? "0" : value?.data?.parsed?.info?.tokenAmount?.amount;
+  if (!/^\d+$/.test(amount ?? "")) throw unavailable("Solana sent an unreadable answer. Try again shortly.");
+  const exact = inUnits(BigInt(amount), decimals);
   const coin = Object.keys(MINTS).find((key) => MINTS[key] === mint) ?? "tokens";
-  return { ...held({ address, chain: "Solana", block_number: context?.slot ?? null, source: SOLANA_TOKENS }, exact, coin, `Solana at slot ${context?.slot}`), token_contract: mint };
+  return { ...held({ address, chain: "Solana", block_number: context?.slot ?? null, source: SOLANA }, exact, coin, `Solana in its main ${coin === "tokens" ? "account for that token" : `${coin} account`} at slot ${context?.slot}`), token_contract: mint };
 }
 
 export async function otherBalance(chain, { address: raw, token: asked }) {
