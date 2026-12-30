@@ -1,4 +1,5 @@
 import { badInput } from "../../lib/errors.js";
+import { findDates } from "../../lib/dates.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You judge how likely one shipment is to arrive late, as a freight forwarder would, from the details given.
@@ -13,22 +14,23 @@ export const levelOf = (chance) => LEVELS.find(([from]) => chance >= from)[1];
 // Weights for words that move the odds, for when the model is out.
 const SIGNS = [
   [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:\w+ )?(?:connection|sailing|cut-?off|vessel|flight)|\bpast (?:its|the) (?:due|delivery) date/i, 0.55, "it is already behind"],
-  [/\b(?:customs|cbp|border)\b[^.]{0,40}\b(?:hold|held|exam|inspection|stopped|detain)|\bheld (?:at|by|in) customs/i, 0.4, "customs hold"],
-  [/\b(?:missing|incomplete|incorrect|wrong) (?:documents?|papers?|paperwork|invoice|certificate|hs code)/i, 0.3, "missing papers"],
-  [/\bstrikes?\b|\blabou?r (?:action|dispute)|\bwalkout/i, 0.35, "strike"],
-  [/\b(?:hurricane|typhoon|cyclone|blizzard|snowstorm|winter storm|flood(?:ing|s)?|severe (?:weather|storms?)|storms?)\b/i, 0.3, "bad weather"],
+  [/\b(?:customs|cbp|border)\b[^.]{0,40}\b(?:hold|held|exam|inspection|stopped|detain)|\b(?:held|stopped|detained|stuck|flagged)\b[^.]{0,40}\bcustoms\b/i, 0.4, "customs hold", "1 to 5 days"],
+  [/\b(?:missing|incomplete|incorrect|wrong) (?:commercial )?(?:documents?|papers?|paperwork|invoice|certificate|hs code)|\b(?:documents?|papers?|paperwork|invoice|certificate of origin|packing list|bill of lading|hs code) (?:is|are|was|were) (?:still )?(?:missing|incomplete|wrong|incorrect|not (?:ready|filed|attached))/i, 0.3, "missing papers", "2 to 5 days"],
+  [/\bstrikes?\b|\blabou?r (?:action|dispute)|\bwalkout/i, 0.45, "strike", "3 to 7 days"],
+  [/\b(?:hurricane|typhoon|cyclone|blizzard|snowstorm|winter storm|flood(?:ing|s)?|severe (?:weather|storms?)|storms?)\b/i, 0.4, "bad weather", "1 to 4 days"],
   [/\bice (?:warning|conditions?)|\bicing\b|\bfog\b|\bheavy (?:snow|rain|seas?)|\bgales?\b/i, 0.2, "bad weather"],
   [/\b(?:refrigerated|perishable|vaccines?|cold chain|hours? of cooling)\b/i, 0.1, "goods that can't wait"],
   [/\b(?:one|1) (?:spare|extra) day\b|\b(?:one|1) day (?:of )?(?:buffer|spare|slack)\b/i, 0.1, "one spare day"],
-  [/\b(?:road|port|airport|route|border|bridge|terminal|motorway|highway) (?:is |was |are )?(?:now )?clos(?:ed|ure)\b/i, 0.25, "a closure on the way"],
-  [/\b(?:flight|sailing|departure|collection|train|truck|booking)\b[^.]{0,20}\bcancell?ed\b|\bbreakdown\b|\bbroke(?:n)? down\b|\bpuncture\b|\brolled (?:over|to the next)/i, 0.45, "a cancelled leg or a breakdown"],
-  [/\b(?:permit|licen[cs]e|certificate|form)\b[^.]{0,50}\b(?:does not|doesn't|not|missing|lacks?|without)\b|\b(?:missing|lacks?|without|no) (?:an? |the )?(?:\w+ )?(?:permit|licen[cs]e|certificate)\b/i, 0.45, "a missing permit"],
-  [/\bcongest(?:ion|ed)|\bbacklog|\bqueues?\b/i, 0.25, "congestion"],
-  [/\b(?:red sea|suez|bab[- ]el|houthi|\bwar\b|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.25, "a detour or conflict on the route"],
+  [/\b(?:road|port|airport|route|border|bridge|terminal|motorway|highway) (?:is |was |are )?(?:now )?clos(?:ed|ure)\b/i, 0.35, "a closure on the way", "1 to 4 days"],
+  [/\b(?:flight|sailing|departure|collection|train|truck|booking)\b[^.]{0,20}\bcancell?ed\b|\bbreakdown\b|\bbroke(?:n)? down\b|\bpuncture\b|\brolled (?:over|to the next)/i, 0.45, "a cancelled leg or a breakdown", "1 to 3 days"],
+  [/\b(?:permit|licen[cs]e|certificate|form)\b[^.]{0,50}\b(?:does not|doesn't|not|missing|lacks?|without)\b|\b(?:missing|lacks?|without|no) (?:an? |the )?(?:\w+ )?(?:permit|licen[cs]e|certificate)\b/i, 0.45, "a missing permit", "2 to 7 days"],
+  [/\bcongest(?:ion|ed)|\bbacklog|\bqueues?\b|\bat anchor\b|\bwaiting for (?:a )?berth/i, 0.35, "congestion", "2 to 7 days"],
+  [/\b(?:red sea|suez|bab[- ]el|houthi|\bwar\b|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.45, "a detour or conflict on the route", "10 to 14 days"],
+  [/\b(?:fault|malfunction|alarm|damag\w+|leak\w*|temperature (?:excursion|rise|above))\b/i, 0.25, "a fault with the goods or the equipment", "1 to 2 days"],
   [/\b(?:peak season|holiday (?:rush|season|peak)|black friday|chinese new year|lunar new year|golden week)/i, 0.15, "peak season"],
   [/\btransshipment|\btwo connections|\bmultiple (?:stops|connections)/i, 0.1, "transshipment"],
   [/\b(?:no buffer|tight (?:deadline|schedule|window|connection)|just[- ]in[- ]time)/i, 0.15, "little buffer"],
-  [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies)|ahead of schedule|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
+  [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies)|ahead of schedule|customs cleared|no exceptions?|as planned|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
 ];
 
 const TIMES = { eta: /\b(?:eta|estimated arrival|expected(?: arrival)?|now due|arrives?|arrival)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i, promised: /\b(?:promised(?: (?:date|for|by))?|deadline|due(?: date| by)?|required by|needed by)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i };
@@ -37,6 +39,14 @@ const TIMES = { eta: /\b(?:eta|estimated arrival|expected(?: arrival)?|now due|a
 function daysOver(text) {
   const [eta, promised] = [TIMES.eta, TIMES.promised].map((pattern) => Date.parse(text.match(pattern)?.[1] ?? ""));
   if (eta && promised) return (eta - promised) / 86_400_000;
+  // Dates written out: the promised day against the day it was last seen under way.
+  const said = [...text.matchAll(/\b(eta|estimated arrival|due|promised(?: (?:for|by))?|deadline|expected|deliver(?:y|ed)? by|needed by)\b[^.;]{0,20}?((?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2})(?:,? \d{4})?)/gi)][0];
+  const seen = [...text.matchAll(/\b(?:still|yet to|hasn['’]t|has not|not (?:yet )?(?:arrived|delivered|moved|left)|now (?:expected|due)|revised|new eta|today is|as of)\b[^.;]{0,60}?((?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2})(?:,? \d{4})?)/gi)][0];
+  if (said && seen && said.index !== seen.index) {
+    const year = () => new Date().getUTCFullYear();
+    const [[due], [last]] = [said[2], seen[1]].map((date) => findDates(date, year).dates);
+    if (due && last && last > due) return (Date.parse(last) - Date.parse(due)) / 86_400_000;
+  }
   const next = Number(text.match(/\bnext (?:sailing|flight|vessel|departure)[^.\d]{0,12}(\d+) days?\b/i)?.[1]);
   const left = Number(text.match(/\b(?:due|promised|deadline)[^.\d]{0,12}(\d+) days?\b/i)?.[1]);
   return next && left ? next - left : 0;
@@ -44,10 +54,13 @@ function daysOver(text) {
 
 export function byRules(text) {
   const over = daysOver(text);
-  if (over > 0) return { chance: 0.95, factors: [`arrival ${over} ${over === 1 ? "day" : "days"} after the promised date`, ...new Set(SIGNS.filter(([pattern, weight]) => weight > 0 && pattern.test(text)).map(([, , name]) => name))].slice(0, 6), days: `at least ${over} ${over === 1 ? "day" : "days"}`, reason: `By the dates given, it arrives ${over} ${over === 1 ? "day" : "days"} or more after the promised date.`, action: "Tell the receiver now and ask the carrier for a faster route or a new date.", judgedBy: "rules" };
+  if (over > 0) return { chance: 0.95, factors: [`${over} ${over === 1 ? "day" : "days"} past the promised date`, ...new Set(SIGNS.filter(([pattern, weight]) => weight > 0 && pattern.test(text)).map(([, , name]) => name))].slice(0, 6), days: `at least ${over} ${over === 1 ? "day" : "days"}`, reason: `By the dates given, it arrives ${over} ${over === 1 ? "day" : "days"} or more after the promised date.`, action: "Tell the receiver now and ask the carrier for a faster route or a new date.", judgedBy: "rules" };
   const hits = SIGNS.filter(([pattern]) => pattern.test(text));
-  const chance = Math.min(0.95, Math.max(0.08, hits.reduce((sum, [, weight]) => sum + weight, 0.2)));
-  return { chance: Math.round(chance * 100) / 100, factors: hits.map(([, , name]) => name), days: null, reason: hits.length ? `The details mention ${hits.map(([, , name]) => name).join(", ")}.` : "The details show no warning sign, so this is the ordinary risk for a shipment.", action: chance >= 0.6 ? "Tell the receiver now and ask the carrier for a new date." : "Check the tracking again before the promised date.", judgedBy: "rules" };
+  // Critical is for a shipment already behind, or with three pressures at once.
+  const chance = Math.min((hits.some(([, , name]) => /already behind/.test(name)) || hits.filter(([, weight]) => weight >= 0.3).length > 2) ? 0.95 : 0.84, Math.max(0.08, hits.reduce((sum, [, weight]) => sum + weight, 0.2)));
+  const bad = hits.filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]);
+  const days = bad.find(([, , , span]) => span)?.[3] ?? null;
+  return { chance: Math.round(chance * 100) / 100, factors: [...new Set((bad.length ? bad : hits).map(([, , name]) => name))].slice(0, 6), days, reason: bad.length ? `The main pressure is ${/hold$/.test(bad[0][2]) ? "a " : ""}${bad[0][2]}${bad[1] ? `, with ${bad.slice(1, 3).map(([, , name]) => name).join(" and ")} on top` : ""}.` : hits.length ? `The details mention ${hits.map(([, , name]) => name).join(", ")}.` : "The details show no warning sign, so this is the ordinary risk for a shipment.", action: chance >= 0.6 ? "Tell the receiver now and ask the carrier for a new date." : "Check the tracking again before the promised date.", judgedBy: "rules" };
 }
 
 export async function delayRisk({ shipment, question = "" }, ai) {

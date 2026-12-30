@@ -52,6 +52,75 @@ function fromRate(text) {
   return { parts: [Math.round(toCents(rate) * Number(count.replaceAll(",", "")) * (1 + tax / 100)) / 100], currency: findMoney(text)[0]?.[1] };
 }
 
+// Records that carry references, as reference to total: "INV-20 Acme $1,500.00" to 20 and 1500.
+function byReference(text) {
+  const found = new Map();
+  for (const line of text.split(/\n|;|(?<=\d),\s+(?=[A-Z])|(?<=\d)\.\s/)) {
+    const refs = [...line.matchAll(REF)];
+    const money = findMoney(line.replace(REF, " "));
+    const [amount] = money.length === 1 ? money[0] : [...line.replace(REF, " ").matchAll(/(?<![\w/-])\d[\d,]*\.\d{2}\b/g)].slice(0, 1).map(([figure]) => toCents(figure) / 100);
+    if (refs.length !== 1 || amount === undefined) continue;
+    const key = refs[0][1].toUpperCase();
+    const had = found.get(key);
+    found.set(key, { name: refs[0][0].trim(), total: addUp([had?.total ?? 0, amount]), times: (had?.times ?? 0) + 1, amount });
+  }
+  return found;
+}
+
+// Each invoice against its own postings: what is short, over, posted twice, missing or not on any invoice.
+export function pairs(invoice, ledger, currency) {
+  const [billed, posted] = [byReference(invoice), byReference(ledger)];
+  if (!billed.size || !posted.size || billed.size + posted.size < 3) return [];
+  const say = (amount) => sayMoney(amount, currency);
+  const digits = (value) => [...String(Math.abs(toCents(value)))].sort().join("");
+  const out = [];
+  for (const [key, { name, total }] of billed) {
+    const paid = posted.get(key);
+    if (!paid) out.push(`${name} for ${say(total)} has no ledger entry`);
+    else if (paid.times > 1 && toCents(paid.amount) === toCents(total)) out.push(`${name} is posted ${paid.times} times`);
+    else if (toCents(paid.total) !== toCents(total)) out.push(`${name} is ${say(total)} on the invoice and ${say(paid.total)} in the ledger${digits(paid.total) === digits(total) ? ", with two digits swapped" : ""}`);
+  }
+  for (const [key, { name, total }] of posted) if (!billed.has(key)) out.push(`${name} for ${say(total)} is only in the ledger`);
+  return out;
+}
+
+// One text that tells it all: part payments, one payment for several invoices, a discount taken, or a double posting.
+const MANY = { two: 2, three: 3, four: 4, five: 5, six: 6 };
+export function told(given) {
+  // "Two instalments of $450" is $450 twice.
+  const text = given.replace(/\b(two|three|four|five|six|[2-6]) (?:equal )?(?:instal+ments|(?:part )?payments) of ([$€£₦]\s?[\d,]+(?:\.\d+)?)(?! and|,? \$)/gi, (_, count, amount) => `payments of ${Array(MANY[count.toLowerCase()] ?? Number(count)).fill(amount).join(" and ")}`);
+  const money = findMoney(text);
+  const currency = money[0]?.[1];
+  const say = (amount) => sayMoney(amount, currency);
+  const make = (invoice, ledger, explanation, issues = []) => report({ invoice, ledger, currency, issues, explanation, blocking: false, judgedBy: "rules" });
+  if (!money.length || new Set(money.map(([, one]) => one)).size > 1) {
+    const rate = Number(text.match(/\brate of (\d+(?:\.\d+)?)/i)?.[1]);
+    if (!rate || money.length < 2) return null;
+    const [[from, one], [to, other]] = money;
+    const due = Math.round(from * rate * 100) / 100;
+    return report({ invoice: due, ledger: to, currency: other, issues: [], explanation: `At ${rate}, ${sayMoney(from, one)} is ${sayMoney(due, other)}${toCents(due) === toCents(to) ? ", which is what the ledger holds" : ""}.`, blocking: false, judgedBy: "rules" });
+  }
+  if (/\b(?:twice|two times|duplicat\w+|double[- ](?:posted|paid|entry|booked))\b/i.test(text) && new Set(money.map(([amount]) => amount)).size === 1) {
+    const [[amount]] = money;
+    return make(amount, amount * 2, `The same ${say(amount)} is posted twice, so one of the two is a duplicate. Reverse the second entry.`, ["duplicate posting"]);
+  }
+  const cut = text.match(/\b(?:less|minus|with|after|taking)\b[^.%]{0,20}?(\d+(?:\.\d+)?)\s?%[^.]{0,30}\bdiscount\b/i)?.[1];
+  if (cut && money.length === 2) {
+    const [[gross], [paid]] = money;
+    const net = Math.round(toCents(gross) * (1 - cut / 100)) / 100;
+    return make(net, paid, `${say(gross)} less ${cut}% is ${say(net)}${toCents(net) === toCents(paid) ? ", which is what was received. Post the discount to its own account" : ""}.`);
+  }
+  // "Settled by one payment of" and "two part payments:" part the invoices from the payments.
+  const [head, ...rest] = text.split(/\b(?:were |was )?(?:settled|paid|cleared|covered) (?:by|with|in)\b|\b(?:two|three|four|part|partial|several)? ?(?:part |partial )?payments?(?: of|:| were| are| received)|\b(?:the )?(?:bank|statement|ledger|books?)\b[^.\d]{0,20}\b(?:shows?|has|have|records?|lists?|holds?)\b/i);
+  const [due, paid] = [head, rest.join(" ")].map((part) => findMoney((part ?? "").split(/\b(?:how much|what is|do they|does it|is there)\b/i)[0]).map(([amount]) => amount));
+  if (due.length && paid.length && (due.length === 1 || paid.length === 1) && !/%|\btax\b|\bvat\b/i.test(text)) {
+    const [first, second] = [addUp(due), addUp(paid)];
+    const left = Math.round((first - second) * 100) / 100;
+    return make(first, second, left > 0 ? `${say(left)} is still outstanding: ${say(first)} due less ${paid.map(say).join(" and ")} paid.` : left < 0 ? `It was overpaid by ${say(-left)}.` : due.length > 1 ? `${due.map(say).join(", ")} add up to the payment.` : "The payments add up to the invoice.");
+  }
+  return null;
+}
+
 export function byRules(invoice, ledger) {
   const side = (given) => {
     const read = fromJson(given) ?? fromRate(given);
@@ -76,6 +145,11 @@ export function byRules(invoice, ledger) {
   const digits = (value) => [...String(Math.abs(toCents(value)))].sort().join("");
   const swapped = !other && first !== second && digits(first) === digits(second);
   const explanation = swapped ? "Both amounts have the same digits in another order, which points to a transposition: two digits swapped when the figure was typed. Correct the entry against the invoice." : other ? `The invoice is in ${billed.currency} and the ledger is in ${posted.currency}, so the two can't be matched without a rate.` : first === second ? "The amounts match." : second < first ? "Part of the invoice is unpaid or not posted. Look for a short payment, a missing entry or a deduction." : "More was posted than was invoiced. Look for a duplicate posting or an entry for another invoice.";
+  const lines = other ? [] : pairs(invoice, ledger, billed.currency ?? posted.currency);
+  if (lines.length) return report({ invoice: first, ledger: second, currency: billed.currency ?? posted.currency, issues: lines, explanation: `${lines.join("; ")}. Correct each of these entries.`, blocking: true, judgedBy: "rules" });
+  // A gap of exactly the tax means that only the net was posted.
+  const rate = Number(invoice.match(/(\d+(?:\.\d+)?)\s?%\s*(?:vat|gst|tax|sales tax)|(?:vat|gst|tax)[^\d%.]{0,10}(\d+(?:\.\d+)?)\s?%/i)?.slice(1).find(Boolean) ?? 0);
+  if (rate && !other && second < first && Math.abs(toCents(second) * (1 + rate / 100) - toCents(first)) < 2) return report({ invoice: first, ledger: second, currency: billed.currency ?? posted.currency, issues: [`the ${rate}% tax is not in the ledger`], explanation: `The gap is exactly the ${rate}% tax: the ledger holds only the net amount. Post the tax to its own account.`, blocking: false, judgedBy: "rules" });
   return report({ invoice: first, ledger: second, currency: billed.currency ?? posted.currency, issues: other ? ["different currencies"] : [], explanation, blocking: other, judgedBy: "rules" });
 }
 
@@ -100,7 +174,8 @@ export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
   } catch (error) {
     const split = ledger ? [invoice, ledger] : whole.split(/\b(?:ledger|bank (?:statement|record)|payments? (?:record|received)|general ledger|journal)\b/i);
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;
-    if (found) return found;
+    const plain = found?.reconciled || found?.issues.length || ledger ? found : told(whole.replace(/\n+/g, " ").trim()) ?? found;
+    if (plain) return plain;
     throw error;
   }
 }

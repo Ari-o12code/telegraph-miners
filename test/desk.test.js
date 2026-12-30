@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { addUp, findMoney, sayMoney } from "../lib/money.js";
 import { evaluate, ratingOf } from "../miners/grade/evaluate.js";
-import { byRules as match, reconcile } from "../miners/ledger/reconcile.js";
+import { byRules as match, pairs, reconcile, told } from "../miners/ledger/reconcile.js";
 import { sameVendor } from "../miners/orders/awards.js";
 import { verifyOrder } from "../miners/orders/verify.js";
 import { delayRisk } from "../miners/shipments/delay.js";
+import { byRules as documentRules } from "../miners/documents/rules.js";
 import { byRules as orderRules } from "../miners/orders/rules.js";
 import { byRules as ticketRules, resolveTicket } from "../miners/tickets/resolve.js";
 import { json, mockFetch } from "./helpers.js";
@@ -131,4 +132,27 @@ test("orders: does the sums for tax, limits, expiry and part deliveries", () => 
   assert.equal(orderRules("PO valid until 31 October 2026, invoice dated 3 November 2026 for $700, order amount $700.", "Sato").status, "expired");
   assert.equal(orderRules("The order total is $14,300, and the approver's limit is $10,000.", "Kite").status, "pending approval");
   assert.equal(orderRules("Order 12 pumps at $400. 8 pumps delivered on March 3 and 4 delivered on March 9.", "Hydra").status, "received");
+});
+
+test("documents: weekdays, date order, balances and line sums are checked", () => {
+  const verdict = (text) => documentRules(text)?.verdict;
+  for (const text of ["Permit dated Friday 3 June 2026, stamped.", "Licence issued 4 May 2024, expires 4 May 2023.", "Opening balance $200, deposits $50, withdrawals $20, closing balance $300.", "Bill: 2 lamps at $10 = $20, 1 desk at $90 = $90. Total $130."]) assert.equal(verdict(text), "suspicious", text);
+  for (const text of ["Permit dated Wednesday 3 June 2026, stamped and signed.", "Lease signed on 4 May 2024, valid from 1 June 2024 until 31 May 2025, two witnesses.", "Bill dated 2 May 2026: 2 lamps at $10 = $20, 1 desk at $90 = $90. Total $110."]) assert.equal(verdict(text), "authentic", text);
+});
+
+test("ledger: pairs entries by reference, and reads a whole story in one text", () => {
+  assert.deepEqual(pairs("INV-1 $10.00\nINV-2 $230.00\nINV-3 $5.00", "INV-1 paid $10.00\nINV-2 paid $320.00\nINV-4 paid $7.00", "USD"), ["INV-2 is $230.00 on the invoice and $320.00 in the ledger, with two digits swapped", "INV-3 for $5.00 has no ledger entry", "INV-4 for $7.00 is only in the ledger"]);
+  assert.deepEqual([told("Two invoices of $40 and $60 were settled by one payment of $100.").reconciled, told("Invoice total $800. Two part payments: $300 and $200.").discrepancy, told("Bill for $90, paid in three instalments of $30.").reconciled], [true, 300, true]);
+  assert.equal(told("Invoice 7 for $400, less 5% early payment discount. Bank shows $380 received.").reconciled, true);
+  assert.equal(told("The $75 bill was posted twice.").discrepancy, 75);
+  assert.match(match("$1,000 plus 10% VAT, total $1,100", "$1,000").explanation, /exactly the 10% tax/);
+});
+
+test("tickets and shipments: more kinds are told apart without the model", async () => {
+  const kind = async (ticket) => (await resolveTicket({ ticket }, out)).category;
+  assert.deepEqual(await Promise.all(["You charged me $5.99 after I cancelled in May.", "Please add a calendar view to the app.", "Where is my order? The tracking has not moved.", "The API is down for all our customers.", "The mug came broken."].map(kind)), ["billing", "feature request", "tracking", "outage", "wrong or damaged item"]);
+  const risk = async (shipment) => (await delayRisk({ shipment }, out)).risk_level;
+  assert.equal(await risk("ETA 3 May 2026, still at sea on 9 May 2026"), "critical");
+  assert.equal(await risk("Parcel in transit, customs cleared, no exceptions"), "low");
+  assert.equal(await risk("Held at Santos customs because the packing list is missing"), "high");
 });
