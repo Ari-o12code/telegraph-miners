@@ -1,6 +1,7 @@
 import { badInput, notCovered } from "../../lib/errors.js";
 import { minute, readFeed } from "../../lib/feeds.js";
 import { ROWS } from "./assets.js";
+import { stable, stableIn } from "./stable.js";
 
 export const ASSETS = ROWS.trim().split("\n").map((row) => {
   const [asset, chain, proxy, decimals, heartbeat, unit, title, more] = row.split("|");
@@ -42,6 +43,8 @@ function claimIn(question, unit) {
 }
 
 export async function reserve({ asset: text, question = "" }) {
+  const dollar = stableIn(text, question);
+  if (dollar) return stable(dollar);
   const wanted = parseAsset(text);
   const { raw, value, updated, network, block } = await readFeed(wanted);
   const micro = wanted.decimals >= 6 ? raw / 10n ** BigInt(wanted.decimals - 6) : raw * 10n ** BigInt(6 - wanted.decimals);
