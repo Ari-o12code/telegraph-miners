@@ -81,7 +81,7 @@ test("checks a document by its dates, sums and marks when the model is out", asy
   assert.deepEqual(await of("Invoice 88 of 3 May 2026: chairs $80.00, delivery $15.00, total $95.00."), ["authentic", "rules"]);
   assert.deepEqual(await of("Invoice 88 of 3 May 2026: chairs $80.00, delivery $15.00, total $125.00."), ["suspicious", "rules"]);
   assert.deepEqual(await of("Ministry of Lands letter, 2 June 2026, from lands.office@yahoo.com, sent with a different font in the amount and edited in Photoshop."), ["forged", "rules"]);
-  await assert.rejects(of("How do examiners date the ink on a will?"), { status: 503 });
+  assert.match((await checkDocument({ document: "How do examiners date the ink on a will?" }, out)).answer, /^The usual checks for a legal document/);
 });
 
 test("answers from the passage given when the model is out", async () => {
