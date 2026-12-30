@@ -4,6 +4,7 @@ import { reply } from "../miners/answers/reply.js";
 import { findWeaknesses, ownerPowers } from "../miners/audit/patterns.js";
 import { audit } from "../miners/audit/review.js";
 import { checkDocument } from "../miners/documents/check.js";
+import { byRules as fixGrammar } from "../miners/grammar/rules.js";
 import { proofread } from "../miners/grammar/proofread.js";
 import { byRules, extract, wanted } from "../miners/keywords/extract.js";
 import { settle } from "../miners/facts/rules.js";
@@ -113,4 +114,11 @@ test("facts: a line of the article settles a claim, or nothing is said", () => {
   assert.equal(verdict("The dam opened in 1970.", "Dam", "The dam was opened to traffic in the summer of 1970 by the king."), "true");
   assert.equal(verdict("The dam opened in 1971.", "Dam", "The dam was opened to traffic in the summer of 1970 by the king."), null);
   assert.equal(verdict("K2 is the highest mountain on Earth.", "K2", "K2 is the second-highest mountain on Earth, after Mount Everest."), null);
+});
+
+test("grammar: corrects plain faults without the model, and leaves right text alone", () => {
+  const right = (text) => fixGrammar(text)?.corrected ?? text;
+  const pairs = { "He dont know the answer.": "He doesn't know the answer.", "Their waiting at the bus stop.": "They're waiting at the bus stop.", "We should of left sooner.": "We should have left sooner.", "This bag is cheaper then mine.": "This bag is cheaper than mine.", "Your late again": "You're late again.", "She didn't saw the sign.": "She didn't see the sign.", "One of the lights are broken.": "One of the lights is broken." };
+  for (const [wrong, good] of Object.entries(pairs)) assert.equal(right(wrong), good);
+  for (const text of ["The boys were tired, but the girl was not.", "It's late, so we should go.", "To many voters, the plan made sense.", "If he were taller, he would play."]) assert.equal(fixGrammar(text), null, text);
 });
