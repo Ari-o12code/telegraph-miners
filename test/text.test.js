@@ -6,6 +6,7 @@ import { audit } from "../miners/audit/review.js";
 import { checkDocument } from "../miners/documents/check.js";
 import { proofread } from "../miners/grammar/proofread.js";
 import { byRules, extract, wanted } from "../miners/keywords/extract.js";
+import { settle } from "../miners/facts/rules.js";
 import { byWords } from "../miners/sentiment/tone.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -102,4 +103,14 @@ test("sentiment: word lists follow negation, sarcasm, strength and the last but"
   assert.equal(label("I love the colour but hate the fabric."), "mixed");
   assert.equal(label("Shares slumped after the profit warning."), "negative");
   assert.equal(label("The train leaves from platform 4."), "neutral");
+});
+
+test("facts: a line of the article settles a claim, or nothing is said", () => {
+  const verdict = (claim, title, text, more = {}) => settle(claim, [{ title, text, ...more }])?.verdict ?? null;
+  assert.equal(verdict("Lagos is in Ghana.", "Lagos", "Lagos is a large port city in southwestern Nigeria."), "false");
+  assert.equal(verdict("Lagos is in Nigeria.", "Lagos", "Lagos is a large port city in southwestern Nigeria."), "true");
+  assert.equal(verdict("Marie Curie died in 1930.", "Marie Curie", "Marie Curie was a physicist and chemist.", { facts: "birth date: 1867-11-07; death date: 1934-07-04" }), "false");
+  assert.equal(verdict("The dam opened in 1970.", "Dam", "The dam was opened to traffic in the summer of 1970 by the king."), "true");
+  assert.equal(verdict("The dam opened in 1971.", "Dam", "The dam was opened to traffic in the summer of 1970 by the king."), null);
+  assert.equal(verdict("K2 is the highest mountain on Earth.", "K2", "K2 is the second-highest mountain on Earth, after Mount Everest."), null);
 });

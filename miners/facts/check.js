@@ -1,5 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
+import { settle } from "./rules.js";
 import { cite, gist, studies } from "../research/evidence.js";
 import { bestSentence, encyclopedia, terms } from "../search/pages.js";
 
@@ -35,6 +36,8 @@ export async function checkClaim({ claim, question = "" }, ai, now = Date.now())
     const cited = said.numbers.map((n) => sources[n - 1]);
     return { claim: plain, verdict: said.verdict, reasoning: said.why, sources: cited.map(({ url, name }) => url ?? name), judged_by: SMALL_NAME, answer: `${LEAD[said.verdict]}. ${said.why}${cited.length ? ` Sources: ${said.numbers.map((n) => `[${n}] ${sources[n - 1].name}`).join("; ")}.` : ""}` };
   }
+  const settled = settle(plain, pages);
+  if (settled) return { claim: plain, verdict: settled.verdict, reasoning: settled.why, sources: [settled.page.url].filter(Boolean), judged_by: "the article's own words", answer: `${LEAD[settled.verdict]}. ${settled.why}` };
   const near = bestSentence(pages, plain);
   const why = near ? `I can't weigh the claim right now. The closest passage I found, in Wikipedia's "${near.title}", says: ${near.line}` : "I can't weigh the claim right now, and I found no passage that settles it.";
   return { claim: plain, verdict: "unverifiable", reasoning: why, sources: near ? [pages.find(({ title }) => title === near.title)?.url].filter(Boolean) : [], judged_by: null, answer: `${LEAD.unverifiable} yet. ${why}` };

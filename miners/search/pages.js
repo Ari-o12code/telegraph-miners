@@ -148,7 +148,9 @@ export function fitting(pages, text) {
   const wanted = roots(text.replace(/\b(?:country|city|year|person|company|name|number|place|day|date)\b/gi, " "));
   const lower = text.toLowerCase();
   // What comes after the last "of" or "in" is the subject: "the boiling point of ethanol".
-  const subject = lower.match(/\b(?:of|in|for|from)\s+(?:the\s+)?((?:[\p{L}'-]+\s?){1,3})\W*$/u)?.[1] ?? "";
+  // A statement names its subject first.
+  const asks = /\?\s*$|^\W*(?:who|what|when|where|which|why|how|is|are|was|were|do|does|did|can)\b/i.test(text);
+  const subject = !asks ? lower.match(/^(.{3,60}?)\s(?:is|are|was|were|has|have|had|fell|died|became|cures?|causes?|uses?)\s/)?.[1] ?? "" : lower.match(/\b(?:of|in|for|from)\s+(?:the\s+)?((?:[\p{L}'-]+\s?){1,3})\W*$/u)?.[1] ?? "";
   const weigh = (word) => (/\d/.test(word) && !/^\d+$/.test(word) ? 3 : subject.includes(word) ? 1.7 : 1);
   const short = text.match(/\b[A-Z]{2,6}\b/g) ?? [];
   const fit = ({ title, text: opening = "" }, at) => {
