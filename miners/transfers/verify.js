@@ -31,22 +31,24 @@ export function claimed(text, hash) {
   const to = role(/\b(?:to|pay|paid|reach(?:ed)?|recipient|receiver|received by|into|beneficiary|payee|destination)(?:[\s:=]|address|wallet|is|the|a|an|account|_)*$/i);
   const from = role(/\b(?:from|sender|sent by|payer|source)(?:[\s:=]|address|wallet|is|the|a|an|account|_)*$/i);
   const [left] = [...places, ...clipped].filter((one) => one !== to && one !== from);
-  return { value, token, to, from, any: left ?? null };
+  // How far the stated figure is rounded: 0.63 is good to half of 0.01.
+  const digits = amount && !amount[2] ? amount[1].split(".")[1]?.length ?? 0 : 0;
+  return { value, token, to, from, any: left ?? null, slack: digits >= 2 && value === Number(amount[1].replaceAll(",", "")) ? 0.5 * 10 ** -digits : 0 };
 }
 const hits = (claim, address) => (claim.address ? same(claim.address, address) : address?.toLowerCase().startsWith(claim.start) && address.toLowerCase().endsWith(claim.end));
 const label = (claim) => claim.address ?? `${claim.start}...${claim.end}`;
 const named = (address) => { const name = known(address) ?? mixer(address); return name ? `${address} (${name})` : address; };
 const say = ({ amount, token, from, to }) => `${amount === null ? "an amount of" : comma(amount)} ${token} from ${named(from)} to ${named(to)}`;
-const close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 1e-6) || String(a) === String(b);
+const close = (a, b, slack = 0) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 1e-6, Math.min(slack, Math.abs(b) * 0.01)) || String(a) === String(b);
 
 // The move that fits the claims best, and each claim that nothing on the chain bears out.
 export function match(found, claim) {
-  const score = (move) => (claim.token && ticker(move.token) === ticker(claim.token) ? 2 : 0) + (claim.value !== null && move.amount !== null && close(Number(move.amount), claim.value) ? 4 : 0) + (claim.to && hits(claim.to, move.to) ? 3 : 0) + (claim.from && (hits(claim.from, move.from) || found.senders?.some((one) => hits(claim.from, one))) ? 2 : 0) + (claim.any && (hits(claim.any, move.to) || hits(claim.any, move.from)) ? 2 : 0) - (move.change ? 1 : 0);
+  const score = (move) => (claim.token && ticker(move.token) === ticker(claim.token) ? 2 : 0) + (claim.value !== null && move.amount !== null && close(Number(move.amount), claim.value, claim.slack) ? 4 : 0) + (claim.to && hits(claim.to, move.to) ? 3 : 0) + (claim.from && (hits(claim.from, move.from) || found.senders?.some((one) => hits(claim.from, one))) ? 2 : 0) + (claim.any && (hits(claim.any, move.to) || hits(claim.any, move.from)) ? 2 : 0) - (move.change ? 1 : 0);
   const best = [...found.moves].map((move, i) => ({ move, points: score(move) - i * 1e-4 })).sort((a, b) => b.points - a.points)[0]?.move ?? null;
   const wrong = [];
   if (best) {
     if (claim.token && ticker(best.token) !== ticker(claim.token)) wrong.push(`it moved ${best.token}, not ${claim.token}`);
-    else if (claim.value !== null && best.amount !== null && !close(Number(best.amount), claim.value)) wrong.push(`the amount is ${comma(best.amount)} ${best.token}, not ${comma(claim.value)}`);
+    else if (claim.value !== null && best.amount !== null && !close(Number(best.amount), claim.value, claim.slack)) wrong.push(`the amount is ${comma(best.amount)} ${best.token}, not ${comma(claim.value)}`);
     if (claim.to && !hits(claim.to, best.to)) wrong.push(`the recipient is ${best.to}, not ${label(claim.to)}`);
     if (claim.from && !hits(claim.from, best.from) && !hits(claim.from, found.from) && !found.senders?.some((one) => hits(claim.from, one))) wrong.push(`the sender is ${best.from}, not ${label(claim.from)}`);
     if (claim.any && !found.moves.some((move) => hits(claim.any, move.to) || hits(claim.any, move.from)) && !hits(claim.any, found.from) && !hits(claim.any, found.to)) wrong.push(`${label(claim.any)} takes no part in it`);
@@ -63,7 +65,7 @@ function finality({ chain, confirmations }) {
 
 const TOPICS = [
   [/\bconfirmations?\b|\bfinal(?:ity|ised|ized)?\b/i, "A confirmation is a block added on top of the one that holds the transfer. Bitcoin payments are usually treated as final after 6 blocks, about an hour. Ethereum finalises in about 13 minutes, Tron after 19 blocks, and Solana in seconds. Large payments deserve the full wait."],
-  [/\bpending\b|\bstuck\b|\bnot arrived\b|\bhasn'?t arrived\b|\bmissing\b/i, "Look the transaction hash up on the right chain first. If it is pending, the fee was probably too low, and the sender can replace it with a higher one. If it is confirmed, check the recipient address, the chain and the token contract. An exchange may also hold a deposit until enough blocks pass or until a memo is given."],
+  [/\bpending\b|\bstuck\b|\bnot arrived\b|\bhasn'?t arrived\b|\bmissing\b|\b(?:isn'?t|not|never|hasn'?t|didn'?t)\b[^.?]*\b(?:in (?:my|the) wallet|arrive\w*|show\w*|credited|received?|come|landed)\b|\bwhere is my\b/i, "Look the transaction hash up on the right chain first. If it is pending, the fee was probably too low, and the sender can replace it with a higher one. If it is confirmed, check the recipient address, the chain and the token contract. An exchange may also hold a deposit until enough blocks pass or until a memo is given."],
   [/\brevers\w+|\bcancel\w*|\brefund\w*|\brecover\w*|\bundo\b|\bwrong (?:address|network|chain)\b/i, "A confirmed crypto transfer can't be reversed. Only the holder of the receiving wallet can send it back. If it went to an exchange, contact its support with the hash. Coins sent to your own address on another EVM chain are usually still reachable with the same key. Anyone who promises to recover funds for a fee is almost always a scammer."],
   [/\bfake\b|\bspoof\w*|\bflash usdt\b|\bpoison\w*|\bdust\w*|\bscreenshot\b/i, "Don't trust a screenshot or an explorer link that someone sends. Look the hash up yourself, then check that the token's contract is the real one, that the recipient is your full address and that the status is success. Fake tokens can carry the name USDT, and address poisoning uses look-alike addresses and transfers of zero."],
   [/\b(?:verif\w+|check|prove|proof|confirm|track)\b/i, "To verify a transfer, look up its hash on the chain it was sent on and check five things: the status is success, the recipient is the full address you expect, the token contract is the genuine one, the amount matches after decimals, and it has enough confirmations. A hash alone proves nothing until those agree."],

@@ -5,7 +5,7 @@ import { keccak256 } from "../chain/keccak.js";
 import { readSymbol } from "../chain/reads.js";
 import { inUnits, race, read } from "../chain/rpc.js";
 import { known, mixer } from "../risk/places.js";
-import { stateAdvice } from "./advice.js";
+import { general, stateAdvice } from "./advice.js";
 
 const MAIN = ["ethereum", "base", "arbitrum", "optimism", "polygon", "bsc", "avalanche", "gnosis"];
 const SAID = [["ethereum", /\b(?:ethereum(?! sepolia)|eth(?= mainnet)|mainnet|l1)\b/i], ["base", /\bbase\b(?!d)/i], ["arbitrum", /\barb(?:itrum)?(?: one)?\b/i], ["optimism", /\boptimism\b|\bop (?:mainnet|stack)\b|(?<!-)\bop\b(?!-)/i], ["polygon", /\bpolygon\b|\bmatic\b/i], ["bsc", /\bbsc\b|\bbnb(?: smart)?(?: chain)?\b|\bbinance smart chain\b/i], ["avalanche", /\bavalanche\b|\bavax\b/i], ["gnosis", /\bgnosis\b|\bxdai\b/i], ["sepolia", /\bsepolia\b/i]];
@@ -76,7 +76,7 @@ function describe(address, rows, failed, text) {
     const holds = rows.filter(({ balance }) => Number(balance) > 0);
     const asksCode = /\b(?:contract|deploy\w*|bytecode|code)\b/i.test(text);
     return {
-      status: used.length || holds.length ? "wallet" : "unused", consistent: asksCode ? false : true,
+      status: used.length || holds.length ? "wallet" : "unused", consistent: asksCode ? false : /\bbalances?\b/i.test(text) ? alike(rows, "balance") : /\bnonces?\b|\btransaction counts?\b/i.test(text) ? alike(rows, "sent") : true,
       summary: `${asksCode ? `No contract is deployed at ${who} on ${list(rows.map(({ chain }) => chain))}. It is` : `${who} is`} an ordinary wallet address${used.length || holds.length ? "" : " that has never been used there"}, the same account on each chain because they share one key format, though each chain keeps its own balance and count. ${rows.map(({ chain, sent, balance, coin }) => `${chain}: ${sent} sent, ${comma(balance)} ${coin}`).join("; ")}.${unread}`,
     };
   }
@@ -127,6 +127,8 @@ export async function compareState({ reference, chains = "", question = "" }) {
   const name = address ? null : text.match(NAME)?.[0] ?? null;
   if (name) address = (await findWallet(name)).address;
   const symbol = address ? null : [...new Set(Object.values(CHAINS).flatMap(({ tokens }) => Object.keys(tokens)))].find((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
+  const advice = !address && !asked.length && general(question || reference) ? stateAdvice(text) : null;
+  if (advice) return { answer: advice };
   if (symbol) return tokenAcross(symbol, asked, text, skipped);
   if (!address) {
     const known = stateAdvice(text);

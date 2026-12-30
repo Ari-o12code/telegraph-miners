@@ -33,7 +33,7 @@ function leading(row) {
 }
 const nameOf = (key) => (key ? POLLUTANTS[key].name : null);
 
-const TIMED = /\b(?:yesterday|tomorrow|tonight|weekend|next|coming|forecast|will|last|past|previous|ago|mon(?:day)?|tues(?:day)?|wed(?:nesday)?|thurs(?:day)?|fri(?:day)?|satur(?:day)?|sun(?:day)?|\d{4}-\d\d-\d\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))\b/i;
+const TIMED = /\b(?:yesterday|tomorrow|tonight|weekend|next|coming|forecast|will|last|past|previous|ago|mon(?:day)?|tues(?:day)?|wed(?:nesday)?|thurs(?:day)?|fri(?:day)?|satur(?:day)?|sun(?:day)?|\d{4}-\d\d-\d\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,4}|\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\b/i;
 
 async function at(place, text, now) {
   const { rows, offsetMs } = await read(place, `past_days=2&forecast_days=${REACH}`);
