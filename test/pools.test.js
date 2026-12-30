@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import service from "../miners/pools/index.js";
+import { patience as nodes } from "../miners/chain/rpc.js";
 import { parseNetwork, parsePair, patience, readPool } from "../miners/pools/pools.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
-Object.assign(patience, { once: 1, pauses: [1] });
+Object.assign(patience, { once: 1, pauses: [1], extra: 20 });
+nodes.pauses = [1];
 afterEach(() => mock.restoreAll());
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
@@ -108,4 +110,15 @@ test("finds a named pair's biggest pool on the chain when the lists are busy", a
   const found = await readPool({ pool: "CAKE/WBNB on PancakeSwap", chain: "BSC" });
   assert.deepEqual([found.pool.endsWith("21"), found.liquidity_usd, found.venue], [true, 6000, "PancakeSwap v2"]);
   await assert.rejects(readPool({ pool: "NOVA/WBNB", chain: "BSC" }), { status: 503 });
+});
+
+test("names what a pool holds and trades", async () => {
+  const pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
+  mockFetch({
+    "api.geckoterminal.com": () => json({}, 429),
+    "api.dexscreener.com": () => json({ pairs: [{ pairAddress: pool, chainId: "ethereum", dexId: "uniswap", baseToken: { symbol: "WETH" }, quoteToken: { symbol: "USDC" }, liquidity: { usd: 5000, base: 1.25, quote: 2500 }, volume: { h24: 1234.5 } }] }),
+  });
+  const found = await readPool({ chain: "Ethereum", pool });
+  assert.match(found.answer, /holds \$5,000 of liquidity, from DexScreener at .* UTC\. It is made up of 1\.25 WETH and 2,500 USDC\. The pool traded \$1,235 in the last 24 hours\.$/);
+  assert.deepEqual([found.tokens, found.volume_24h_usd], [{ WETH: 1.25, USDC: 2500 }, 1234.5]);
 });

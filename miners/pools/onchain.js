@@ -74,7 +74,8 @@ export async function pairOnChain(network, asked) {
   const sized = found.map((one, i) => ({ ...one, usd: sides.reduce((sum, { price, decimals }, side) => sum + (Number(held[i * 2 + side]) / 10 ** decimals) * price, 0) })).sort((a, b) => b.usd - a.usd);
   if (!(sized[0].usd > 0)) return null;
   const [best] = sized;
-  return { address: best.pool, title: `${asked.tokens.join(" / ")}${best.note}`, venue: best.title, usd: best.usd, count: sized.filter(({ usd }) => usd > 1000).length };
+  const at = found.findIndex(({ pool }) => pool === best.pool);
+  return { address: best.pool, sides: sides.map(({ decimals }, side) => ({ symbol: asked.tokens[side], held: Number(held[at * 2 + side]) / 10 ** decimals })), title: `${asked.tokens.join(" / ")}${best.note}`, venue: best.title, usd: best.usd, count: sized.filter(({ usd }) => usd > 1000).length };
 }
 
 // Any two-token pool, or a Curve pool of up to four, from the balances it holds.
@@ -91,7 +92,7 @@ export async function poolOnChain(network, address) {
   const [{ held }, sides] = await Promise.all([race(network.known, [...tokens.map((token) => holding(token, address)), LATEST], (results) => ({ held: results.slice(0, -1).map(figure(network)) })), priced(network, tokens)]);
   const usd = sides.reduce((sum, { price, decimals }, i) => sum + (Number(held[i]) / 10 ** decimals) * price, 0);
   if (!(usd > 0)) throw unavailable("That contract holds none of its tokens, so I can't tell. Try again shortly.");
-  return { address, title: sides.map(({ symbol }) => tidy(symbol)).join(" / "), venue: null, usd };
+  return { address, title: sides.map(({ symbol }) => tidy(symbol)).join(" / "), venue: null, usd, sides: sides.map(({ symbol, decimals }, i) => ({ symbol: tidy(symbol), held: Number(held[i]) / 10 ** decimals })) };
 }
 
 export const quiet = (error) => { if (!(error instanceof PublicError) || error.status === 404) throw error; return null; };

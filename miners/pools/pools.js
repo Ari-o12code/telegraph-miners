@@ -53,34 +53,47 @@ const amount = (value) => {
 };
 const name = (text) => (typeof text === "string" ? text.replace(/[^\p{L}\p{N}\p{S}\p{P} ]/gu, "").slice(0, 60) : null);
 
-function tell(network, { address, title, venue, usd, source, chosen, at = new Date().toISOString() }) {
+const count = (value) => value.toLocaleString("en-US", { maximumFractionDigits: value >= 1000 ? 0 : 4 });
+const figure = (value) => { const number = value === null || value === undefined || value === "" ? NaN : Number(value); return Number.isFinite(number) && number > 0 ? number : null; };
+// Token amounts on each side, as DexScreener lists them.
+const sidesOf = ({ baseToken, quoteToken, liquidity }) => [[baseToken?.symbol, liquidity?.base], [quoteToken?.symbol, liquidity?.quote]].map(([token, held]) => ({ symbol: name(token), held: figure(held) }));
+
+function tell(network, { address, title, venue, usd, source, chosen, sides = [], volume = null, at = new Date().toISOString() }) {
+  const known = sides.length > 1 && sides.every(({ symbol: token, held }) => token && held);
+  const parts = known ? sides.map(({ symbol: token, held }) => `${count(held)} ${token}`) : [];
+  const more = `${known ? ` It is made up of ${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}.` : ""}${volume ? ` The pool traded ${money(volume)} in the last 24 hours.` : ""}`;
   return {
-    pool: address, name: title, chain: network.name, venue, liquidity_usd: Number(usd.toFixed(2)), source, as_of: at,
-    answer: `The ${title ?? "trading"} pool${venue ? ` on ${venue}` : ""} (${network.name}) holds ${money(usd)} of liquidity, from ${source} at ${at.slice(0, 16).replace("T", " ")} UTC.${chosen ?? ""}`,
+    pool: address, name: title, chain: network.name, venue, liquidity_usd: Number(usd.toFixed(2)), ...(known && { tokens: Object.fromEntries(sides.map(({ symbol: token, held }) => [token, held])) }), ...(volume && { volume_24h_usd: Number(volume.toFixed(2)) }), source, as_of: at,
+    answer: `The ${title ?? "trading"} pool${venue ? ` on ${venue}` : ""} (${network.name}) holds ${money(usd)} of liquidity, from ${source} at ${at.slice(0, 16).replace("T", " ")} UTC.${more}${chosen ?? ""}`,
   };
 }
 
 // Both sources count calls by address. When one says it is busy, the chain itself is asked, and then they are asked again.
-export const patience = { pauses: [3000, 8000] };
+export const patience = { pauses: [3000, 8000], extra: 2500 };
 const OWN = "its own balances at DefiLlama's prices";
 const gecko = async (path) => (await fetchJson(`https://${GECKO}/api/v2/${path}`, { name: "GeckoTerminal", hosts: [GECKO], headers: { accept: "application/json" }, maxBytes: 400_000 })).data;
 const venueOf = (pool) => name(pool.relationships?.dex?.data?.id)?.replaceAll("_", " ") ?? null;
 
 async function byAddress(network, address) {
   let down = null;
+  // The chain knows how much of each token the pool holds, which GeckoTerminal leaves out.
+  const own = network.known && address.length === 42 ? poolOnChain(network, address) : null;
+  const held = own?.catch(() => null);
+  let timer;
+  const soon = () => Promise.race([held, new Promise((resolve) => { timer = setTimeout(resolve, patience.extra, null); })]).finally(() => clearTimeout(timer));
   try {
     const pool = (await gecko(`networks/${network.gecko}/pools/${address}`))?.data;
-    if (pool?.attributes?.address?.toLowerCase() === address.toLowerCase()) return tell(network, { address: pool.attributes.address, title: name(pool.attributes.name), venue: venueOf(pool), usd: amount(pool.attributes.reserve_in_usd), source: "GeckoTerminal" });
+    if (pool?.attributes?.address?.toLowerCase() === address.toLowerCase()) return tell(network, { address: pool.attributes.address, title: name(pool.attributes.name), venue: venueOf(pool), usd: amount(pool.attributes.reserve_in_usd), sides: (await soon())?.sides, volume: figure(pool.attributes.volume_usd?.h24), source: "GeckoTerminal" });
   } catch (error) {
     down = error;
   }
-  if (down && network.known && address.length === 42) {
-    const found = await poolOnChain(network, address).catch(quiet);
+  if (down && own) {
+    const found = await own.catch(quiet);
     if (found) return tell(network, { ...found, source: OWN });
   }
   const { data } = await fetchJson(`https://${DEX}/latest/dex/pairs/${network.dex}/${address}`, { name: "DexScreener", hosts: [DEX], maxBytes: 200_000 });
   const pair = data?.pairs?.find?.((item) => item?.pairAddress?.toLowerCase() === address.toLowerCase());
-  if (pair) return tell(network, { address: pair.pairAddress, title: name(`${pair.baseToken?.symbol} / ${pair.quoteToken?.symbol}`), venue: name(pair.dexId), usd: amount(pair.liquidity?.usd), source: "DexScreener" });
+  if (pair) return tell(network, { address: pair.pairAddress, title: name(`${pair.baseToken?.symbol} / ${pair.quoteToken?.symbol}`), venue: name(pair.dexId), usd: amount(pair.liquidity?.usd), sides: sidesOf(pair), volume: figure(pair.volume?.h24), source: "DexScreener" });
   if (down) throw down;
   throw notFound(`Neither GeckoTerminal nor DexScreener lists a pool at ${address} on ${network.name}.`);
 }
@@ -112,7 +125,7 @@ async function listedPools(network, text, asked) {
   if (fits.length === 0) throw answered === 0 ? unavailable("DexScreener is not answering. Try again shortly.") : notFound(`I found no ${text.slice(0, 60)} pool on ${network.name}. Send the pool's address.`);
   oneMeaning(network, asked, fits.flatMap(({ baseToken, quoteToken }) => [baseToken.address, quoteToken.address]));
   const [best] = fits.sort((a, b) => b.liquidity.usd - a.liquidity.usd);
-  return tell(network, { address: best.pairAddress, title: name(`${best.baseToken.symbol} / ${best.quoteToken.symbol}`), venue: name(best.dexId), usd: best.liquidity.usd, source: "DexScreener", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
+  return tell(network, { address: best.pairAddress, title: name(`${best.baseToken.symbol} / ${best.quoteToken.symbol}`), venue: name(best.dexId), usd: best.liquidity.usd, sides: sidesOf(best), volume: figure(best.volume?.h24), source: "DexScreener", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
 }
 
 // DefiLlama's hourly figure for a pool of $400,000 or more.
@@ -166,7 +179,7 @@ async function namedPools(network, text, asked) {
   if (fits.length === 0) throw notFound(`I found no ${text.slice(0, 60)} pool on ${network.name}. Send the pool's address.`);
   oneMeaning(network, asked, fits.flatMap((pool) => ["base_token", "quote_token"].map((side) => idOf(pool, side))));
   const [best] = fits.sort((a, b) => Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd));
-  return tell(network, { address: best.attributes.address, title: name(best.attributes.name), venue: venueOf(best), usd: amount(best.attributes.reserve_in_usd), source: "GeckoTerminal", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
+  return tell(network, { address: best.attributes.address, title: name(best.attributes.name), venue: venueOf(best), usd: amount(best.attributes.reserve_in_usd), volume: figure(best.attributes.volume_usd?.h24), source: "GeckoTerminal", chosen: fits.length > 1 ? ` ${fits.length} pools fit that name, and this is the deepest.` : "" });
 }
 
 export async function readPool({ pool, chain }) {
