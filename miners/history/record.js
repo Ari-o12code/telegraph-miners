@@ -76,16 +76,17 @@ export async function record({ location, date, question = "" }, now = Date.now()
   const claim = readClaim(question);
   const verdict = claim && judge(claim, seen);
   const spread = days.first === days.last ? "" : " over those days";
-  const figures = `the high was ${both(seen.high)} and the low was ${both(seen.low)}${seen.rain === null ? "" : `, with ${seen.rain} mm of precipitation`}${spread}${condition ? `. Conditions: ${condition}` : ""}`;
+  const blown = /\b(?:wind\w*|gust\w*|breez\w*|blow\w*)\b/i.test(question) && Number.isFinite(seen.wind) ? `. The strongest wind was ${one(seen.wind)} km/h${Number.isFinite(seen.gust) ? `, with gusts to ${one(seen.gust)} km/h` : ""}` : "";
+  const figures = `the high was ${both(seen.high)} and the low was ${both(seen.low)}${seen.rain === null ? "" : `, with ${seen.rain} mm of precipitation`}${spread}${blown}${condition ? `. Conditions: ${condition}` : ""}`;
   const credit = station ? "Sources: NOAA daily summaries, and Open-Meteo's weather record for conditions and wind." : "Source: Open-Meteo's weather record.";
   const missing = wantsStation && !station ? " NOAA had no station figures for that day, so these are from a weather record on a grid." : "";
-  const lead = verdict && (verdict.verified === null ? `Forecast against record at ${where} on ${when}` : `${verdict.verified ? "Yes, the forecast verified" : "No, the forecast did not verify"} at ${where} on ${when}`);
+  const lead = verdict && (verdict.verified === null ? `Forecast against record at ${where} on ${when}` : `${verdict.verified ? "Yes, the forecast verified" : verdict.partly && /\bpart(?:ly|ial)/i.test(question) ? "The forecast partly verified" : "No, the forecast did not verify"} at ${where} on ${when}`);
   return {
     location: place.label, date: days.first, ...(days.first === days.last ? {} : { end_date: days.last }), temp_max_c: seen.high, temp_min_c: seen.low, precipitation_mm: seen.rain, condition,
     ...(verdict ? { forecast_verified: verdict.verified, forecast: Object.fromEntries(Object.entries({ temp_max_c: claim.high, temp_min_c: claim.low, precipitation_mm: claim.rain }).filter(([, value]) => value !== undefined).map(([name, value]) => [name, one(value)])) } : {}),
     peak_gust_kmh: seen.gust === null ? null : Math.round(seen.gust), latitude: place.lat, longitude: place.lon, source, ...(station ? { station: station.id } : {}),
     answer: verdict
-      ? `${lead}: ${verdict.lines.join("; ")}.${verdict.each ? ` By item: ${verdict.each}.` : ""}${verdict.rule ? ` ${verdict.rule}.` : ""} Recorded in full: ${figures}.${missing} ${credit}`
+      ? `${lead}: ${verdict.lines.join("; ")}.${verdict.each ? ` By item: ${verdict.each}.` : ""}${verdict.rule ? ` ${verdict.rule}.` : ""}${claim.given ? " The day's figures you gave were used for the verdict." : ""} ${claim.given ? "Weather record" : "Recorded in full"}: ${figures}.${missing} ${credit}`
       : `In ${station ? `${place.label}, at ${where}` : place.label} on ${when}, ${figures}.${missing} ${credit}`,
   };
 }

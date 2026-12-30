@@ -6,6 +6,7 @@ import { forecast, waits } from "../miners/forecast/outlook.js";
 import { placeIn } from "../miners/forecast/where.js";
 import { readWindow } from "../miners/forecast/window.js";
 import { readClaim } from "../miners/history/claim.js";
+import { judge } from "../miners/history/verdict.js";
 import { readDays, record, waits as recordWaits } from "../miners/history/record.js";
 import { along, grade, stormRisk } from "../miners/storms/risk.js";
 import { call, get, json, mockFetch } from "./helpers.js";
@@ -203,4 +204,17 @@ test("uses the station a question asks for, and says so when it has nothing", as
   mock.restoreAll();
   mockFetch({ "archive-api.open-meteo.com": daily([[31, 18, 0.4, 51]]), "www.ncei.noaa.gov": () => json([], 500) });
   assert.match((await record({ location: "Tulsa, Oklahoma", date: "2025-07-14", question: "NOAA station figures?" }, NOW)).answer, /NOAA had no station figures/);
+});
+
+test("wind forecasts are judged, by the question's own rule and figures when it gives them", () => {
+  const windy = readClaim("The forecast was winds peaking at 20 km/h. Was it right? For reference, the observed maximum wind (10 m) was 27 km/h for that day. Rule: max wind holds within 5 km/h.");
+  assert.deepEqual([windy.wind, windy.rule.wind, windy.given.wind], [20, 5, 27]);
+  const miss = judge(windy, { wind: 24 });
+  assert.equal(miss.verified, false);
+  assert.match(miss.lines[0], /was 27 km\/h against 20 km\/h forecast, so the forecast was 7 km\/h too weak/);
+  const two = readClaim("Forecast said gusts up to 41 km/h and 3 mm of rain. Did it hold? Observed gusts were 38 km/h and rain was 0 mm. Rule: gusts hold within 8 km/h, rain holds within 1 mm.");
+  assert.deepEqual([two.gust, two.rain, two.given.gust, two.given.rain, two.rule.rain], [41, 3, 38, 0, 1]);
+  const split = judge(two, { gust: 50, rain: 3 });
+  assert.deepEqual([split.verified, split.partly, split.each], [false, true, "rain fail, strongest gust pass"]);
+  assert.match(judge(readClaim("Forecast winds of 14 km/h, was it right?"), { wind: 10 }).rule, /You gave no rule, so I used wind within 10 km\/h/);
 });
