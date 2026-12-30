@@ -11,8 +11,15 @@ const ALIAS = { bnb: "binance coin", polygon: "polygon", matic: "polygon", avala
 const SHY = /^(?:compound|maker|near|link|gas|sand|flow|mask|one|sun|just|core|cake|ape|pepe|sui|ton|uni|dash|trust|time|orca|space|mog|cat|dog|rose|celo|chain|token|coin|usd|gold|stacks|stellar|cosmos|optimism|arbitrum|render|graph|the graph|story|worldcoin|quant|theta|harmony|ontology|algorand|sei|jupiter|official trump|trump|first digital usd|dai|leo|okb|kaspa|beam|blur|ark|ren|storm|status|metal|loom|chai|request|civic|bancor|enjin|gala|immutable|illuvium|ethena|ondo|pendle|morpho|aave|lido|ape and pepe|strategy)$/i;
 export const CRYPTO = /\b(?:crypto\w*|coins?|tokens?|blockchains?|altcoins?|stable ?coins?|defi|circulating|max(?:imum)? supply|fully diluted|fdv|24[- ]?h(?:ours?|r)?|dominance)\b/i;
 
-async function top() {
-  return shelf.get("top", 10 * 60_000, async () => (await Promise.all([0, 100, 200].map((start) => ask(`tickers/?start=${start}&limit=100`, 600).catch(() => null)))).flatMap((page) => page?.data ?? []).map(({ id, symbol, name, rank }) => ({ id, symbol, name, rank: Number(rank), key: plain(name) })));
+const pages = (name, starts) => shelf.get(name, 10 * 60_000, async () => (await Promise.all(starts.map((start) => ask(`tickers/?start=${start}&limit=100`, 600).catch(() => null)))).flatMap((page) => page?.data ?? []).map(({ id, symbol, name, rank }) => ({ id, symbol, name, rank: Number(rank), key: plain(name) })));
+const top = () => pages("top", [0, 100, 200]);
+// A smaller coin named by itself, by its name or its symbol.
+export async function coinNamed(name) {
+  const [, before = name, symbol = null] = name.match(/^(.*?)\s*\(\$?([A-Za-z0-9.]{2,12})\)$/) ?? [];
+  const goal = plain(before.replace(/\b(?:coin|token|crypto\w*)$/i, ""));
+  const same = (coin) => (goal && (coin.key === goal || coin.key === `${goal} coin` || coin.key === `${goal} token` || coin.key === ALIAS[goal])) || (symbol && coin.symbol === symbol.toUpperCase()) || (/^\$?[A-Z0-9]{2,12}$/.test(before) && coin.symbol === before.replace("$", ""));
+  for (const list of [top, () => pages("next", [300, 400, 500, 600]), () => pages("last", [700, 800, 900, 1000])]) { const found = (await list()).filter(same).sort((a, b) => a.rank - b.rank)[0]; if (found) return found; }
+  return null;
 }
 
 // The coins that a text names, best ranked first, each with where it stands in the text.

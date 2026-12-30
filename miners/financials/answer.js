@@ -3,7 +3,7 @@ import { edgeCache, fetchJson } from "../../lib/upstream.js";
 import { factsBox, pagesOn } from "../../lib/results.js";
 import { findCompany } from "../filings/sources.js";
 import { share } from "../stocks/share.js";
-import { CRYPTO, coinFigures, coinsIn, topCoins, wholeMarket } from "./coins.js";
+import { CRYPTO, coinFigures, coinNamed, coinsIn, topCoins, wholeMarket } from "./coins.js";
 import { METRICS, RATIOS } from "./metrics.js";
 import { metricOf, read } from "./reports.js";
 
@@ -285,7 +285,7 @@ export async function financials({ asset = "", question = "" }) {
   if (sum) return sum;
   const named = asset.length <= 60 ? asset : "";
   // What a figure means, when no company or coin is named.
-  const meaning = asked[0] && /\b(?:what (?:is|does|are)|define|explain|meaning of|how (?:is|do you|to) (?:calculate|work out|compute)\w*)\b/i.test(ask) && (!named || figuresAsked(named).length);
+  const meaning = asked[0] && /\b(?:what (?:is|does|are)|define|explain|meaning of|how (?:is|do you|to) (?:calculate|work out|compute)\w*)\b/i.test(ask) && !/\b(?:its|their|right now|today)\b/i.test(ask) && (!named || figuresAsked(named).length);
 
   if (/\b(?:whole|total|entire|overall|global)\b.{0,20}\b(?:crypto\w*|market)\b|\bcrypto(?:currency)? market\b|\b(?:largest|biggest|top)\b.{0,20}\b(?:crypto\w*|coins?|tokens?)\b/i.test(text) && (!named || /\bmarket|crypto|\bcoins?\b|\btokens?\b/i.test(named))) return onMarket(text);
   const index = text.match(/\b(s&p ?500|dow jones|nasdaq(?:[- ](?:composite|100))?|russell 2000|ftse(?: 100)?|nikkei(?: 225)?|dax)\b/i)?.[1];
@@ -294,7 +294,7 @@ export async function financials({ asset = "", question = "" }) {
     const quote = fund ? await priceOf(fund) : null;
     throw notFound(`The ${index} is an index, and I hold figures for single companies, coins and the crypto market.${quote ? ` ${fund}, the fund that follows it, trades at ${money(quote.price)}.` : ""}`);
   }
-  const crypto = CRYPTO.test(text) || /\bvolume\b/i.test(text);
+  const crypto = CRYPTO.test(text) || /\bvolume\b/i.test(text) || /^\s*(?:bitcoin|ethereum|solana|polkadot|cardano|litecoin)\b.*\bvs?\b/i.test(named);
   const coins = await coinsIn(named || text, { sure: crypto }).catch(() => []);
   const more = question && named && /\b(?:compare|versus|vs|than|or|and|between)\b/i.test(question) ? await coinsIn(question, { sure: crypto }).catch(() => []) : [];
   const all = [...coins, ...more.filter(({ id }) => !coins.some((one) => one.id === id))];
@@ -302,16 +302,18 @@ export async function financials({ asset = "", question = "" }) {
 
   const companies = await companiesIn(named || text.slice(0, 60), question || text);
   if (!companies.length && all.length) return onCoins(all, text, ask);
+  const coin = !companies.length && named ? await coinNamed(named).catch(() => null) : null;
+  if (coin) return onCoins([coin], text, ask);
   if (!companies.length) {
     const page = !meaning && named ? await fromPage(named, asked, periodIn(text).years) : null;
     if (page) return page;
-    if (meaning) { const one = asked[0]; return { asset: null, market_cap_usd: null, volume_24h_usd: null, metrics: one.label, as_of: null, answer: `${one.means}${one.how ? ` It is ${one.how}.` : ""}` }; }
+    if (meaning && !(await companiesIn(text.slice(0, 60), text)).length) { const one = asked[0]; return { asset: null, market_cap_usd: null, volume_24h_usd: null, metrics: one.label, as_of: null, answer: `${one.means}${one.how ? ` It is ${one.how}.` : ""}` }; }
     throw notFound(`I found no company filing with the SEC, and no coin, called ${(named || text).slice(0, 60)}.`);
   }
   const { years, quarter, recent, trailing } = periodIn(text);
   const period = { year: years.at(-1), quarter: years.length ? quarter : null, recent: recent || (quarter !== null && !years.length), trailing };
   let wanted = asked;
-  if (/\bprofitable\b|\b(?:mak\w+|los\w+|lost|earn\w*) (?:a |any |less |more |much |so much )*(?:profit|money)\b/i.test(text) && !wanted.length) wanted = [{ key: "net", ...METRICS.net }];
+  if (/\bprofitable\b|\b(?:mak\w+|los\w+|lost|earn\w*) (?:a |any |less |more |much |so much )*(?:profit|money)\b/i.test(text) && (!wanted.length || /\blos\w+ (?:less|more|so much)? ?money\b/i.test(text))) wanted = [{ key: "net", ...METRICS.net }];
   if (/\b(?:growth|grow|grew)\b/i.test(text) && !wanted.length) wanted = [{ key: "revenue", ...METRICS.revenue }];
   if (!wanted.length) {
     if (companies.length === 1) { const told = await overview(companies[0]); if (told) return told; throw notFound(`I found no reported figures for ${nameOf(companies[0])}.`); }
