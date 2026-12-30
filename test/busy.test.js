@@ -84,3 +84,13 @@ test("reads sentiment from words when the model is out", async () => {
   assert.deepEqual(["Great room and friendly staff", "Never again, awful and slow", "The bus leaves at nine", "not bad at all"].map((text) => byWords(text).label), ["positive", "negative", "neutral", "positive"]);
   assert.equal((await sentiment({ text: "The meal was awful" }, out)).sentiment, "negative");
 });
+
+test("reader: without the model, reads names, gist, questions and unlabelled values", () => {
+  const text = "By Ann Bell. The bridge reopened on 4 May 2026 after repairs that cost $2,000. Tom Reed cut the ribbon at noon.";
+  const one = (fields) => byPatterns(text, fields)[0].value;
+  assert.equal(one("author"), "Ann Bell");
+  assert.equal(one("Extract the names of the people from the text"), "Ann Bell; Tom Reed");
+  assert.match(one("Who cut the ribbon?"), /Tom Reed/);
+  assert.match(one("summary"), /reopened/);
+  assert.equal(one("end date"), null);
+});

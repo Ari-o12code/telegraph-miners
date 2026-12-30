@@ -1,6 +1,7 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { findTarget } from "../../lib/probe.js";
+import { bestSentence } from "../search/pages.js";
 import { fetchPage } from "./page.js";
 
 const RULES = `You take facts out of a document exactly as it states them.
@@ -16,13 +17,36 @@ const FINDERS = [
 ];
 const cut = (text, max) => (text.length <= max ? text : text.slice(0, max).replace(/\s+\S*$/, ""));
 
+const NAME = String.raw`\p{Lu}[\p{L}'’-]+(?:\s(?:\p{Lu}\.|de|van|von|bin|al))*(?:\s\p{Lu}[\p{L}'’-]+){1,2}`;
+const sentences = (text) => text.replace(/\s+/g, " ").split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|vs|No|Inc|Ltd|[A-Z]))(?<=[.!?]["')\]]*)\s+(?=["'(]?[\p{Lu}\d])/u).map((line) => line.trim()).filter((line) => line.length > 25 && /[.!?]["')\]]*$/.test(line));
+const unique = (list, max) => [...new Set(list.map((one) => one.trim()))].slice(0, max).join("; ") || null;
+
+// Things a page or a letter says without a label: its title, its writer, its gist, the people and places in it.
+function unlabelled(name, text, title) {
+  if (/^(?:title|headline|heading|subject)s?$/i.test(name)) return title || text.match(/^(?:title|og:title|headline|subject): (.+)$/im)?.[1] || text.trim().split("\n")[0].slice(0, 160);
+  if (/\b(?:author|writer|byline|written by)\b/i.test(name)) return text.match(/^(?:author|article:author|byl|creator): (.+)$/im)?.[1] ?? text.match(new RegExp(`\\b(?:[Ww]ritten by|[Bb]y|Author:?)\\s+(${NAME})`, "u"))?.[1] ?? null;
+  if (/\b(?:main (?:text|points?|content|idea)|summary|gist|content|body|key points?|overview|description)\b/i.test(name)) return sentences(text).slice(0, 4).join(" ").slice(0, 900) || null;
+  if (/\b(?:names?|people|persons?|parties|signator\w+)\b/i.test(name)) return unique([...text.replace(/\bBy\s/g, "").matchAll(new RegExp(NAME, "gu"))].map(([one]) => one).filter((one) => !/^(?:By|The|This|That|These|On|In|At|For|From|And|But|Our|Your|We|If|When|After|Before)\s/.test(one)), 8);
+  if (/\bpercent\w*|\brates?\b/i.test(name)) return unique(text.match(/\d+(?:\.\d+)?\s?%/g) ?? [], 5);
+  return null;
+}
+
 // Plain patterns for when the model is out: labelled lines first, then values by their form.
-export function byPatterns(text, fields) {
-  return fields.split(/,|;|\band\b|\n/).map((name) => name.trim()).filter(Boolean).slice(0, 12).map((name) => {
+export function byPatterns(text, fields, title = "") {
+  // A question takes the sentence that answers it best.
+  if (/\?\s*$|^\W*(?:who|what|when|where|which|why|how)\b/i.test(fields)) {
+    const best = bestSentence([{ title: "", text }], fields);
+    return [{ name: "Answer", value: best?.line ?? null }];
+  }
+  const plain = fields.replace(/^\W*(?:please\s+)?(?:extract|get|find|list|give(?: me)?|return|pull(?: out)?|read)\s+(?:the\s+|all\s+)*/i, "").replace(/\s+(?:from|in|of) (?:the|this) (?:page|text|document|article|email|letter|contract|content|url|site)\b.*$/i, "").replace(/https?:\/\/\S+/g, "");
+  return plain.split(/,|;|\band\b|\n/).map((name) => name.trim().replace(/^(?:the|its|all|any|every)\s+/i, "").replace(/[.:]$/, "")).filter(Boolean).slice(0, 12).map((name) => {
     const key = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
     const labelled = text.match(new RegExp(`(?:^|[\\n;,.])\\s*(?:the\\s+)?${key}\\s*(?:is|was|:|=|-)\\s*([^\\n;]{1,120})`, "i"))?.[1]?.trim();
-    const formed = FINDERS.find(([words]) => words.test(name))?.[1];
-    return { name, value: labelled?.replace(/[.,]$/, "") ?? (formed ? [...new Set(text.match(formed) ?? [])].slice(0, 3).join("; ") || null : null) };
+    // "End date" isn't any date: the word in front has to be in the text too.
+    const [, front] = name.toLowerCase().match(/^(\p{L}{3,})\s+(?:date|amount|price|cost|fee|phone|number|link)/u) ?? [];
+    const stated = !front || /^(?:publi\w+|posted|contact|main|event|email|document|issue)$/.test(front) || text.toLowerCase().includes(front.replace(/(?:ing|ed|s)$/, ""));
+    const formed = stated ? FINDERS.find(([words]) => words.test(name))?.[1] : null;
+    return { name, value: labelled?.replace(/[.,]$/, "") ?? (formed ? [...new Set(text.match(formed) ?? [])].slice(0, 5).join("; ") || null : null) ?? unlabelled(name, text, title) };
   });
 }
 
@@ -39,7 +63,7 @@ export async function readContent({ content, fields = "", question = "" }, ai) {
   const said = await ask(ai, RULES, `Request: ${wanted}\n\n[Document${page ? ` at ${page.url}` : ""}]\n${document}`, ({ values, title, entities }) => {
     const list = (Array.isArray(values) ? values : []).filter((one) => one?.name).map(({ name, value }) => ({ name: tidy(name, 80), value: value === null || value === undefined || value === "" ? null : tidy(Array.isArray(value) ? value.join("; ") : typeof value === "object" ? JSON.stringify(value) : value, 1500) })).slice(0, 20);
     return list.length ? { list, title: tidy(title, 200), entities: (Array.isArray(entities) ? entities : []).map((one) => tidy(typeof one === "object" ? one?.value ?? one?.name : one, 100)).filter(Boolean).slice(0, 15), by: SMALL_NAME } : null;
-  }, { model: MODEL_SMALL, maxTokens: 2600 }).catch(() => ({ list: byPatterns(`${facts}\n${text}`, fields || "date, total"), title: "", entities: [], by: "patterns" }));
+  }, { model: MODEL_SMALL, maxTokens: 2600 }).catch(() => ({ list: byPatterns(`${facts}\n${text}`, fields || question.replace(content, "").trim() || (target && alone !== target.href ? alone.replace(target.href, "") : "") || "title, author, date, main points", page?.title), title: "", entities: [], by: "patterns" }));
   const found = said.list.filter(({ value }) => value !== null);
   const missing = said.list.filter(({ value }) => value === null).map(({ name }) => name);
   const pairs = found.map(({ name, value }) => (name === "Answer" ? value : `${name}: ${value}`));
