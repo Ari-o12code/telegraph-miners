@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bare, fromTable, plain } from "../miners/profile/find.js";
+import { fromBox } from "../miners/profile/about.js";
 import { profile, readAsk } from "../miners/profile/wikidata.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -49,4 +50,12 @@ test("adds what the company does from its own page, and only from that", async (
   assert.match((await profile({ company: "Shopify" })).answer, /In more detail: Shopify Inc\. is a Canadian company that runs online shops for retailers\. It was founded in 2006\.$/);
   mockFetch(page("Siemens (surname)", "Siemens is a family name."));
   assert.doesNotMatch((await profile({ company: "Siemens" })).answer, /In more detail/);
+});
+
+test("takes staff, seat and chief from the page's facts box when they are newer", async () => {
+  const box = "{{Infobox company\n| name = Shopify Inc.\n| industry = [[E-commerce]]\n| key_people = {{plainlist|\n* Ada Obi ([[CEO]])\n* Ben Roe (chair)}}\n| hq_location_city = \n| hq_location = [[Halifax]], Canada\n| num_employees = 9,150 (2031)\n}}";
+  mockFetch({ "en.wikipedia.org": () => json({ query: { pages: { 1: { title: "Shopify", extract: "Shopify Inc. is a Canadian company that runs online shops.", revisions: [{ slots: { main: { "*": box } } }] } } } }) });
+  const found = await profile({ company: "Shopify" });
+  assert.deepEqual([found.employee_count, found.employees_as_of, found.headquarters, found.chief_executive], [9150, 2031, "Halifax, Canada", "Ada Obi"]);
+  assert.deepEqual(fromBox("num employees: 300+; num employees year: 2024; headquarters location: Remote; key people: Ann Lee (Former CEO)"), { staff: { count: 300, year: 2024 }, seat: null, industry: null, chief: null });
 });
