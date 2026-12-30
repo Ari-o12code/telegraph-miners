@@ -63,6 +63,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
 | `arrivals` | `/v1/window?carrier=&route=` | How long a parcel or freight shipment takes, and whether it kept its date | carriers' published service times, GeoNames (CC BY 4.0) for distances |
 | `carriers` | `/v1/coverage?carrier=&area=` | Whether a carrier delivers to an address or postal code, and with which services | carriers' published service areas, GeoNames (CC BY 4.0) for places |
+| `returns` | `/v1/returns?retailer=` | How long a shop takes returns, on what terms, and whether a purchase is still in time | published return policies |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |

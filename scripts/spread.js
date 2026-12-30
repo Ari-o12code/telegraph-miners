@@ -80,6 +80,12 @@ const COVERAGE = [
   covers("FedEx", "Moscow, Russia", "", /^No\. .*sanctions/), covers("any", "96815", "Which carriers deliver to 96815?", /UPS, FedEx, USPS.*Hawaii/), covers("Canada Post", "X0A 0H0", "", /^Yes\. .*northern territories/), covers("GIG Logistics", "Kano, Nigeria", "", /^Yes\. .*Kano, Nigeria/), covers("our courier", "30418", "Our courier serves ZIP codes 30000-30399 and 31100-31199. Is 30418 covered?", /^No\. 30418 is outside/),
   covers("our carrier", "customer address", "The carrier's service area is within 25 miles of the depot. The customer is 32 miles away. Can it deliver?", /^No\. The limit is 25 miles/), covers("carrier", "general", "What is a remote area surcharge?", /surcharge and a day or more/), covers("Yodel", "Paris", "", /^No\. /), covers("UPS and FedEx", "Honolulu, HI", "", /^Yes, both/), covers("Blue Dart", "110001", "", /^Yes\. .*India/),
 ];
+const shop = (retailer, question, pattern) => ["returns", "/v1/returns", { retailer, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const SHOPS = [
+  shop("Target", "", /^Target's return window is 90 days/), shop("Costco", "", /no time limit.*electronics 90 days/), shop("IKEA", "", /365 days.*opened items 180 days/), shop("Walmart", "Can I return a TV to Walmart after 45 days?", /^No\. .*30 days for electronics/), shop("Amazon", "Is Amazon's return window 60 days?", /^No\. .*30 days, not 60/), shop("Zara", "Does Zara charge for returns by mail?", /^Yes/), shop("John Lewis", "", /30 days/),
+  shop("Macy's", "I bought a coat at Macy's on 10 November 2026. Can I return it on 20 January 2027?", /^Yes.*31 Jan 2027/), shop("Bob's Corner Hardware", "", /^I couldn't confirm/), shop("the store", "The store's policy allows returns within 30 days. I bought the shoes on 3 November 2026 and want to return them on 10 December 2026. Can I?", /^No\. .*7 days past/), shop("general", "What is a restocking fee?", /cut of the refund/),
+  shop("Target, Costco and Best Buy", "Compare the electronics return windows at Target, Costco and Best Buy", /^Costco has the longer/), shop("Sephora", "Can I return opened makeup to Sephora?", /^Yes\. /), shop("Best Buy", "I bought a Samsung TV from Best Buy 20 days ago. Can I return it?", /^No\. Best Buy's/), shop("Kohl's", "Do I need a receipt to return something at Kohl's?", /^No, not always/), shop("Home Depot", "Can I return a refrigerator to Home Depot after a week?", /^No\. .*48 hours/),
+];
 const KINDS = [
   across("21500000", "Ethereum, OP Mainnet", "Is Ethereum block 21,500,000 older than OP Mainnet block 130000000?", /^Yes\. Ethereum is the older block/), across("12345678", "Base, Ethereum", "Base (an Ethereum L2) block 12,345,678: what L1 block does it point to, and does its hash match Ethereum's?", /19,520,613.*it equals Ethereum's own hash/),
   across("250000000", "Arbitrum, Ethereum", "Does the L1 block number in Arbitrum block 250000000 equal Ethereum block 20,600,000?", /^No\. .*20,677,287/), across("0x28c6c06298d514db089934071355e5743bf21d60", "Ethereum, Polygon", "What did 0x28C6c06298d514Db089934071355E5743bf21d60 hold in USDC on Ethereum at block 21,000,000 and on Polygon at block 64,000,000?", /525,243,897\.066589 USDC/),
@@ -260,7 +266,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

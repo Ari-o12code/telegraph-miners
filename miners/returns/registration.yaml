@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-return-policy
+protocol: generic
+name: Plain Return Policy
+description: >-
+  How many days a shop gives to return something, with the conditions, exceptions for electronics and other goods, fees and holiday extensions. Covers about 130 retailers in the US, UK and elsewhere, works out the last return date, checks a claimed policy and compares shops.
+base_url: https://miner-returns.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/returns
+    external_path: /v1/returns
+    method: GET
+    description: The return policy of one retailer, or whether a purchase can still go back.
+    intents: [RETURN_POLICY_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: retailer
+            type: string
+            intents: ["*"]
+            description: The retailer, such as Target or IKEA.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [RETURN_POLICY_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [retailer]
+  properties:
+    retailer:
+      type: string
+      description: The retailer, such as Target or IKEA.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    retailer: { type: [string, "null"] }
+    return_window_days: { type: [number, "null"] }
+    conditions: { type: [array, "null"], items: { type: string } }
+    verified: { type: [boolean, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  RETURN_POLICY_VERIFY_GENERAL:
+    endpoint: /v1/returns
+    input:
+      retailer: { from: retailer }
+      question: { from: question }
+    output:
+      retailer: { path: retailer }
+      return_window_days: { path: return_window_days }
+      conditions: { path: conditions }
+      verified: { path: verified }
+      sources: { path: sources }
