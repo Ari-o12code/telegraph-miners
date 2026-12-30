@@ -26,6 +26,8 @@ async function listed(files, digits) {
   return null;
 }
 
+const asksWho = (question) => /^\W*(?:which|what|who|whose)\b(?!.*\b(?:valid|check digit)\b)/i.test(question);
+const owner = (question, bank) => (asksWho(question) && bank ? `${bank}. ` : "");
 // What a question claims about the number, judged against what was found.
 const same = (a, b) => { const words = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 2 && !/^(?:the|and|bank|plc|ltd|limited|inc|corp|national|association|company)$/.test(word)); const [one, two] = [words(a), words(b)]; return one.some((word) => two.some((other) => other === word || (word.length > 4 && (other.startsWith(word) || word.startsWith(other))))); };
 function claims(question, found) {
@@ -45,14 +47,14 @@ async function card(digits, question, files) {
   const network = networkOf(digits);
   const whole = digits.length >= 12;
   const row = await listed(files, digits).catch(() => null);
-  const name = network?.name ?? (row?.brand && !/private label/i.test(row.brand) ? title(row.brand) : null);
+  const name = network?.name ?? (row?.brand && row.issuer && !/private label/i.test(row.brand) ? title(row.brand) : null);
   const shown = whole ? `${digits.slice(0, 6)}...${digits.slice(-4)}` : digits;
   const type = /debit|credit|prepaid|charge/.test(row?.type ?? "") ? (/prepaid/i.test(row.level) ? "prepaid" : row.type.match(/debit|credit|prepaid|charge/)[0]) : null;
   const found = { ...base, bin: digits.slice(0, whole ? 6 : 8), network: name, issuing_bank: row?.issuer ? title(row.issuer) : OWN[name] ?? null, issuing_country: row?.country ? place(row.country) : null, card_type: type };
   const who = [found.issuing_bank && `issued by ${found.issuing_bank}`, found.issuing_country && `in ${theCountry(found.issuing_country)}`].filter(Boolean).join(" ");
   const details = `${who ? ` It is listed as ${who}${type ? `, a ${type} card` : ""}${row?.level ? ` (${title(row.level)})` : ""}.` : network ? " The issuer list has no bank for this prefix." : ""}${row?.other ? ` A second list names ${title(row.other)}, so confirm the issuer with the network.` : ""}`;
   const wrong = claims(question, found);
-  const lead = wrong.length ? `No. ${wrong.join(". ")}.` : null;
+  const lead = wrong.length ? `No. ${wrong.join(". ")}.` : asksWho(question) && found.issuing_bank && name ? `${found.issuing_bank}${found.issuing_country ? ` in ${theCountry(found.issuing_country)}` : ""} issued it, on the ${name} network.` : null;
   if (whole) {
     const passes = luhn(digits);
     const fits = network ? network.lengths.includes(digits.length) : null;
@@ -87,7 +89,7 @@ async function iban(text, question) {
   const faults = [!length && `${country} is not a country that uses IBANs`, length && !lengthFits && `${theCountry(where)} uses ${length} characters and this has ${text.length}`, length && lengthFits && !checksum && `its check digits are ${text.slice(2, 4)} and should be ${right}`].filter(Boolean);
   const found = { ...base, network: "IBAN", issuing_bank: bank, issuing_country: where, valid };
   const wrong = claims(question, { ...found, network: null });
-  return { ...found, bic, answer: `${wrong.length ? `No. ${wrong.join(". ")}. ` : ""}${valid ? `${wrong.length ? "The" : "Yes, the"} IBAN ${text} is valid in form. It has the ${length} characters that ${theCountry(where)} uses, and its check digits are right.${bank ? ` The bank is ${bank}${bic ? ` (${bic})` : ""}.` : ""}` : `No, the IBAN ${text} is not valid: ${faults.join("; ")}.`} ${LIMIT}` };
+  return { ...found, bic, answer: `${owner(question, bank)}${wrong.length ? `No. ${wrong.join(". ")}. ` : ""}${valid ? `${wrong.length ? "The" : "Yes, the"} IBAN ${text} is valid in form. It has the ${length} characters that ${theCountry(where)} uses, and its check digits are right.${bank ? ` The bank is ${bank}${bic ? ` (${bic})` : ""}.` : ""}` : `No, the IBAN ${text} is not valid: ${faults.join("; ")}.`} ${LIMIT}` };
 }
 
 function routing(digits, question) {
@@ -97,15 +99,15 @@ function routing(digits, question) {
   const found = { ...base, network: "ABA routing number", issuing_bank: bank, issuing_country: "United States", valid };
   const wrong = claims(question, { ...found, network: null });
   const faults = [!checksum && `its last digit should be ${right} for the checksum to work`, !assigned && `no Federal Reserve district uses numbers that start with ${digits.slice(0, 2)}`].filter(Boolean);
-  return { ...found, answer: `${wrong.length ? `No. ${wrong.join(". ")}. ` : ""}${valid ? `${wrong.length ? "The" : "Yes, the"} US routing number ${digits} is valid in form: it passes the checksum${district ? ` and falls in the ${district} Federal Reserve district` : ""}.${bank ? ` It belongs to ${bank}.` : " I have no bank name for it, and the Federal Reserve's directory gives one."} Some banks use another number for wires.` : `No, ${digits} is not a valid US routing number: ${faults.join("; ")}.`} ${LIMIT}` };
+  return { ...found, answer: `${owner(question, bank)}${wrong.length ? `No. ${wrong.join(". ")}. ` : ""}${valid ? `${wrong.length || owner(question, bank) ? "The" : "Yes, the"} US routing number ${digits} is valid in form: it passes the checksum${district ? ` and falls in the ${district} Federal Reserve district` : ""}.${bank ? ` It belongs to ${bank}.` : " I have no bank name for it, and the Federal Reserve's directory gives one."} Some banks use another number for wires.` : `No, ${digits} is not a valid US routing number: ${faults.join("; ")}.`} ${LIMIT}` };
 }
 
-async function swift(code) {
+async function swift(code, question = "") {
   const country = place(code.slice(4, 6));
   const real = country !== code.slice(4, 6) && !/unknown/i.test(country);
   const { data } = real ? await fetchJson(`https://api.gleif.org/api/v1/lei-records?filter[bic]=${code.padEnd(11, "X")}&page[size]=1`, { hosts: ["api.gleif.org"], name: "GLEIF", timeoutMs: 6000, headers: { accept: "application/vnd.api+json" } }).catch(() => ({})) : {};
   const bank = data?.data?.[0]?.attributes?.entity?.legalName?.name ?? LETTERS[code.slice(0, 4)] ?? null;
-  return { ...base, network: "SWIFT", issuing_bank: bank, issuing_country: real ? country : null, valid: real, bic: code, answer: `${real ? `Yes, ${code} has the form of a SWIFT code (BIC): bank ${code.slice(0, 4)}, country ${country}, place ${code.slice(6, 8)}, ${code.length === 11 && !code.endsWith("XXX") ? `branch ${code.slice(8)}` : "head office"}.${bank ? ` It belongs to ${title(bank)}.` : " The public register of legal entities has no bank for it, so confirm it with the bank."}` : `No, ${code} is not a valid SWIFT code: ${code.slice(4, 6)} is not a country.`} ${LIMIT}` };
+  return { ...base, network: "SWIFT", issuing_bank: bank, issuing_country: real ? country : null, valid: real, bic: code, answer: `${owner(question, bank && title(bank))}${real ? `${owner(question, bank) ? "" : "Yes, "}${code} has the form of a SWIFT code (BIC): bank ${code.slice(0, 4)}, country ${country}, place ${code.slice(6, 8)}, ${code.length === 11 && !code.endsWith("XXX") ? `branch ${code.slice(8)}` : "head office"}.${bank ? ` It belongs to ${title(bank)}.` : " The public register of legal entities has no bank for it, so confirm it with the bank."}` : `No, ${code} is not a valid SWIFT code: ${code.slice(4, 6)} is not a country.`} ${LIMIT}` };
 }
 
 export async function checkPayment({ bin, question = "" }, files) {
@@ -130,16 +132,16 @@ export async function checkPayment({ bin, question = "" }, files) {
   const ifsc = upper.match(/\b([A-Z]{4})0([A-Z0-9]{6})\b/);
   if (ifsc && /\bifsc\b|\bindia\b/i.test(whole)) { const bank = LETTERS[ifsc[1]] ?? null; return { ...base, network: "IFSC", issuing_bank: bank, issuing_country: "India", valid: true, answer: `Yes, ${ifsc[0]} has the form of an Indian IFSC: bank ${ifsc[1]}${bank ? `, ${bank}` : ""}, a zero, and branch ${ifsc[2]}. ${LIMIT}` }; }
   const sort = whole.match(/\b(\d{2})-(\d{2})-(\d{2})\b/) ?? (/\bsort code\b/i.test(whole) ? whole.match(/\b(\d{2})[ -]?(\d{2})[ -]?(\d{2})\b/) : null);
-  if (sort && /\bsort\b|\buk\b|\bbritish\b/i.test(whole)) { const code = sort.slice(1).join(""); const bank = SORT.find(([start]) => code.startsWith(start))?.[1] ?? null; return { ...base, network: "UK sort code", issuing_bank: bank, issuing_country: "United Kingdom", valid: true, answer: `Yes, ${sort.slice(1).join("-")} has the form of a British sort code.${bank ? ` Codes in that range belong to ${bank}.` : ""} ${LIMIT}` }; }
+  if (sort && /\bsort\b|\buk\b|\bbritish\b/i.test(whole)) { const code = sort.slice(1).join(""); const bank = SORT.find(([start]) => code.startsWith(start))?.[1] ?? null; return { ...base, network: "UK sort code", issuing_bank: bank, issuing_country: "United Kingdom", valid: true, answer: `${owner(question, bank)}${owner(question, bank) ? "" : "Yes, "}${sort.slice(1).join("-")} has the form of a British sort code.${bank ? ` Codes in that range belong to ${bank}.` : ""} ${LIMIT}` }; }
   const transit = whole.match(/\b(\d{5})-(\d{3})\b/);
-  if (transit && /\bcanad\w*|\btransit\b|\binstitution\b/i.test(whole)) { const bank = CANADA[transit[2]] ?? null; return { ...base, network: "Canadian routing number", issuing_bank: bank, issuing_country: "Canada", valid: true, answer: `Yes, ${transit[0]} has the Canadian form: branch ${transit[1]} at institution ${transit[2]}${bank ? `, ${bank}` : ""}. For electronic payments it is written 0${transit[2]}${transit[1]}. ${LIMIT}` }; }
+  if (transit && /\bcanad\w*|\btransit\b|\binstitution\b/i.test(whole)) { const bank = CANADA[transit[2]] ?? null; return { ...base, network: "Canadian routing number", issuing_bank: bank, issuing_country: "Canada", valid: true, answer: `${owner(question, bank)}${owner(question, bank) ? "" : "Yes, "}${transit[0]} has the Canadian form: branch ${transit[1]} at institution ${transit[2]}${bank ? `, ${bank}` : ""}. For electronic payments it is written 0${transit[2]}${transit[1]}. ${LIMIT}` }; }
   const parts = [];
   if (cardLike) parts.push(await card(cardLike, nine ? "" : question || bin, files));
   if (nine && (!cardLike || /\brouting\b|\baba\b|\bach\b|\brtn\b/i.test(whole))) parts.push(routing(nine, cardLike ? "" : question || bin));
   if (parts.length === 2) return { ...parts[0], valid: parts[0].valid && parts[1].valid, routing_valid: parts[1].valid, routing_bank: parts[1].issuing_bank, answer: `${parts[0].answer} ${parts[1].answer.replace(LIMIT, "").trim()}` };
   if (parts.length) return parts[0];
   const bic = upper.match(/\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b/g)?.find((one) => /\b(?:swift|bic)\b/i.test(whole) ? !/^(?:SWIFTCOD|ROUTING|NUMBER)/.test(one) && place(one.slice(4, 6)) !== one.slice(4, 6) : bin.trim().toUpperCase() === one);
-  if (bic) return swift(bic);
+  if (bic) return swift(bic, question || bin);
   const ten = digits.find((one) => one.length === 10 || one.length === 11);
   if (ten) return { ...base, valid: null, answer: `${ten} has ${ten.length} digits, which is neither a card number nor a US routing number. It could be an account number, and those have no public check without the bank's name or code. Send the bank, the country, or the routing number, IBAN or card prefix that goes with it.` };
   const known = paymentAdvice(whole);
