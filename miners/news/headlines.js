@@ -4,7 +4,7 @@ import { DAY_MS } from "../../lib/dates.js";
 import { events, fromTable, hackerNews, TABLE } from "./feeds.js";
 
 const PERIOD = /\b(?:in|from|over|during|within|for|since)?\s*(?:the\s+)?(?:last|past|previous)\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?)\b|\b(?:today|yesterday|this (?:week|month|morning|year)|right now|now|currently|\d+ (?:hours?|days?|weeks?) ago|\d+\s?(?:h|d))\b['’]?s?/gi;
-const ASK = /\b(?:please|what(?:'s|’s| is| are)?|which|give me|show me|list|find|get|fetch|tell me|can you|do you have|is there|are there|any|the|a|some|all|latest|recent|newest|top|breaking|current|new|major|main|biggest|most important|news|headlines?|stories|story|articles?|updates?|happening|happened|going on|about|on|regarding|concerning|related to|covering|for|in|with|from|of|and their (?:urls?|links?|sources?)|with (?:urls?|links?)|\d{1,2}|three|five|ten)\b/gi;
+const ASK = /\b(?:please|what(?:'s|’s| is| are)?|which|give me|show me|list|find|get|fetch|tell me|can you|do you have|is there|are there|any|the|a|some|all|most (?:recent|important|read|notable)|latest|recent|newest|fresh(?:est)?|hottest|top|breaking|current|new|major|main|key|leading|biggest|news|headlines?|stories|story|articles?|updates?|happening|happened|going on|about|on|regarding|concerning|related to|covering|for|in|with|from|of|and their (?:urls?|links?|sources?)|with (?:urls?|links?)|\d{1,2}|three|five|ten)\b/gi;
 const COMMON = new Set("the a an of in on for to and or with by at from about news latest company industry sector stories story today happening".split(" "));
 
 // The subject inside a question such as "What are the latest headlines about Nvidia this week?"
@@ -14,7 +14,7 @@ export function topicIn(text) {
   if (quoted) return quoted;
   const plain = text.replace(/\b(?:since|between|before|after|from|in|on|during)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\b[\s\d,]*(?:(?:and|to|until)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|now|today)\w*\b[\s\d,]*)?/gi, " ").replace(PERIOD, " ").replace(/[?!.,;:]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
   const after = plain.match(/\b(?:about|regarding|concerning|related to|covering|on|for|of|in|from|with)\s+(?!(?:the\s+)?(?:news|headlines?|stories)\b)(.+)$/i)?.[1];
-  const wanted = (after && /\b(?:news|headlines?|stories|happening|latest|updates?|going on)\b/i.test(plain) ? after : plain.split(" ").length > 6 || /\b(?:news|headlines?|latest|stories)\b/i.test(plain) ? plain.replace(ASK, " ") : plain).replace(/^(?:the|a|an)\s+/i, "").replace(/\s+/g, " ").trim();
+  const wanted = (after && /\b(?:news|headlines?|stories|happening|latest|updates?|going on)\b/i.test(plain) ? after : plain.split(" ").length > 6 || /\b(?:news|headlines?|latest|stories)\b/i.test(plain) ? plain.replace(ASK, " ") : plain).replace(/^(?:the|a|an)\s+/i, "").replace(/\s+/g, " ").trim().replace(/(\S)\s+(?:round-?up|digest|briefing|bulletin|coverage)$/i, "$1");
   return /^(?:world|today|general|us|global|international)?$/i.test(wanted) ? "" : wanted.slice(0, 120);
 }
 
@@ -40,7 +40,9 @@ const alike = (one, two, limit) => {
   return shared / Math.max(1, Math.min(a.size, b.size)) > limit;
 };
 
-const stem = (word) => (word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
+// "space" is in spaces and spacecraft, but not in SpaceX.
+const holds = (other, word) => other.startsWith(word) && (word.length < 4 ? other === word : !/^[^adelnrsy]$/.test(other.slice(word.length)));
+const stem = (word) => (word.length > 6 ? word.replace(/(?:ies|ics?|es|s|y)$/, "") : word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
 
 export function rank(items, topic, { from, to }, newest = false, floor = 0) {
   const wanted = [...words(topic)].map(stem);
@@ -50,10 +52,10 @@ export function rank(items, topic, { from, to }, newest = false, floor = 0) {
   const whole = wanted.reduce((sum, word) => sum + weight(word), 0);
   const last = items.reduce((most, { at }) => Math.max(most, at), 0);
   const scored = items.filter(({ at }) => at >= from && at <= to).map((one) => {
-    const said = [...words(`${one.title} ${one.tags ?? ""}`)];
-    const match = wanted.length ? wanted.filter((word) => said.some((other) => (word.length < 4 ? other === word : other.startsWith(word)))).reduce((sum, word) => sum + weight(word), 0) / whole : 1;
+    const share = (said) => (wanted.length ? wanted.filter((word) => said.some((other) => holds(other, word))).reduce((sum, word) => sum + weight(word), 0) / whole : 1);
+    const match = share([...words(`${one.title} ${one.tags ?? ""}`)]);
     const early = wanted.length && one.title.toLowerCase().slice(0, 45).includes(wanted[0]) ? 1 : 0;
-    return { ...one, match, score: match * 12 + (newest ? 0 : Math.log2(1 + one.heat) * 1.6 + one.weight + early) - ((last - one.at) / DAY_MS) * (newest ? 20 : 0.7) };
+    return { ...one, match, score: match * 12 + share([...words(one.title)]) * 5 + (newest ? 0 : Math.log2(1 + one.heat) * 1.6 + one.weight + early) - ((last - one.at) / DAY_MS) * (newest ? 20 : 0.7) };
   });
   const kept = [];
   for (const one of scored.filter(({ match }) => match >= (floor || (wanted.length < 3 ? 0.9 : 0.5))).sort((a, b) => b.score - a.score)) {
@@ -86,6 +88,13 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
     items = [...items, ...good];
     found = rank(items, topic, { from: Math.min(span.from, window.from - DAY_MS / 2), to: window.to + DAY_MS / 2 }, newest);
     if (!found.length && early && more.every(({ status }) => status === "rejected")) throw more[0].reason ?? unavailable("The news sources did not answer. Try again shortly.");
+  }
+  // "Shipping and logistics" is two subjects, and few headlines name both.
+  const sides = topic.split(/\s*(?:,|&|\/|\band\b|\bor\b)\s*/i).filter((side) => words(side).size);
+  if (found.length < 3 && sides.length > 1 && sides.length < 5) {
+    const each = sides.map((side) => rank([...fromTable(table, [...words(side)].map(stem), span), ...items], side, span, newest));
+    const mixed = Array.from({ length: 10 }, (_, i) => each.map((list) => list[i])).flat().filter(Boolean);
+    for (const one of mixed) if (found.length < 10 && !found.some((other) => alike(one.title, other.title, 0.6))) found.push(one);
   }
   // Nothing holds the whole topic: show what comes closest on its name, or its rarest word, and say so.
   let closest = "";

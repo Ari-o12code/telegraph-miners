@@ -74,5 +74,15 @@ export function readEvents(text, at) {
 // Hacker News, for technology topics the outlets barely cover.
 export async function hackerNews(topic, { from, to }) {
   const { data } = await fetchJson(`https://hn.algolia.com/api/v1/search?${new URLSearchParams({ query: topic, tags: "story", hitsPerPage: "20", numericFilters: `created_at_i>${Math.floor(from / 1000)},created_at_i<${Math.ceil(to / 1000)},points>3` })}`, { hosts: ["hn.algolia.com"], name: "Hacker News", timeoutMs: 6000, cf: edgeCache(900) });
-  return (data?.hits ?? []).filter(({ title, url }) => title && /^https?:/.test(url ?? "")).map(({ title, url, created_at_i: made, points }) => ({ title: title.replace(/\s*[\u2013-\u2015]\s*/g, ", ").slice(0, 200), source: new URL(url).hostname.replace(/^www\./, ""), weight: 1, heat: Math.min(10, Math.floor(points / 40)), at: made * 1000, url: url.slice(0, 600), feed: "Hacker News" }));
+  return readHits(data);
+}
+
+// Every Hacker News story on a topic between two dates, newest first, with how many there are in all.
+export async function hackerNewsArchive(topic, { from, to }) {
+  const { data } = await fetchJson(`https://hn.algolia.com/api/v1/search_by_date?${new URLSearchParams({ query: topic, tags: "story", hitsPerPage: "100", numericFilters: `created_at_i>=${Math.floor(from / 1000)},created_at_i<=${Math.floor(to / 1000)}` })}`, { hosts: ["hn.algolia.com"], name: "Hacker News", timeoutMs: 8000, cf: edgeCache(3600) });
+  return { total: Number(data?.nbHits) || 0, items: readHits(data) };
+}
+
+function readHits(data) {
+  return (data?.hits ?? []).filter(({ title }) => title).map((hit) => ({ ...hit, url: /^https?:/.test(hit.url ?? "") ? hit.url : `https://news.ycombinator.com/item?id=${hit.objectID}` })).map(({ title, url, created_at_i: made, points }) => ({ title: title.replace(/\s*[\u2013-\u2015]\s*/g, ", ").slice(0, 200), source: new URL(url).hostname.replace(/^www\./, ""), weight: 1, heat: Math.min(10, Math.floor((points ?? 0) / 40)), at: made * 1000, url: url.slice(0, 600), feed: "Hacker News" }));
 }
