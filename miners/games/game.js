@@ -5,6 +5,7 @@ import { factsBox, gamesBetween, has, pagesOn, plain, readMarket, searchEvents }
 // In these leagues the second team named is the one at home.
 const AWAY_FIRST = /^(?:nba|nfl|nhl|mlb|cfb|cbb|cwbb|wnba|ncaab|ncaaf|mls_us)$/;
 const LEAGUES = { nba: "NBA", nfl: "NFL", nhl: "NHL", mlb: "MLB", wnba: "WNBA", cfb: "college football", cbb: "college basketball", cwbb: "women's college basketball", epl: "Premier League", lal: "La Liga", bun: "Bundesliga", sea: "Serie A", fl1: "Ligue 1", ucl: "Champions League", uel: "Europa League", mls: "MLS", efa: "FA Cup", acn: "Africa Cup of Nations", fifwc: "World Cup" };
+const MLB = /\b(?:mlb|baseball|dodgers|yankees|mets|red sox|white sox|cubs|braves|phillies|padres|blue jays|orioles|astros|mariners|tigers|guardians|royals|twins|brewers|reds|pirates|nationals|marlins|diamondbacks|rockies|athletics|angels|rays)\b/i;
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 export const longDay = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
 export const EXTRA = /more markets|exact margin|exact score|total corners|halftime|player props|first half|spread|anytime|announcers|parlay|series|dailies|to advance|o\/u|\bprops\b/i;
@@ -35,10 +36,13 @@ export function teamsIn(...texts) {
 const CLUB = /\b(?:FC|CF|AFC|SC|AC|Club|CD|SSC|AS|RC|WFC|LFC|United States|National)\b/g;
 export const short = (name) => { const bare = name.replace(CLUB, " ").replace(/\s+/g, " ").trim() || name; const two = bare.match(/\b(?:Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Golden Knights|Blue Jackets|Red Wings)$/i); return two ? two[0] : bare; };
 const tail = (name) => short(name).split(" ").at(-1);
+// Teams that go by a nickname in the records, found from the city alone.
+const CITY = { washington: ["commanders", "wizards"], dallas: ["cowboys", "mavericks"], philadelphia: ["eagles", "76ers"], "green bay": ["packers"], "kansas city": ["chiefs"], chicago: ["bears", "bulls"], detroit: ["lions", "pistons"], minnesota: ["vikings", "timberwolves"], "tampa bay": ["buccaneers"], "new orleans": ["saints", "pelicans"], atlanta: ["falcons", "hawks"], carolina: ["panthers"], charlotte: ["hornets"], arizona: ["cardinals"], phoenix: ["suns"], seattle: ["seahawks"], "san francisco": ["49ers"], "golden state": ["warriors"], denver: ["broncos", "nuggets"], "las vegas": ["raiders"], buffalo: ["bills"], miami: ["dolphins", "heat"], "new england": ["patriots"], boston: ["celtics"], pittsburgh: ["steelers"], baltimore: ["ravens"], cleveland: ["browns", "cavaliers"], cincinnati: ["bengals"], houston: ["texans", "rockets"], indianapolis: ["colts"], indiana: ["pacers"], jacksonville: ["jaguars"], tennessee: ["titans"], milwaukee: ["bucks"], toronto: ["raptors"], brooklyn: ["nets"], orlando: ["magic"], memphis: ["grizzlies"], "san antonio": ["spurs"], "oklahoma city": ["thunder"], utah: ["jazz"], portland: ["trail blazers"], sacramento: ["kings"] };
+const nicknames = (name) => CITY[plain(name)] ?? [];
 // A team fits by its whole name, or by the nickname at the end of it.
 const ALIAS = { munich: "munchen", psg: "paris saint-germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", wolves: "wolverhampton", "inter milan": "internazionale", inter: "internazionale", usa: "united states", "tottenham": "tottenham hotspur", "spurs fc": "tottenham hotspur", "sporting lisbon": "sporting cp", "ny": "new york" };
 const aliased = (name) => plain(name).replace(/\b(?:man utd|man united|man city|inter milan|sporting lisbon|munich|psg|wolves|inter|usa)\b/g, (one) => plain(ALIAS[one]));
-export const fits = (title, name) => has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|women)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
+export const fits = (title, name) => nicknames(name).some((one) => has(title, one)) || has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|women)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
 export const sides = (title) => title.replace(/^[^:]{2,40}:\s*/, "").replace(/^[^–]{3,40}\s–\s/, "").replace(/\?\s*$/, "").replace(/\s*-\s*[^-]*$/, (part) => (EXTRA.test(part) ? "" : part)).split(/\s+vs\.?\s+/i).map((one) => one.trim());
 
 function told(game, { teams, question, note = "" }) {
@@ -103,11 +107,14 @@ async function named(text, question, teams) {
   const year = text.match(/\b(?:19|20)\d{2}\b/)?.[0];
   const words = text.replace(/\b(?:who|won|win|what|was|is|the|final score|score|result|of|in|did|beat|winner|game|match|and|by|how|many|points|goals|verify|confirm|that|date|home|away|team|teams|were|on|to|at)\b/gi, " ").replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\s+/g, " ").trim();
   const pages = await pagesOn(/super bowl/i.test(text) ? words : `${words} ${/final/i.test(words) ? "" : "final"}`, 4);
+  // Club names pull in club pages, so the final is also looked up without them.
+  const less = teams ? words.split(" ").filter((word) => !teams.some((one) => has(one, word)) && !/^(?:vs?|versus|\d+[-–]\d+)$/i.test(word)).join(" ") : "";
+  if (less) pages.unshift(...await pagesOn(`${less} final`, 3).catch(() => []));
   const bowl = text.match(/\bsuper bowl\s+([LXVI]+|\d{1,2})\b/i)?.[1];
   if (bowl) pages.unshift({ title: `Super Bowl ${/^\d+$/.test(bowl) ? roman(Number(bowl)) : bowl.toUpperCase()}`, text: "", item: null });
   else if (year && /\bsuper bowl\b/i.test(text)) pages.unshift({ title: `Super Bowl ${roman(Number(year) - (/\bseason\b/i.test(text) ? 1965 : 1966))}`, text: "", item: null });
   // Every word that names the final has to be on the page's title or in its opening.
-  const needed = words.split(" ").filter((word) => word.length > 2 && !teams?.some((one) => has(one, word) || has(word, one)) && !/^(?:correct|right|true|false|check|claim|please|long|after|went|between|against|date|played|lost|lose)$/i.test(word) && !/^\d+$/.test(word) && !/^(?:final|finals|penalt\w*|decided|extra|time|between|points?|scored?)$/i.test(word));
+  const needed = words.split(" ").filter((word) => word.length > 2 && !teams?.some((one) => has(one, word) || has(word, one)) && !/^\d+[-–]\d+$/.test(word) && !/^(?:correct|right|true|false|check|claim|please|long|after|went|between|against|date|played|lost|lose)$/i.test(word) && !/^\d+$/.test(word) && !/^(?:final|finals|penalt\w*|decided|extra|time|between|points?|scored?)$/i.test(word));
   const whole = ({ title, text: opening }) => needed.every((word) => has(title, word)) || (needed.length > 0 && needed.every((word) => has(`${title} ${opening.slice(0, 500)}`, word)) && needed.filter((word) => has(title, word)).length * 2 >= needed.length);
   if (/\beuro\b/i.test(text) && year) pages.unshift({ title: `UEFA Euro ${year} final`, text: "", item: null });
   const good = pages.filter(({ title, text: opening }) => FINAL.test(title) && (/super bowl|uefa euro/i.test(title) || whole({ title, text: opening })) && (!year || title.includes(year) || /super bowl/i.test(title)) && !/halftime|statistics|list of|broadcast|squad/i.test(title));
@@ -148,10 +155,12 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
 
   let games = [];
   if (teams) {
-    const queries = [...new Set([...(teams.some((one) => aliased(short(one)) !== plain(short(one))) ? [`${aliased(short(teams[0]))} vs. ${aliased(short(teams[1]))}`] : []), `${short(teams[0])} ${short(teams[1])}`, `${short(teams[0])} vs. ${short(teams[1])}`, `${tail(teams[0])} vs. ${tail(teams[1])}`])];
+    // A city alone is looked up by the nicknames of its teams.
+    const [ways, others] = teams.map((one) => (nicknames(one).length ? nicknames(one) : [tail(one)]));
+    const queries = [...new Set([...(teams.some((one) => nicknames(one).length) ? ways.flatMap((one) => others.map((two) => `${one} vs. ${two}`)).slice(0, 4) : []), ...(teams.some((one) => aliased(short(one)) !== plain(short(one))) ? [`${aliased(short(teams[0]))} vs. ${aliased(short(teams[1]))}`] : []), `${short(teams[0])} ${short(teams[1])}`, `${short(teams[0])} vs. ${short(teams[1])}`, `${tail(teams[0])} vs. ${tail(teams[1])}`])];
     const found = (await Promise.all(queries.map((words) => searchEvents(words, 20).catch(() => [])))).flat();
     const seen = new Set();
-    games = found.filter(({ title, slug }) => { if (seen.has(slug) || EXTRA.test(title) || !/\bvs\.?\s/i.test(title) || !teams.every((one) => fits(title, one))) return false; seen.add(slug); return true; }).map((event) => ({ ...event, date: event.slug.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? event.ends }));
+    games = found.filter(({ title, slug }) => { if (seen.has(slug) || EXTRA.test(title) || /summer league/i.test(title) || !/\bvs\.?\s/i.test(title) || !teams.every((one) => fits(title, one))) return false; seen.add(slug); return true; }).map((event) => ({ ...event, date: event.slug.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? event.ends }));
   }
   // Women's sides, youth sides and the clubs' basketball teams count only when asked for.
   const women = /\bwom[ae]n|\bfemenino\b|\bwsl\b|\(w\)/i.test(text);
@@ -164,12 +173,10 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
   // "Game 5" of a finals series: the latest run of meetings, counted from the first.
   const nth = Number(text.match(/\bgame (\d)\b/i)?.[1] ?? 0);
   if (nth && year && !day && teams) {
-    const run = games.filter(({ closed, date, title }) => closed && date.startsWith(year) && /vs/.test(title)).sort((a, b) => a.date.localeCompare(b.date));
-    let span = run.filter(({ date }) => (/world series/i.test(text) ? date.slice(5, 7) >= "10" : date.slice(5, 7) >= "04" && date.slice(5, 7) <= "07") && !/world series champion/i.test(date));
-    if (!span.length) span = (await gamesBetween(...(/world series/i.test(text) ? [`${year}-10-20`, `${year}-11-05`] : [`${year}-06-01`, `${year}-06-28`]), ...(/nba/i.test(text) ? ["745"] : [])).catch(() => [])).filter(({ title }) => teams.every((one) => fits(title, one))).map((one) => ({ ...one, markets: [{ slug: one.slug }] })).sort((a, b) => a.date.localeCompare(b.date));
-    const last = span.at(-1);
-    const series = last ? span.filter(({ date }) => Date.parse(last.date) - Date.parse(date) <= 20 * 86_400_000) : [];
-    if (series[nth - 1]) games = [series[nth - 1]];
+    const [from, to, tag] = /world series/i.test(text) ? ["10-20", "11-05", "100381"] : /stanley/i.test(text) ? ["05-30", "06-30", "899"] : ["05-31", "06-28", "745"];
+    const series = (await gamesBetween(`${year}-${from}`, `${year}-${to}`, tag).catch(() => [])).filter(({ title, score }) => score && teams.every((one) => fits(title, one))).sort((x, y) => x.date.localeCompare(y.date));
+    if (series.length && nth > series.length) return { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: null, sources: ["Polymarket public results"], answer: `There was no Game ${nth}. That series between ${teams.join(" and ")} ended after ${series.length} games, the last on ${longDay(series.at(-1).date)}.` };
+    if (series[nth - 1]) games = [{ ...series[nth - 1], markets: [{ slug: series[nth - 1].slug }] }];
   }
   const wide = day ? pickDay(games, day) : month ? games.filter(({ date }) => date >= month[0] && date <= month[1]) : year ? games.filter(({ date }) => date.startsWith(year)) : games;
   let chosen = [...wide].sort((a, b) => (day ? 0 : b.date.localeCompare(a.date))).find(({ closed }) => closed) ?? null;
@@ -178,10 +185,18 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
 
   // One team and a day: look through that day's games.
   if (!market && day && day <= today) {
-    const all = await gamesBetween(addDays(day, -1), addDays(day, 1)).catch(() => []);
+    // Baseball games close days late and fall outside a busy day's list, so they are asked for by themselves.
+    const mlb = MLB.test(text);
+    const all = await gamesBetween(addDays(day, -1), addDays(day, mlb ? 9 : 1), mlb ? "100381" : undefined).catch(() => []);
     const wanted = teams ?? [...new Set(all.flatMap(({ title }) => sides(title)))].filter((name) => fits(text, name)).slice(0, 1);
     const that = wanted.length ? pickDay(all.filter(({ title }) => wanted.every((one) => fits(title, one))), day) : [];
     market = that[0] ?? null;
+    if (!market && !teams) {
+      const name = game.replace(/\b\d{4}-\d\d-\d\d\b/, "").trim() || question;
+      const near = (await gamesBetween(addDays(day, -6), addDays(day, 6)).catch(() => [])).filter(({ title }) => !EXTRA.test(title) && sides(title).length === 2 && sides(title).some((one) => fits(name, one) || fits(one, name))).sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(day)) - Math.abs(Date.parse(b.date) - Date.parse(day)))[0];
+      const other = near && fromMarket(near);
+      if (other?.score) return { ...told(other, { teams: null, question: "" }), sources: ["Polymarket public results"], answer: `${/^\W*(?:did|was|is|has)\b/i.test(question) ? "No. " : ""}I have no ${name.replace(/^the /i, "")} game on ${longDay(day)}. The nearest one: ${told(other, { teams: null, question: "" }).answer}` };
+    }
   }
   const result = market && fromMarket(market);
   if (result?.score && result.closed) {
@@ -199,7 +214,7 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
 
   const pages = final?.page ? [final.page] : await pagesOn(text.replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\b(?:who|won|what|was|is|the|final|score|result|of|did|beat|verify|confirm)\b/gi, " ").replace(/\s+/g, " ").trim(), 3).catch(() => []);
   const page = /\b(?:last|latest|most recent)\b/i.test(text) ? null : pages.find(({ title, text: said }) => /\d{4}|\bfinals?\b|super bowl|\bmatch\b|\bgame\b/i.test(title) && !/relations|rivalry|season$/i.test(title) && (!year || `${title} ${said}`.includes(year)) && (!teams || teams.every((one) => fits(`${title} ${said}`, one))));
-  const line = page?.text.split(/(?<=[a-z\d)][.!?])\s+(?=[A-Z])/).filter((one) => /\b(?:won|beat|defeat\w*|victory|champions?|winners?|\d+\s?[–-]\s?\d+)\b/i.test(one)).slice(0, 2).join(" ");
+  const line = page?.text.split(/(?<=[a-z\d)][.!?])\s+(?=[A-Z])/).filter((one) => !teams || (one.length < 320 && teams.every((name) => fits(one, name)))).filter((one) => /\b(?:won|beat|defeat\w*|victory|champions?|winners?|\d+\s?[–-]\s?\d+)\b/i.test(one)).slice(0, 2).join(" ");
   if (line) return { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: day, sources: ["Wikipedia"], answer: `${line} That is from the page on ${page.title}.` };
   throw notFound(`I couldn't find a finished game for ${(teams ? teams.join(" and ") : game || question).slice(0, 80)}${day ? ` on ${longDay(day)}` : ""}. Check the teams and the date.`);
 }

@@ -41,8 +41,26 @@ function inTier(rows, seconds) {
   return over ?? under ?? null;
 }
 
+// "Changes allowed up to 24 hours before departure", held against the hours that are left.
+function deadline(text, asked) {
+  const rule = text.match(/\b(chang\w*|cancel\w*|refund\w*)\b[^.;\n]{0,60}?\b(?:up to|until|at least|no later than|more than)\s+([^.;,\n]{2,24}?)\s+(?:before|prior)/i);
+  const edge = rule && lengths(rule[2])[0];
+  if (!edge || tiers(text)) return null;
+  const own = lengths(text.replace(rule[0], " ")).filter(({ seconds }) => seconds !== edge.seconds).at(-1);
+  if (!own || !/\b(?:can|allowed|possible|too late|still|may|will|is it|permitted)\b/i.test(asked)) return null;
+  const late = own.seconds < edge.seconds;
+  const what = /^chang/i.test(rule[1]) ? "change" : "cancel";
+  const fee = near(text, what === "change" ? CHANGES : CANCELS);
+  return { refundable: null, change_fee: what === "change" ? fee?.value ?? null : null, rules: [rule[0].trim()], answer: late ? `No, it's too late. The rules allow you to ${what} up to ${rule[2].trim()} before departure, and less than that is left.` : `Yes. The rules allow you to ${what} up to ${rule[2].trim()} before departure${fee ? `, for ${show(fee)}` : ""}.` };
+}
+
 // The rules written out in the request, applied to what is asked.
-export function fromTerms(text, asked) {
+export function fromTerms(full, asked) {
+  // "Minimum $90" bounds a fee and is not a price of its own.
+  const least = full.match(new RegExp(`\\b(?:min(?:imum)?(?: (?:fee|charge))?(?: of)?|at least|not less than)\\s+${CASH}`, "i"));
+  const text = least ? full.replace(least[0], " ") : full;
+  const cut = deadline(text, asked);
+  if (cut) return cut;
   const body = asked && text.includes(asked) && text.length > asked.length + 20 ? text.replace(asked, " ") : text;
   const cancelBody = body.replace(/\bno[- ]?shows?\b[^.;\n]*/gi, " ");
   const shut = /\bnon-?refundable\b|\bno refunds?\b|\bnot refundable\b|\brefunds? (?:are |is )?not (?:permitted|allowed)|\bNONREF\b/i.test(cancelBody);
@@ -51,8 +69,8 @@ export function fromTerms(text, asked) {
   const freely = /\bfree changes?\b|\bno change fees?\b|\bchanges? (?:are |is )?free\b|\bchanges? (?:permitted |allowed )?(?:without|at no) (?:charge|fee|cost)/i.test(body);
   const changing = near(body, CHANGES);
   const cancelling = near(body, CANCELS);
-  const share = body.match(new RegExp(`(?:${CANCELS})[^.;\\n]{0,50}?(\\d{1,3})\\s?%|(\\d{1,3})\\s?%[^.;\\n]{0,40}?(?:${CANCELS})`, "i"));
-  const percent = share ? Number(share[1] ?? share[2]) : null;
+  const shared = body.match(new RegExp(`(?:${CANCELS})[^.;\\n]{0,50}?(\\d{1,3})\\s?%|(\\d{1,3})\\s?%[^.;\\n]{0,40}?(?:${CANCELS})`, "i"));
+  const percent = shared ? Number(shared[1] ?? shared[2]) : null;
   const facts = [shut, open, barred, freely, changing, cancelling, percent !== null].filter(Boolean).length;
   const rows = tiers(body);
   // "Before departure EUR 80, after departure EUR 150."
@@ -65,7 +83,7 @@ export function fromTerms(text, asked) {
   const paid = near(text, "paid|cost|price|worth|bought (?:it |the ticket )?for|ticket (?:is|was|of|for)|fare (?:is|was|of)", 25);
   const extra = near(text, "new (?:fare|flight|ticket)[^.?]{0,20}|fare difference|difference|more expensive|costs? more|higher|went up|goes up|rose(?: by)?", 30);
   // One stray fact beside an airline's name is a claim to check, and not a set of terms.
-  if (!rows && ((facts < 2 && !(changing && extra)) || !/\b(?:fare|ticket|rule|policy|terms|condition|penalt\w*|fee|says?|states?|ticket|allows?|permits?)\b/i.test(body))) return null;
+  if (!rows && ((facts < 2 && !(changing && extra) && !(paid && (percent !== null || cancelling))) || !/\b(?:fare|ticket|rule|policy|terms|condition|penalt\w*|fee|says?|states?|ticket|allows?|permits?)\b/i.test(body))) return null;
 
   const wantsChange = new RegExp(CHANGES, "i").test(asked) && !new RegExp(CANCELS, "i").test(asked.slice(0, Math.max(0, asked.search(new RegExp(CHANGES, "i")))));
   const base = { refundable: shut ? false : open || percent !== null || (cancelling !== null && !shut) ? true : null, change_fee: barred ? null : freely ? 0 : changing?.value ?? null, rules: body.split(/[.;\n]/).map((part) => part.trim()).filter((part) => part.length > 8).slice(0, 6) };
@@ -92,7 +110,10 @@ export function fromTerms(text, asked) {
       const total = extra ? { value: changing.value + extra.value, sign: changing.sign } : null; return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}${total ? `The change costs ${show(total)}: the ${show(changing)} change fee plus ${show(extra)} difference in fare.` : `Changing it costs ${show(changing)}, plus any difference in fare.`}${shut ? " The fare is non-refundable, so cancelling gives nothing back unless the airline cancels." : ""}` }; }
   }
   if (paid && (cancelling || percent !== null) && !shut) {
-    const taken = percent !== null ? (paid.value * percent) / 100 : cancelling.value;
+    const share = percent !== null ? (paid.value * percent) / 100 : cancelling.value;
+    const floor = least ? cash(least).value : 0;
+    const taken = Math.max(share, floor);
+    if (/\b(?:pay|cost|charge\w*|fee)\b[^?]*\?/i.test(asked) && !/\bback\b|\brefund/i.test(asked) && !/refund\w*[^.;]{0,12}\d+\s?%/i.test(body)) return { ...base, answer: `Cancelling costs ${show({ value: taken, sign: paid.sign })}${percent !== null ? `: ${percent}% of ${show(paid)} is ${show({ value: share, sign: paid.sign })}${floor > share ? `, which is under the ${show({ value: floor, sign: paid.sign })} minimum` : ""}` : ""}. You would get ${show({ value: paid.value - taken, sign: paid.sign })} back.` };
     const gives = percent !== null && /refund\w*[^.;]{0,12}\d+\s?%|\d+\s?%[^.;]{0,12}(?:refund|back)/i.test(body) && !/fee|penalt|charge|deduct|less|minus/i.test(body.match(/[^.;]*%[^.;]*/)?.[0] ?? "");
     const back = gives ? taken : Math.max(0, paid.value - taken);
     return { ...base, answer: `You would get ${show({ value: back, sign: paid.sign })} back: ${show(paid)}${gives ? ` at ${percent}%` : ` less ${percent !== null ? `${percent}%, which is ${show({ value: taken, sign: paid.sign })}` : `the ${show(cancelling)} cancellation fee`}`}.` };

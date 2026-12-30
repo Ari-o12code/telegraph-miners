@@ -12,7 +12,13 @@ const teamIn = (text) => text.replace(/\?/g, "").match(/\b(?:the |did |do |are |
 const placed = (game) => (game.home || game.neutral || !game.league ? game : { ...game, home: /^(?:NBA|NFL|NHL|MLB|WNBA|college|women)/.test(game.league) ? game.names[1] : game.names[0] });
 const scheduled = (found) => { const game = placed(found); return { status: "scheduled", home_team: game.home, away_team: game.home === game.names[0] ? game.names[1] : game.home ? game.names[0] : null, home_score: null, away_score: null, date: game.date, answer: `${game.names[0]} against ${game.names[1]} hasn't started. It is set for ${longDay(game.date)}${clock(game.start)}${game.league ? `, ${game.league}` : ""}.` }; };
 
-export async function scoreNow({ game = "", question = "" }, env, now = new Date()) {
+export async function scoreNow(input, env, now = new Date()) {
+  const out = await find(input, env, now);
+  const asks = /^\W*(?:is|are)\b[^?]*\b(?:playing|on|live)\b/i.test(input.question ?? "") && /\b(?:now|live|currently|at the moment)\b/i.test(input.question);
+  return asks && out.status !== "in progress" ? { ...out, answer: `No, not right now. ${out.answer.replace(/^(?:Yes|No)\. /, "")}` } : out;
+}
+
+async function find({ game = "", question = "" }, env, now) {
   const text = [question, game && !question.includes(game) ? game : ""].filter(Boolean).join("\n");
   if (!/\p{L}{2}/u.test(text)) throw badInput("Name the teams or the fixture, such as Lakers vs Celtics.");
   const today = now.toISOString().slice(0, 10);
@@ -43,7 +49,8 @@ export async function scoreNow({ game = "", question = "" }, env, now = new Date
     }
   }
   const coming = open.map(fromMarket).filter((one) => one && one.date >= today && (!day || Math.abs(Date.parse(one.date) - Date.parse(day)) <= 86_400_000));
-  if (coming[0] && (NEXT.test(text) || (day && day > today))) return scheduled(coming[0]);
+  const past = /\b(?:last|latest|most recent|previous)\b/i.test(text);
+  if (coming[0] && ((NEXT.test(text) && !past) || (day && day > today))) return scheduled(coming[0]);
 
   // Later today: the fixture first, and their last meeting after it.
   if (teams && coming[0]?.date === today && !day) {
