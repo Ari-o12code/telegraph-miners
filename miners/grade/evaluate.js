@@ -19,7 +19,7 @@ export async function evaluate({ task, output = "", question = "" }, ai) {
     const why = tidy(reason, 600);
     if (score === null || !(mark >= 0 && mark <= 10) || !why) return null;
     return { score: Math.round(mark * 10) / 10, strengths: phrases(strengths, 5, 200), errors: phrases(errors, 5, 200), why };
-  }, { model: MODEL_SMALL, maxTokens: 2400 });
+  }, { model: MODEL_SMALL, maxTokens: 2400, effort: "medium" });
   if (found.general) return explained(found);
   const rating = ratingOf(found.score);
   const list = (label, items) => (items.length ? ` ${label}: ${items.join("; ")}.` : "");
