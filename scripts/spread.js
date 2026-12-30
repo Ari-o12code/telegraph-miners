@@ -556,6 +556,8 @@ export const FRESH = [
     ["papers", "papers", { query: "RETRACTED: Hydroxychloroquine or chloroquine with or without a macrolide for treatment of COVID-19: a multinational registry analysis", question: "Can it be cited in a review?" }, /^This paper was retracted on 2020-06.*The Lancet/],
     ["reserves", "reserve", { asset: "Ethereum USDT (0xdAC17F958D2ee523a2206206994597C13D831ec7)", question: "Check its on-chain backing and whether it holds its peg." }, /^USDT is (?:holding|off) its dollar peg: it trades at \$[\d.]+.*Treasury bills/],
     ["reserves", "reserve", { asset: "PYUSD", question: "Is PYUSD fully backed right now?" }, /^PYUSD is .*Paxos/],
+    ["validator", "validator", { validator_index: "61234" }, /^\d+ gwei\..*(?:no longer attests|full balance)/],
+    ["validator", "validator", { validator_index: "1850000", question: "Verify the performance and status of validator 1850000." }, /Its status is .*(?:no longer attests|full balance)/],
     ["reserves", "reserve", { asset: "GHO" }, /^GHO is .*Aave/],
     ["reserves", "reserve", { asset: "DAI", question: "Has DAI lost its peg?" }, /^DAI is .*vaults/],
     ["news", "headlines", { topic: "NASA Curiosity rover longest operating record", question: "What did NASA report about Curiosity's record? Include the number of Martian days." }, /5,112/],

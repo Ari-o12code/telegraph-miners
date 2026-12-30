@@ -86,8 +86,13 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
   // The table is a few hours old at most, so a short period is counted back from its newest row.
   const span = { from: Math.min(window.from, madeAt - Math.min(window.to - window.from, DAY_MS)), to: window.to };
   const newest = /\b(?:latest|newest|most recent)\b/i.test(text) && window.to - window.from <= DAY_MS;
+  // NASA lists all of its own news, with the first lines of each story.
+  const subject = topic.replace(/^NASA(?:['\u2019]s)?\s+/i, "");
+  const agency = /\bNASA\b/i.test(text) && !/^NASA$/i.test(topic) ? await nasa(subject).catch(() => []) : [];
+  const own = rank(agency.filter(({ at }) => at >= window.from - DAY_MS && at <= window.to), subject, { from: 0, to: now }, false, 0.6);
   let items = fromTable(table, keys, span);
   let found = rank(items, topic, span, newest);
+  const ownFirst = (list) => (own.length ? [...own.slice(0, 2), ...list.filter(({ title }) => !own.some((one) => alike(one.title, title, 0.6)))].slice(0, 10) : list);
   const early = window.from < oldest - DAY_MS;
   if (found.length < 3 || early) {
     const more = await Promise.allSettled([...(early || !topic ? daysOf(early ? { from: window.from, to: Math.min(window.to, oldest) } : window, 12).map(events) : []), ...(topic ? [hackerNews(topic, window)] : [])]);
@@ -105,13 +110,13 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
   }
   // No period was asked for and the week has nothing that names the subject: look at all years.
   let past = false;
-  if (topic && window.label === "the last 7 days" && !/\b(?:7 days|week|latest|newest|today|now)\b/i.test(text) && !(found[0]?.match >= 0.75)) {
+  if (topic && window.label === "the last 7 days" && !/\b(?:7 days|week|latest|newest|today|now)\b/i.test(text) && !own.length && !(found[0]?.match >= 0.75)) {
     const years = { from: 0, to: now };
-    const subject = topic.replace(/^NASA(?:['\u2019]s)?\s+/i, "");
-    const older = await Promise.allSettled([hackerNews(subject, years, 1), ...(/\bNASA\b/i.test(text) ? [nasa(subject)] : [])]);
-    const best = rank(older.flatMap(({ value }) => value ?? []), subject, years, false, 0.6);
+    const older = await hackerNews(subject, years, 1).catch(() => []);
+    const best = rank([...agency, ...older], subject, years, false, 0.6);
     if (best.length && best[0].match > (found[0]?.match ?? 0) + 0.2) { found = [...best, ...found].slice(0, 10); past = true; }
   }
+  found = ownFirst(found);
   // Nothing holds the whole topic: show what comes closest on its name, or its rarest word, and say so.
   let closest = "";
   if (!found.length && keys.length > 1) {

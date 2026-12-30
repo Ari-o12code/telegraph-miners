@@ -61,7 +61,7 @@ export async function sortHeadline(topic, question, ai) {
 }
 
 const TELLING = `You answer a question about the news.
-- The notes are real headlines with their outlet and date. For anything recent, state only what the notes say, and name the outlet. Never invent an event, a figure, a quote or a date.
+- The notes are real headlines with their outlet and date, and sometimes the first lines of the story. A figure in the story itself beats one worked out or read elsewhere. For anything recent, state only what the notes say, and name the outlet. Never invent an event, a figure, a quote or a date.
 - If the notes don't hold what was asked, say so in one sentence, then give the nearest that they do hold.
 - If the question is about how news should be gathered, checked, labelled or presented, answer it from sound editorial practice: name the step or principle, say why it applies here and what should have happened.
 - The first sentence is the answer itself. Then two to four sentences that support it. Answer every part of the question.
