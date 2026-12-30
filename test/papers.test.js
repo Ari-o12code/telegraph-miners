@@ -25,6 +25,8 @@ test("puts an exact title first and drops notices and copies", () => {
     { title: "Attention Is All You Need", doi: "10.48550/arXiv.1706.03762", cited: 0, score: 0, from: "arXiv" }, { title: "Correction to: Attention is all you need", doi: "10.1000/c", cited: 0, score: 11, from: "Crossref" }, { title: "Attention is not a DOI", doi: "nope", cited: 0, score: 11, from: "Crossref" },
   ];
   assert.deepEqual(rank("attention is all you need", items).map(({ doi }) => doi), ["10.48550/arXiv.1706.03762", "10.1000/a"]);
+  const named = [{ title: "Better methods for stochastic optimization", doi: "10.1000/d", cited: 90, score: 10, from: "Crossref" }, { title: "Adam: A Method for Stochastic Optimization", doi: "10.48550/arXiv.1412.6980", cited: 0, score: 1, from: "arXiv" }];
+  assert.equal(rank("a method for stochastic optimization", named)[0].doi, "10.48550/arXiv.1412.6980");
 });
 
 test("answers with titles and DOIs in the same order", async () => {

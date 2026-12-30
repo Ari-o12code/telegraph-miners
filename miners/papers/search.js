@@ -120,7 +120,8 @@ export function rank(topic, items, query = topic) {
   return items.filter(({ title, doi }) => title.length > 8 && !/^10\.\d/.test(title) && /^10\.\d{4,9}\/\S{1,150}$/.test(doi) && !/^(?:correction|erratum|corrigendum|retract|review for|author response|decision letter)/i.test(title)).map((item, place) => {
     const words = new Set(wordsOf(item.title));
     const covers = wanted.filter((word) => words.has(word)).length / wanted.length;
-    const same = exact.includes(plain(item.title));
+    // "LoRA: Low-Rank Adaptation of ..." is often asked for without its short name.
+    const same = [item.title, item.title.replace(/^[^:]{1,30}:\s+(?=\S+ \S+ \S+)/, "")].some((title) => exact.includes(plain(title)));
     // Copies of a famous title turn up under other DOIs. The arXiv one is the authors' own.
     return { ...item, covers, same, rank: covers * 10 + Math.log10(1 + item.cited) * 1.2 + (item.score / top) * 2 + (item.from === "arXiv" ? 1.2 - place * 0.02 : 0) + (same ? (item.doi.startsWith("10.48550/") ? 20 : 10) : 0) };
   }).sort((a, b) => b.rank - a.rank).filter(({ title }) => { const key = plain(title); return !seen.has(key) && seen.add(key); });

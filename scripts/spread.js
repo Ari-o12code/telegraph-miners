@@ -551,7 +551,7 @@ export const FRESH = [
   ].map(([miner, path, params, pattern]) => [miner, `/v1/${path}`, params, "answer", (answer) => pattern.test(answer)]),
   ...[
     ["supply", "supply", { token: "PEPE on Ethereum", question: "How many PEPE sit in the 0x000000000000000000000000000000000000dEaD burn address, and are they still part of the total supply?" }, /burn address 0x\.\.\.dEaD holds [\d,.]+ PEPE, .*still counts them/],
-    ["supply", "supply", { token: "SHIB", question: "What share of SHIB has been burned to the dead address?" }, /holds [\d,.]+ SHIB .*% of the supply/],
+    ["supply", "supply", { token: "SHIB", question: "What share of SHIB has been burned to the dead address?" }, /holds [\d,.]+ SHIB.*% of the supply/],
     ["filings", "filings", { entity: "Costco Wholesale Corp", period: "year to 3 November 2026", question: "On what date was the most recent one filed, up to 3 November 2026?" }, /^The latest was filed on 2026-(?:10|11)-\d\d/],
     ["filings", "filings", { entity: "Ford Motor Co", period: "six months to 30 June 2026" }, /has made \d+ filings/],
     ["review", "review", { target: "jinja2==2.11.2", question: "Scanner alert: ReDoS in urlize (jinja2) on jinja2==2.11.2 in a nightly cron job. The advisory lists affected versions below 2.11.3. True positive or not?" }, /^Yes, the alert is valid/],
