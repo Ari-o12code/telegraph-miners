@@ -17,6 +17,12 @@ Read out the figures only. The sums are done from your lists, so list every figu
 Never invent figures. Fields: exactly those above.`;
 
 const numbers = (list) => (Array.isArray(list) ? list : []).map((value) => Number(typeof value === "string" ? value.replaceAll(/[^\d.-]/g, "") : value)).filter(Number.isFinite).slice(0, 200);
+// A total listed beside the parts it is made of counts once. Several invoices are left as they are.
+const once = (parts, text) => {
+  if (parts.length < 3 || new Set([...text.matchAll(REF)].map(([, ref]) => ref.toUpperCase())).size > 1) return parts;
+  const total = parts.find((part, i) => part > 0 && toCents(part) === toCents(addUp(parts.filter((_, j) => j !== i))));
+  return total === undefined ? parts : [total];
+};
 const REF = /\b(?:INV|INVOICE|BILL|REF)[-\s#]*(\d[\w-]*)\b/gi;
 
 export function report({ invoice, ledger, currency, issues, explanation, reply, blocking, judgedBy }) {
@@ -185,10 +191,14 @@ async function compare({ invoice, ledger = "", question = "" }, ai) {
   if (!/\d/.test(whole) && !/\b(?:how|why|what|which|when|should|explain)\b/i.test(whole)) throw badInput("Send the invoice and the ledger or payment records, with their amounts.");
   const counted = REASONS.test(question) ? null : reconcileWorked(invoice, ledger, question, report);
   if (counted) return counted;
+  const currencyOf = (text) => findMoney(text)[0]?.[1] ?? text.match(/\b(USD|EUR|GBP|NGN|CHF|CAD|AUD|INR|KES|GHS|ZAR|SGD)\b/)?.[1];
+  const all = question.includes(invoice) ? `${question} ${ledger}` : whole;
+  const matched = !ledger && ORDERS.test(all) ? reconcileThree(all, currencyOf(all), report) : null;
+  if (matched) return matched;
   const parts = [`Invoice: ${invoice}`, ledger && `Ledger: ${ledger}`, question && question !== invoice && `The whole request: ${question}`].filter(Boolean);
   const known = figuresIn(whole);
   const read = (said) => {
-    const [billed, posted] = [numbers(said.invoice_parts), numbers(said.ledger_parts)];
+    const [billed, posted] = [once(numbers(said.invoice_parts), invoice), once(numbers(said.ledger_parts), ledger || invoice)];
     const explanation = tidy(said.explanation, 700);
     if (!explanation || !billed.length || (!posted.length && said.missing !== "ledger" && !said.blocking)) return null;
     return { billed, posted, said, explanation, sure: [...billed, ...posted].filter((value) => known.has(Math.abs(toCents(value)))).length };
@@ -205,8 +215,7 @@ async function compare({ invoice, ledger = "", question = "" }, ai) {
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;
     const plain = (found?.reconciled && !/\b(?:debit|credit)\b/i.test(whole)) || found?.issues.length || ledger ? found : told(whole.replace(/\n+/g, " ").trim()) ?? found;
     if (plain) return plain;
-    const text = question.includes(invoice) ? `${question} ${ledger}` : whole;
-    const three = ORDERS.test(text) ? reconcileThree(text, findMoney(text)[0]?.[1] ?? text.match(/\b(USD|EUR|GBP|NGN|CHF|CAD|AUD|INR|KES|GHS|ZAR|SGD)\b/)?.[1], report) : null;
+    const three = ORDERS.test(all) ? reconcileThree(all, currencyOf(all), report) : null;
     if (three) return three;
     // No model and no clear pair of figures: say what was read, and how to settle it.
     const [billed, posted] = [findMoney(invoice), findMoney(ledger)];

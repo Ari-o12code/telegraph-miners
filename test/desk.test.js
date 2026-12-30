@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { afterEach, mock, test } from "node:test";
 import { addUp, findMoney, sayMoney } from "../lib/money.js";
 import { checkDocument } from "../miners/documents/check.js";
+import { audit } from "../miners/audit/review.js";
+import { review } from "../miners/critique/review.js";
+import { proofread } from "../miners/grammar/proofread.js";
 import { evaluate, ratingOf } from "../miners/grade/evaluate.js";
 import { byRules as match, pairs, reconcile, told } from "../miners/ledger/reconcile.js";
 import { sameVendor } from "../miners/orders/awards.js";
@@ -191,4 +194,27 @@ test("documents: compares fingerprints in code, and never leaves a thin question
 test("orders: answers without a model even when the details don't settle it", async () => {
   assert.match((await verifyOrder({ po_number: "What does a blanket purchase order cover?" }, out)).answer, /limit and an end date/);
   assert.equal((await verifyOrder({ po_number: "PO-9", question: "PO-9 is for 30 lamps from Oru Light. Can it be paid?" }, out)).verified, false);
+});
+
+test("grammar, contract audit and code review answer questions without a model", async () => {
+  const grammar = (text) => proofread({ text }, out).then(({ answer }) => answer);
+  assert.match(await grammar("When is a semicolon right?"), /independent clauses/);
+  assert.match(await grammar("Should I write who or whom here?"), /object/);
+  const contract = await audit({ contract: "The withdraw function sends ether before updating the user's balance." }, out);
+  assert.deepEqual([contract.risk_level, contract.safe], ["high", false]);
+  assert.match(contract.answer, /^Reentrancy/);
+  await assert.rejects(audit({ contract: "Which auditors are the cheapest this year?" }, out), { status: 503 });
+  const code = (given) => review({ code: given }, out);
+  assert.equal((await code("The login query is built by concatenating user input into SQL.")).verdict, "request_changes");
+  assert.match((await code("We run one query per order inside a loop. Any concern?")).answer, /one query/);
+});
+
+test("ledger: a model that lists a total beside its parts doesn't double it", async () => {
+  const say = (invoice_parts, ledger_parts) => says({ invoice_parts, ledger_parts, issues: [], blocking: false, currency: "USD", explanation: "They agree.", missing: null, invoice_error: false });
+  const net = await reconcile({ invoice: "INV-31 $1,900.00 less 3% early payment discount, net $1,843.00", ledger: "INV-31 paid $1,843.00" }, say([1900, -57, 1843], [1843]));
+  assert.deepEqual([net.reconciled, net.invoice_total], [true, 1843]);
+  const several = await reconcile({ invoice: "INV-1 $200, INV-2 $300, INV-3 $500", ledger: "INV-1 $200, INV-3 $500" }, say([200, 300, 500], [200, 500]));
+  assert.equal(several.discrepancy, 300);
+  const never = { run: async () => { throw new Error("not asked"); } };
+  assert.equal((await reconcile({ invoice: "Invoice: 60 lamps at $21.00. Purchase order: 60 lamps at $20.00. Goods receipt: 60 lamps.", question: "What is wrong?" }, never)).discrepancy, 60);
 });

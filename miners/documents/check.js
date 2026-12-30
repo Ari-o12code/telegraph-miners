@@ -14,10 +14,10 @@ const GENERAL = /^\W*(?:how (?:can|do|does|would|should)|what (?:should|are|is t
 const VERDICTS = ["authentic", "suspicious", "forged", "inconclusive"];
 const LEAD = { authentic: "Yes, it appears authentic", suspicious: "No, it can't be taken as authentic. It is suspicious", forged: "No, it is not authentic. It appears forged", inconclusive: "It can't be judged from what is given" };
 
-export async function checkDocument({ document, question = "" }, ai) {
+export async function checkDocument({ document, question = "" }, ai, now = Date.now()) {
   if (document.replace(/[^\p{L}\p{N}]/gu, "").length < 10) throw badInput("Send the document's text, or describe it with its dates, numbers, issuer and marks.");
   const text = question && question !== document ? `${document}\n\n[The whole request: ${question}]` : document;
-  const found = compareHashes(text) ?? await askAbout(ai, RULES, text, ({ verdict, confidence, evidence, reason, next }) => {
+  const found = compareHashes(text) ?? await askAbout(ai, RULES, `${text}\n\n[Today is ${new Date(now).toISOString().slice(0, 10)}. An earlier date is in the past.]`, ({ verdict, confidence, evidence, reason, next }) => {
     const [why, sure, list] = [tidy(reason, 700), Number(confidence), phrases(evidence, 6, 200)];
     if (!VERDICTS.includes(verdict) || !why || !list.length) return null;
     return { verdict, confidence: sure >= 0 && sure <= 1 ? Math.round(sure * 100) / 100 : null, evidence: list, why, next: tidy(next, 200), by: SMALL_NAME };
