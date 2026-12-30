@@ -228,3 +228,14 @@ test("reads a weakness described in words when the model is out", async () => {
   assert.deepEqual((await ask("A guest can read another guest's booking by changing the booking number in the link.")).issues, ["CWE-639"]);
   assert.equal((await ask("Card numbers are never stored in plain text and the page escapes what guests type.")).code, "source_unavailable");
 });
+
+test("reads more weaknesses in short code, and leaves the safe forms alone", () => {
+  const ids = (code) => reviewCode(code).issues;
+  const weak = {
+    "CWE-942": "const o = req.headers.origin; res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Access-Control-Allow-Credentials', 'true');", "CWE-347": "jwt.decode(token, options={'verify_signature': False})", "CWE-915": "await User.create(req.body)", "CWE-601": "res.redirect(req.query.next)",
+    "CWE-352": "http.csrf().disable()", "CWE-862": "function mint(address to, uint256 n) external { _mint(to, n); }", "CWE-1336": "render_template_string('Hi ' + request.args['name'])", "CWE-208": "if (signature === computed) next()",
+  };
+  for (const [id, code] of Object.entries(weak)) assert.ok(ids(code).includes(id), id);
+  for (const code of ["if (allowed.includes(o)) res.setHeader('Access-Control-Allow-Origin', o)", "jwt.decode(token, KEY, algorithms=['RS256'])", "res.redirect('/login')", "function mint(address to, uint256 n) external onlyOwner { _mint(to, n); }"]) assert.deepEqual(ids(code), [], code);
+  assert.match(reviewCode("res.redirect(req.query.next)").answer, /^Needs changes\. .*To fix it, allow only relative paths/);
+});

@@ -40,16 +40,18 @@ async function findPackages(target) {
   return latest ? [latest] : [];
 }
 
-async function readCode(target, ai) {
+async function readCode(target, ai, question) {
+  // The question can say where the code runs, which decides how bad a weakness is.
+  const whole = !question || target.includes(question) ? target : question.includes(target) ? question : `${target}\n\n${question}`;
   const known = looksLikeCode(target) ? reviewCode(target) : null;
   if (ai && wordy(target)) {
     try {
-      return await judgeSecurity(ai, target, { known: known?.issues.join(", ") });
+      return await judgeSecurity(ai, whole, { known: known?.issues.join(", ") });
     } catch (error) {
-      if (!known && !reviewWords(target)) throw error;
+      if (!known && !reviewWords(whole)) throw error;
     }
   }
-  const described = known?.vulnerability_count ? null : reviewWords(target);
+  const described = known?.vulnerability_count ? null : reviewWords(whole);
   if (described ?? known) return described ?? known;
   throw notCovered("Send a package with its version, a contract address, a repository, a site address or the code to check.");
 }
@@ -69,7 +71,7 @@ export async function review(target, ai, question = "") {
   if (packages.length > 0) return cache.get(JSON.stringify([packages, advisory, question]), 60 * MINUTE, () => reviewPackages(packages, advisory, `${target} ${question}`)).then((found) => (packages.length === 1 ? weighAlert(found, packages[0], `${target} ${question}`) : found));
   if (site) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
   if (advisories.length > 0 && target.length < 200) return cache.get(advisories[0], 60 * MINUTE, () => reviewAdvisory(advisories[0]));
-  return cache.get(`text ${target}`, 60 * MINUTE, () => readCode(target, ai));
+  return cache.get(`text ${target} ${question}`, 60 * MINUTE, () => readCode(target, ai, question));
 }
 
 export default createService({
