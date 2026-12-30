@@ -85,7 +85,8 @@ export async function pastGame({ teams, text, day, month, year, today, closest }
     const best = seen.sort((x, y) => y.score - x.score || y.row.localeCompare(x.row))[0];
     if (best) return { ...shaped(best.row), count: best.count, others: best.all.slice(0, -1).slice(-2).map(shaped), sources: [one2source(best.row)] };
   }
-  if (!when || closest) return null;
+  if (closest) return year === closest.slice(0, 4) && wanted.some((one) => /^(?:nhl|nba|nfl)$/.test(one)) ? fromSeasons({ teams, year, today, wanted, closest }) : null;
+  if (!when) return null;
   return (await fromSeasons({ teams, text, day, month, year, today, wanted })) ?? (wanted.some((one) => /^(?:mlb|nhl|nba|nfl|nation)$/.test(one)) ? null : fromClubs({ teams, day, month, year }));
 }
 const one2source = () => "open records of past results";
@@ -149,7 +150,8 @@ async function pageOf(title) {
   const { data } = await fetchJson(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: "query", format: "json", prop: "revisions", rvprop: "content", rvslots: "main", titles: title, redirects: "1" })}`, { hosts: ["en.wikipedia.org"], name: "Wikipedia", timeoutMs: 9000, maxBytes: 2_000_000, cf: edgeCache(86_400) });
   return Object.values(data?.query?.pages ?? {})[0]?.revisions?.[0]?.slots?.main?.["*"] ?? "";
 }
-async function fromSeasons({ teams, day, month, year, today, wanted }) {
+async function fromSeasons({ teams, day, month, year, today, wanted, closest }) {
+  const gap = ({ date }) => Math.abs(Date.parse(date) - Date.parse(closest));
   const when = day ?? month?.[0] ?? `${year}-12-31`;
   let reads = 0;
   const found = [];
@@ -168,13 +170,13 @@ async function fromSeasons({ teams, day, month, year, today, wanted }) {
       for (const theirs of rivals) {
         const list = readLog(source, { mine, theirs, league, start }).filter(({ date }) => date <= today && (day ? near(date, day) : month ? date >= month[0] && date <= month[1] : date.startsWith(year)));
         const same = day ? list.filter(({ date }) => date === day) : list;
-        const chosen = (same.length ? same : list).sort((a, b) => a.date.localeCompare(b.date));
+        const chosen = (same.length ? same : list).sort((a, b) => (closest ? gap(b) - gap(a) : a.date.localeCompare(b.date)));
         if (chosen.length) found.push({ ...chosen.at(-1), count: chosen.length, others: chosen.slice(0, -1).slice(-2), sources: ["Wikipedia"] });
       }
-      if (found.length) return found.sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (found.length && !closest) return found.sort((a, b) => b.date.localeCompare(a.date))[0];
     }
   }
-  return null;
+  return found.sort((a, b) => gap(a) - gap(b))[0] ?? null;
 }
 
 // A football club's season page lists its matches in boxes: date, two sides, score.

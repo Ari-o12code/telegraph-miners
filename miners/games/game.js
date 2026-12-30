@@ -35,8 +35,9 @@ export function teamsIn(...texts) {
   return null;
 }
 const CLUB = /\b(?:FC|CF|AFC|SC|AC|Club|CD|SSC|AS|RC|WFC|LFC|United States|National)\b/g;
-export const short = (name) => { const bare = name.replace(CLUB, " ").replace(/\s+/g, " ").trim() || name; const two = bare.match(/\b(?:Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Golden Knights|Blue Jackets|Red Wings)$/i); return two ? two[0] : bare; };
-const tail = (name) => short(name).split(" ").at(-1);
+const TWO = /\b(?:Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Golden Knights|Blue Jackets|Red Wings)$/i;
+export const short = (name) => { const bare = name.replace(CLUB, " ").replace(/\s+/g, " ").trim() || name; const two = bare.match(TWO); return two ? two[0] : bare; };
+const tail = (name) => (TWO.test(name) ? short(name) : short(name).split(" ").at(-1));
 // Teams that go by a nickname in the records, found from the city alone.
 const CITY = { washington: ["commanders", "wizards"], dallas: ["cowboys", "mavericks"], philadelphia: ["eagles", "76ers"], "green bay": ["packers"], "kansas city": ["chiefs"], chicago: ["bears", "bulls"], detroit: ["lions", "pistons"], minnesota: ["vikings", "timberwolves"], "tampa bay": ["buccaneers"], "new orleans": ["saints", "pelicans"], atlanta: ["falcons", "hawks"], carolina: ["panthers"], charlotte: ["hornets"], arizona: ["cardinals"], phoenix: ["suns"], seattle: ["seahawks"], "san francisco": ["49ers"], "golden state": ["warriors"], denver: ["broncos", "nuggets"], "las vegas": ["raiders"], buffalo: ["bills"], miami: ["dolphins", "heat"], "new england": ["patriots"], boston: ["celtics"], pittsburgh: ["steelers"], baltimore: ["ravens"], cleveland: ["browns", "cavaliers"], cincinnati: ["bengals"], houston: ["texans", "rockets"], indianapolis: ["colts"], indiana: ["pacers"], jacksonville: ["jaguars"], tennessee: ["titans"], milwaukee: ["bucks"], toronto: ["raptors"], brooklyn: ["nets"], orlando: ["magic"], memphis: ["grizzlies"], "san antonio": ["spurs"], "oklahoma city": ["thunder"], utah: ["jazz"], portland: ["trail blazers"], sacramento: ["kings"] };
 const nicknames = (name) => CITY[plain(name)] ?? [];
@@ -47,7 +48,7 @@ export const fits = (title, name) => nicknames(name).some((one) => has(title, on
 // A bare nickname means the professional team, unless a college is asked for.
 export const proOnly = (list, text, name = "") => {
   if (/\b(?:college|ncaa|university|state|cfb|cbb|march madness)\b/i.test(text) || plain(name).split(" ").length > 2) return list;
-  const pro = list.filter((one) => !/^(?:cfb|cbb|cwbb|ncaa)/.test(one.league ?? one.slug ?? ""));
+  const pro = list.filter((one) => !/^(?:cfb|cbb|cwbb|ncaa|ahl|gleague|dleague|echl)/.test(one.league ?? one.slug ?? ""));
   return pro.length ? pro : list;
 };
 export const sides = (title) => title.replace(/^[^:]{2,40}:\s*/, "").replace(/^[^–]{3,40}\s–\s/, "").replace(/\?\s*$/, "").replace(/\s*-\s*[^-]*$/, (part) => (EXTRA.test(part) ? "" : part)).split(/\s+vs\.?\s+/i).map((one) => one.trim());
@@ -87,7 +88,8 @@ function verdict({ question, teams, winner, a, b, game = {} }) {
     const lost = /\b(?:lose|lost|beaten by|losing|defeated by)\b/i.test(text);
     const [x, y] = teams;
     const single = text.match(/\b(?:did|was|were|do|does|have|has)\s+(?:the )?(.{2,40}?)\s+(?:win|won|beat|defeat|lose|lost|beaten|the winner)/i)?.[1];
-    const subject = single ? (fits(single, y) && !fits(single, x) ? y : fits(single, x) ? x : null) : text.search(new RegExp(tail(y), "i")) >= 0 && text.search(new RegExp(tail(y), "i")) < text.search(new RegExp(tail(x), "i")) ? y : x;
+    const at = [x, y].map((one) => text.search(new RegExp(`\\b${tail(one).replace(/[^\p{L}\d]/gu, ".")}`, "iu")));
+    const subject = single ? (fits(single, y) && !fits(single, x) ? y : fits(single, x) ? x : null) : at[1] >= 0 && (at[0] < 0 || at[1] < at[0]) ? y : x;
     if (/\b(?:win|won|beat|beats|defeat\w*|lose|lost|losing|beaten|winner|victory|edged|topped|thrashed)\b/i.test(text) && subject) right = winner ? fits(winner, subject) !== lost : false;
   }
   if (scores && game.scoreless && right !== false) return "";
@@ -209,7 +211,7 @@ export async function gameResult({ game = "", question = "" }, env, now = new Da
   }
   const wide = day ? pickDay(games, day) : month ? games.filter(({ date }) => date >= month[0] && date <= month[1]) : year ? games.filter(({ date }) => date.startsWith(year)) : games;
   let chosen = [...wide].sort((a, b) => (day ? 0 : b.date.localeCompare(a.date))).find(({ closed }) => closed) ?? null;
-  let market = chosen ? await readMarket(chosen.markets[0]?.slug ?? chosen.slug) : null;
+  let market = chosen ? await readMarket(chosen.markets[0]?.slug ?? chosen.slug).catch(() => null) : null;
   if (market && !market.score && chosen.markets[0]?.slug !== chosen.slug) market = (await readMarket(chosen.slug).catch(() => null)) ?? market;
 
   // One team and a day: look through that day's games.

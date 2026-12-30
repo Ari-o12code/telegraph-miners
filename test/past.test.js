@@ -45,3 +45,8 @@ test("past: reads match boxes on a club's page", () => {
   const [found] = readBoxes("{{football box collapsible\n|date = 5 March 2003\n|team1 = [[Alpha F.C.|Alpha]]\n|score = 2–2\n|team2 = Beta\n|penaltyscore = 3–4\n}}");
   assert.deepEqual([found.date, found.names, found.score, found.winner], ["2003-03-05", ["Alpha", "Beta"], [2, 2], "Beta"]);
 });
+
+test("past: weighs a claim about the team named second", async () => {
+  const { answer } = await gameResult({ game: "Iowa Dogs vs Ohio Cats 1985-07-04", question: "Confirm that the Cats won 5-4." }, env, now);
+  assert.match(answer, /^Yes\. Ohio Cats beat Iowa Dogs 5-4/);
+});

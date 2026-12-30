@@ -4,7 +4,7 @@ slug: plain-game-results
 protocol: generic
 name: Plain Game Results
 description: >-
-  The result of a finished game: the winner, the final score, who was at home and the date. Covers the main leagues in basketball, American football, baseball, hockey and soccer since 2024, and the finals of major tournaments in any year. Checks claims about a score and says when a game hasn't been played yet.
+  The result of a finished game: the winner, the final score, who was at home and the date. Covers the main leagues in basketball, American football, baseball, hockey and soccer, national teams and the finals of major tournaments, for this season and for past decades. Checks claims about a score and says when a game hasn't been played yet.
 base_url: https://miner-games.plain-checks.workers.dev
 auth:
   type: none
