@@ -601,7 +601,7 @@ export const FRESH = [
   ...[
     ["photo verification", "How should an editor confirm where and when a viral photo was taken before running it with a headline?", /source|reverse|metadata|location|original/i], ["corrections", "A news site changes the wrong figure in a headline without telling readers. Which editorial practice did it skip?", /correction|transparen/i],
     ["press releases", "Why should a news aggregator label a company press release apart from its news headlines?", /independent|promot|advert|paid|company|bias/i], ["embargo", "A reporter publishes a study two hours before the agreed release time. What rule was broken?", /embargo/i],
-  ].map(([topic, question, pattern]) => ["news", "/v1/headlines", { topic, question }, "answer", (answer) => pattern.test(answer) && !/^The top headline/.test(answer)]),
+  ].map(([topic, question, pattern]) => ["news", "/v1/headlines", { topic, question }, "answer", (answer) => pattern.test(answer) && !/^(?:The top headline|I can.t reason)/.test(answer)]),
   ...[
     ["Lagos", "What is happening in Lagos this week, and who is involved?", /lagos/i], ["SpaceX", "Find the most recent SpaceX headline and say what it launched.", /spacex/i], ["Japan economy", "What are the main developments in Japan's economy?", /japan/i],
   ].map(([topic, question, pattern]) => ["news", "/v1/headlines", { topic, question }, "answer", (answer) => pattern.test(answer) && /202\d-\d\d-\d\d/.test(answer)]),
