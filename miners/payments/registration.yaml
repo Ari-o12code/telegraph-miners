@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-payment-number
+protocol: generic
+name: Plain Payment Number
+description: >-
+  Whether a card prefix, IBAN, SWIFT code or US routing number is valid, and which network, bank and country it belongs to. Works out check digits by each number's own published rule and names the issuer from open lists.
+base_url: https://miner-payments.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/payment
+    external_path: /v1/payment
+    method: GET
+    description: Whether one payment number is valid in form, with its network, bank, country and card type.
+    intents: [PAYMENT_METHOD_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: bin
+            type: string
+            intents: ["*"]
+            description: The first six to eight digits of the card, or the IBAN, SWIFT code or routing number. Never a full card number.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [PAYMENT_METHOD_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [bin]
+  properties:
+    bin:
+      type: string
+      description: The first six to eight digits of the card, or the IBAN, SWIFT code or routing number. Never a full card number.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    network: { type: [string, "null"] }
+    issuing_bank: { type: [string, "null"] }
+    issuing_country: { type: [string, "null"] }
+    valid: { type: [boolean, "null"] }
+    card_type: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  PAYMENT_METHOD_VERIFY_GENERAL:
+    endpoint: /v1/payment
+    input:
+      bin: { from: bin }
+      question: { from: question }
+    output:
+      network: { path: network }
+      issuing_bank: { path: issuing_bank }
+      issuing_country: { path: issuing_country }
+      valid: { path: valid }
+      card_type: { path: card_type }

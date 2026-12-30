@@ -35,6 +35,7 @@ jobs:
           case " ${MINERS:-sanctions} " in *" sanctions "*) npm run lists ;; esac
           case " ${MINERS:-news} " in *" news "*) npm run headlines ;; esac
           case " ${MINERS:-addresses} " in *" addresses "*) npm run places ;; esac
+          case " ${MINERS:-payments} " in *" payments "*) npm run bins ;; esac
           set -f; npm run deploy -- $MINERS
           echo "done=true" >> "$GITHUB_OUTPUT"
         env:

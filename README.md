@@ -54,6 +54,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `profile` | `/v1/profile?company=` | A company's industry, headquarters, website and staff | Wikidata, and Wikipedia for staff counts and what the company does |
 | `ledger` | `/v1/reconcile?invoice=&ledger=` | Whether an invoice matches the ledger, and by how much it is out | The records sent, read by a language model and added up in code |
 | `orders` | `/v1/order?po_number=&vendor=` | Whether a purchase order is verified, with its status, amount and vendor | USAspending, a language model |
+| `payments` | `/v1/payment?bin=` | Whether a card prefix, IBAN, SWIFT code or routing number is valid, and its network, bank and country | [BIN List Data](https://github.com/venelinkochev/bin-list-data) and [binlist-data](https://github.com/iannuttall/binlist-data) (CC BY 4.0, merged), openIBAN, GLEIF |
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |

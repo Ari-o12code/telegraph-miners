@@ -15,7 +15,8 @@
     "files": "node scripts/files.js",
     "headlines": "node scripts/headlines.js",
     "lists": "node scripts/lists.js",
-    "places": "node scripts/places.js"
+    "places": "node scripts/places.js",
+    "bins": "node scripts/bins.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

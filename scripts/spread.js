@@ -16,6 +16,15 @@ const RATES = [
 const PINNED = [rate("fed funds rate in July 2023", num(5.0, 5.2)), rate("average 30-year mortgage rate in 2023", num(6.7, 6.9)), rate("prime rate in 2019", num(5.2, 5.4)), rate("prime rate and SOFR", num(3, 12)), rate("What did the Bank of Japan set its policy rate at?", num(-1, 5)), rate("Reserve Bank of Australia cash rate", num(1, 8)), rate("Nigeria monetary policy rate", num(5, 40)), rate("3-month LIBOR", (value) => value === undefined)];
 
 const change = (text, verdict) => ["changes", "/v1/regression", { change: text }, "verdict", Array.isArray(verdict) ? (value) => verdict.includes(value) : is(verdict)];
+const pay = (bin, pattern, question) => ["payments", "/v1/payment", { bin, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const PAYMENTS = [
+  pay("539983", /^Yes, .*Mastercard.*Guaranty Trust Bank in Nigeria, a debit card/), pay("424242", /^Yes, .*Visa.*Stripe/), pay("414720", /^Yes, .*Visa.*Chase/, "Which bank issues cards with BIN 414720, and on what network?"), pay("411111", /^No\. It is Visa, not Mastercard/, "Is BIN 411111 a Mastercard?"), pay("371449", /^Yes, .*American Express.*15 digits/, "Is 371449 a valid Amex prefix?"), pay("535522", /Monzo/, "Who issued the card that starts 5355 22?"), pay("999999", /^No, 999999 is not in any/), pay("40002212", /Visa.*Navy Federal/),
+  pay("DE89370400440532013000", /^Yes, the IBAN .*22 characters.*Commerzbank/), pay("GB29 NWBK 6016 1331 9268 19", /^Yes, .*NatWest/, "Is GB29 NWBK 6016 1331 9268 19 a valid IBAN?"), pay("DE88370400440532013000", /^No, .*should be 89/), pay("FR1420041010050500013M02606", /^Yes, .*27 characters that France/), pay("NL91ABNA0417164300", /^Yes, .*ABN AMRO/, "Validate this Dutch IBAN: NL91ABNA0417164300"),
+  pay("021000021", /^Yes, .*JPMorgan Chase/, "Is routing number 021000021 valid, and which bank is it?"), pay("021000022", /^No, .*should be 1/), pay("026009593", /^No\. It belongs to Bank of America, not Wells Fargo/, "Is 026009593 a Wells Fargo routing number?"),
+  pay("DEUTDEFF", /^Yes, .*Germany.*Deutsche Bank/i, "Is DEUTDEFF a valid SWIFT code?"), pay("CHASUS33", /^Yes, .*United States.*JPMorgan/i, "Which bank has BIC CHASUS33?"), pay("20-00-00", /Barclays/, "Which bank uses UK sort code 20-00-00?"), pay("5105105105105100", /^No, .*test number/, "Is 5105 1051 0510 5100 a real card?"), pay("How does the Luhn algorithm catch a mistyped card number?", /ends in 0/), pay("What does a BIN tell you about a card, and what can't it tell you?", /active/),
+  pay("539983", /^Yes, 539983.*Yes, the US routing number 121000248.*Wells Fargo/, "Is card BIN 539983 valid, and is ABA routing number 121000248 valid?"),
+];
+
 const patch = (text, passed) => ["changes", "/v1/patch", { patch: text }, "passed", is(passed)];
 const CHANGES = [
   change("Baseline run: 212 passed, 0 failed. After merging the cache refactor: 209 passed, 3 failed (test_ttl_expiry, test_evict_lru, test_warm_start). Is this a regression?", "fail"),
@@ -173,7 +182,7 @@ const SUPPLIES = [
   ...ask("supply", "/v1/supply", "total_supply", num(20_000_000, 21_000_000))({ token: "bitcoin" }),
 ];
 const SHARES = ask("stocks", "/v1/share", "price_usd", num(1, 10_000))(...["Apple", "What is Tesla trading at?", "NVDA", "$MSFT", "NASDAQ:AMZN", "GOOGL", "META", "Netflix (NFLX)", "AMD", "INTC", "ORCL", "PLTR", "JPM", "Morgan Stanley", "PFE", "GME", "MRNA", "COIN", "MSTR", "SPY", "QQQ", "NOW", "SNDK", "CRCL", "SHV", "TBLL", "SPCX", "STRC"].map((ticker) => ({ ticker })));
-export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHARES, ...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
+export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHARES, ...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS, ...PAYMENTS];
 
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);

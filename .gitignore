@@ -6,3 +6,4 @@ coverage/
 dist/
 miners/sanctions/lists/
 miners/addresses/places/
+miners/payments/bins/
