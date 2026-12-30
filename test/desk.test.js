@@ -17,6 +17,7 @@ afterEach(() => mock.restoreAll());
 test("adds money to the cent and reads it in words and signs", () => {
   assert.equal(addUp([0.1, 0.2, "1,200.40"]), 1200.7);
   assert.deepEqual(findMoney("$1,250.00, 300 euros, NGN 45,000 and US$2.5k"), [[1250, "USD"], [300, "EUR"], [45000, "NGN"], [2500, "USD"]]);
+  assert.deepEqual(findMoney("INV-61 USD 1,000.00, then -45 EUR"), [[1000, "USD"], [-45, "EUR"]]);
   assert.deepEqual([sayMoney(1250, "USD"), sayMoney(-5.5, "CHF")], ["$1,250.00", "-5.50 CHF"]);
 });
 

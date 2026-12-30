@@ -34,7 +34,7 @@ test("says whether an alert covers the version in use", () => {
 
 test("finds the holder that a supply question asks about", () => {
   const token = `0x${"ab".repeat(20)}`;
-  assert.deepEqual(heldAt(`How much of ${token} is burned?`, token), ["0x000000000000000000000000000000000000dead", `0x${"0".repeat(40)}`]);
+  assert.deepEqual(heldAt(`How much of ${token} is burned?`, token), ["0x000000000000000000000000000000000000dead", `0x${"0".repeat(40)}`, "0xdead000000000000000042069420694206942069"]);
   assert.deepEqual(heldAt(`What does 0x${"12".repeat(20)} hold of ${token}?`, token), [`0x${"12".repeat(20)}`]);
   assert.deepEqual(heldAt("What is the total supply of UNI?", token), []);
 });

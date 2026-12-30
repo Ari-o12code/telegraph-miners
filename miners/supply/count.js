@@ -95,15 +95,17 @@ const written = (exact) => Number(exact).toLocaleString("en-US", { maximumFracti
 const minute = (iso) => iso.slice(0, 16).replace("T", " ");
 
 const DEAD = "0x000000000000000000000000000000000000dead";
+// Shiba Inu's own burn address.
+const BURN = "0xdead000000000000000042069420694206942069";
 const ZERO = `0x${"0".repeat(40)}`;
 // The addresses whose holding a question asks about: any it names, or the two that tokens are burned to.
 export function heldAt(text, contract) {
   const named = [...new Set((text.match(/(?<![0-9a-z])0x[0-9a-f]{40}(?![0-9a-z])/gi) ?? []).map((one) => one.toLowerCase()))].filter((one) => one !== contract);
   if (/0x0+(?:\.{2,}|…)?0*dead\b/i.test(text)) named.push(DEAD);
-  if (/\b(?:burn(?:s|t|ed|ing)?|dead|null|zero|destroyed)\b/i.test(text) && !named.length) named.push(DEAD, ZERO);
-  return [...new Set(named)].slice(0, 2);
+  if (/\b(?:burn(?:s|t|ed|ing)?|dead|null|zero|destroyed)\b/i.test(text) && !named.length) named.push(DEAD, ZERO, BURN);
+  return [...new Set(named)].slice(0, 3);
 }
-const nameOf = (holder) => (holder === DEAD ? "the burn address 0x...dEaD" : holder === ZERO ? "the zero address" : holder);
+const nameOf = (holder) => (holder === DEAD ? "the burn address 0x...dEaD" : holder === ZERO ? "the zero address" : holder === BURN ? "the burn address 0xdead...2069" : holder);
 
 async function fromContract({ chain, address, symbol, text = "" }, ask = read) {
   const holders = heldAt(text, address);
@@ -117,7 +119,8 @@ async function fromContract({ chain, address, symbol, text = "" }, ask = read) {
   const label = found.name ?? symbol ?? "tokens";
   const kept = found.held.reduce((sum, amount) => sum + amount, 0n);
   const share = found.units ? Number((kept * 1_000_000n) / found.units) / 10_000 : 0;
-  const parts = holders.map((one, i) => `${nameOf(one)} holds ${written(inUnits(found.held[i], found.decimals))} ${label}`).join(" and ");
+  const filled = holders.map((one, i) => [one, found.held[i]]).filter(([, amount], i) => amount > 0n || (kept === 0n && i === 0));
+  const parts = filled.map(([one, amount]) => `${nameOf(one)} holds ${written(inUnits(amount, found.decimals))} ${label}`).join(", and ");
   const lead = holders.length ? `At block ${found.block.number}, ${parts}${kept ? `, ${share}% of the supply. The contract's totalSupply still counts them, because sending tokens to an address doesn't lower it. Without them, ${written(inUnits(found.units - kept, found.decimals))} ${label} are left` : ""}. ` : "";
   return {
 
