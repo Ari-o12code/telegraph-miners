@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-event-outcomes
+protocol: generic
+name: Plain Event Outcomes
+description: >-
+  How a public event turned out: who won, or whether something happened, and the date it was settled. Covers elections, awards, championships, central bank decisions, launches and other widely followed events, and says plainly when one isn't decided yet.
+base_url: https://miner-outcomes.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/outcome
+    external_path: /v1/outcome
+    method: GET
+    description: The settled outcome of one public event.
+    intents: [EVENT_OUTCOME_RESOLUTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: event
+            type: string
+            intents: ["*"]
+            description: The event, with its year, such as 2026 NBA Finals or Fed decision December 2026.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [EVENT_OUTCOME_RESOLUTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [event]
+  properties:
+    event:
+      type: string
+      description: The event, with its year, such as 2026 NBA Finals or Fed decision December 2026.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    event: { type: [string, "null"] }
+    outcome: { type: [string, "null"] }
+    resolved_yes: { type: [boolean, "null"] }
+    winner: { type: [string, "null"] }
+    resolved_at: { type: [string, "null"] }
+    sources: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  EVENT_OUTCOME_RESOLUTION_GENERAL:
+    endpoint: /v1/outcome
+    input:
+      event: { from: event }
+      question: { from: question }
+    output:
+      event: { path: event }
+      outcome: { path: outcome }
+      resolved_yes: { path: resolved_yes }
+      winner: { path: winner }
+      resolved_at: { path: resolved_at }
+      sources: { path: sources }

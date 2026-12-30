@@ -87,6 +87,16 @@ const FARE_RULES = [
   fare("any", "The airline cancelled my flight and says my ticket is non-refundable. Can I get a refund?", /^Yes\./), fare("Singapore Airlines Economy Value", "Cancellation fee on a long flight?", /S\$510/), fare("easyJet", "Can I change the name on an easyJet ticket?", /^Yes, for a fee/), fare("24 hour rule", "Does the 24-hour cancellation rule cover basic economy?", /^Yes\./),
   fare("Lufthansa or Qatar", "Which is more flexible, Lufthansa Economy Light or Qatar Economy Classic?", /^Qatar/), fare("Zephyr Air Saver", "Can I change it?", /no published rules/),
 ];
+const match = (game, question, pattern) => ["games", "/v1/game", { game, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const GAMES = [
+  match("Lakers vs Celtics 2026-02-22", "", /Celtics beat Lakers 111-89/), match("Super Bowl LVIII", "Who won and what was the score?", /Chiefs beat .*25-22/), match("2022 World Cup final", "Was it decided on penalties?", /^Yes\./), match("Celtics", "Did the Boston Celtics win on December 25, 2026?", /^Yes\..*131-85/),
+  match("Crystal Palace vs Arsenal", "Did Crystal Palace and Arsenal draw on 27 December 2026?", /^Yes\./), match("Manchester City vs Liverpool", "How many goals were scored when Manchester City played Liverpool in the FA Cup in April 2026?", /4 goals/), match("Oilers vs Panthers", "Who won Game 6 of the 2025 Stanley Cup Final between the Oilers and Panthers?", /Panthers beat Oilers 5-1/),
+];
+const outcome = (event, question, pattern) => ["outcomes", "/v1/outcome", { event, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const OUTCOMES = [
+  outcome("2026 NBA Finals", "Who won the 2026 NBA Finals?", /Knicks won/), outcome("2024 US presidential election", "Did Kamala Harris win the 2024 US presidential election?", /^No\..*Trump/), outcome("2018 FIFA World Cup", "Verify that Croatia won the 2018 FIFA World Cup.", /^No\. France/), outcome("Fed December 2026", "Did the Fed cut interest rates in December 2026?", /^No\./),
+  outcome("Bitcoin 150k", "Did Bitcoin hit $150k by December 31, 2025?", /^No\./), outcome("Artemis II", "Has Artemis II launched?", /^Yes\./), outcome("2027 Champions League", "Who won the 2027 Champions League?", /isn't decided/), outcome("Eurovision 2026", "", /Bulgaria/),
+];
 const trip = (origin, destination, question, pattern) => ["driving", "/v1/trip", { origin, destination, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const TRIPS = [
   trip("Leeds", "London", "Leaving Leeds at 7 am, when will I reach London?", /arrive at about (?:10|11):\d\d AM/), trip("Lagos", "Ibadan", "", /^Driving from Lagos.* takes about [1-3] hour/), trip("Philadelphia", "JFK Airport", "I need to be at JFK by 5:30 pm from Philadelphia. When should I leave?", /^Leave by about [23]:\d\d PM/),
@@ -280,7 +290,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...GAMES, ...OUTCOMES, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

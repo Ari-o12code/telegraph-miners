@@ -66,6 +66,8 @@ Small services that answer single, checkable questions for the Telegraph network
 | `returns` | `/v1/returns?retailer=` | How long a shop takes returns, on what terms, and whether a purchase is still in time | published return policies |
 | `driving` | `/v1/trip?origin=&destination=` | How long a trip takes by road, bike or on foot, and when to leave | OpenStreetMap, FOSSGIS route service |
 | `fares` | `/v1/fare?fare=` | What an airline fare allows: changes, fees and refunds | airlines' published fare conditions |
+| `games` | `/v1/game?game=` | The score and winner of a finished game, and who was at home | Polymarket public results, Wikipedia |
+| `outcomes` | `/v1/outcome?event=` | How a public event turned out: winner, or yes or no, and when it was settled | Polymarket public results, Wikidata, Wikipedia |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |

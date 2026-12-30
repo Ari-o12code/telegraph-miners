@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-game-results
+protocol: generic
+name: Plain Game Results
+description: >-
+  The result of a finished game: the winner, the final score, who was at home and the date. Covers the main leagues in basketball, American football, baseball, hockey and soccer since 2024, and the finals of major tournaments in any year. Checks claims about a score and says when a game hasn't been played yet.
+base_url: https://miner-games.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/game
+    external_path: /v1/game
+    method: GET
+    description: The final score and winner of one game.
+    intents: [GAME_RESULT_GENERAL]
+    params:
+      query:
+        required:
+          - name: game
+            type: string
+            intents: ["*"]
+            description: The two teams and the date, such as Lakers vs Celtics 2026-02-22, or a final, such as Super Bowl LX.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [GAME_RESULT_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [game]
+  properties:
+    game:
+      type: string
+      description: The two teams and the date, such as Lakers vs Celtics 2026-02-22, or a final, such as Super Bowl LX.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    winner: { type: [string, "null"] }
+    home_team: { type: [string, "null"] }
+    away_team: { type: [string, "null"] }
+    home_score: { type: [number, "null"] }
+    away_score: { type: [number, "null"] }
+    date: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  GAME_RESULT_GENERAL:
+    endpoint: /v1/game
+    input:
+      game: { from: game }
+      question: { from: question }
+    output:
+      winner: { path: winner }
+      home_team: { path: home_team }
+      away_team: { path: away_team }
+      home_score: { path: home_score }
+      away_score: { path: away_score }
+      date: { path: date }
