@@ -32,6 +32,12 @@ test("air: reads a place now, on a past day and ahead", async () => {
   assert.match((await airQuality({ location: "Kathmandu", question: "Air quality in Kathmandu on 2026-11-05" }, NOW)).answer, /peaked at 163.*5 Nov 2026/);
 });
 
+test("air: takes a point for a place and last Monday for the past", async () => {
+  mockFetch({ [HOST]: hours });
+  assert.equal((await airQuality({ location: "28.61, 77.21", question: "AQI at 28.61, 77.21" }, NOW)).aqi, 151);
+  assert.match((await airQuality({ location: "Madrid", question: "How was Madrid's air quality last Monday?" }, NOW)).answer, /peaked at 163.*28 Dec 2026/);
+});
+
 test("air: compares two places and explains figures given", async () => {
   mockFetch({ [HOST]: hours });
   const pair = await airQuality({ location: "Lagos", question: "Compare the air quality in Lagos and Delhi" }, NOW);

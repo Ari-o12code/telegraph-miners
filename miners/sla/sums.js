@@ -31,7 +31,7 @@ const BROKEN = /\b(?:breach\w*|violat\w*|miss(?:ed)?|broken?|broke|fail(?:ed)?|n
 // Yes or no, when the question takes one.
 export function leadFor(met, text) {
   const asked = text.match(/[^.!?\n]*\?/g)?.at(-1) ?? (/\b(?:check|verify|confirm) (?:whether|if)\b/i.test(text) ? text : "");
-  if (!asked || /^\W*(?:what|how|which|when|who)\b/i.test(asked)) return "";
+  if (!asked || /^\W*(?:what|how|which|when|who)\b/i.test(asked) || /\bhow (?:much|many|long|far)\b/i.test(asked)) return "";
   if (/\bor\b/i.test(asked) && BROKEN.test(asked) && /\b(?:met|meet\w*|compli\w+|kept|pass\w*|within)\b/i.test(asked.replace(/non-?complian\w*/gi, ""))) return "";
   return met !== BROKEN.test(asked) ? "Yes, " : "No, ";
 }
@@ -48,7 +48,7 @@ export function verdict({ uptime, target, steps, text, span, service = null, per
   const allowed = seconds * (1 - target / 100);
   return {
     service, uptime_pct: Number(uptime.toFixed(5)), sla_target_pct: target, compliant: met, period, credit_pct: steps.length || met ? credit : null, downtime_minutes: Number((lost / 60).toFixed(2)), allowed_downtime_minutes: Number((allowed / 60).toFixed(2)),
-    answer: `${due}${lead}${lead ? "the" : "The"} SLA was ${met ? "met" : "breached"}. Uptime was ${percent(uptime)} against a target of ${target}%${counted ? "." : `: ${sayLength(lost)} down${span ? "" : " in a 30-day month"} where ${sayLength(allowed)} is allowed.`}${!met && credit && !due ? ` The credit for that level is ${amount}.` : !met && steps.length && !credit ? " No credit step covers that level." : ""}${note}`,
+    answer: `${due}${lead}${lead ? "the" : "The"} SLA was ${met ? "met" : "breached"}. Uptime was ${percent(uptime)} against a target of ${target}%${counted ? "." : `: ${sayLength(lost)} down${span ? "" : " in a 30-day month"} where ${sayLength(allowed)} is allowed, ${met ? `which leaves ${sayLength(allowed - lost)}` : `so it went over by ${sayLength(lost - allowed)}`}.`}${!met && credit && !due ? ` The credit for that level is ${amount}.` : !met && steps.length && !credit ? " No credit step covers that level." : ""}${note}`,
   };
 }
 
@@ -88,7 +88,7 @@ export function fromFigures(text, { target: own = null, steps: listed = [], serv
   const quick = timeliness(text);
   if (quick) return { service, uptime_pct: quick.reached === null ? null : Number(quick.reached.toFixed(4)), sla_target_pct: quick.target, compliant: quick.met, period, answer: `${leadFor(quick.met, text)}${leadFor(quick.met, text) ? "the" : "The"} SLA was ${quick.met ? "met" : "breached"}: ${quick.say}.` };
   // "Outages of 12, 9 and 25 minutes" gives each figure its unit.
-  const spread = text.replace(/((?:\d+(?:\.\d+)?,\s*)*\d+(?:\.\d+)?,?\s+(?:and|plus)\s+)(\d+(?:\.\d+)?)\s*[- ]?(minutes?|mins?|hours?|seconds?)\b/gi, (_, front, last, unit) => `${front.replace(/\d+(?:\.\d+)?(?=\s*(?:,|and|plus))/g, (one) => `${one} ${unit}`)}${last} ${unit}`);
+  const spread = text.replace(/(%|percent)( uptime| availability)? (?:a|per|each|every) (day|week|month|quarter|year)\b/gi, "$1$2 over a $3").replace(/((?:\d+(?:\.\d+)?,\s*)*\d+(?:\.\d+)?,?\s+(?:and|plus)\s+)(\d+(?:\.\d+)?)\s*[- ]?(minutes?|mins?|hours?|seconds?)\b/gi, (_, front, last, unit) => `${front.replace(/\d+(?:\.\d+)?(?=\s*(?:,|and|plus))/g, (one) => `${one} ${unit}`)}${last} ${unit}`);
   const sums = workOut(spread);
   if (sums && / allows /.test(sums.answer)) return { service, uptime_pct: null, sla_target_pct: sums.target_pct, compliant: null, period, allowed_downtime_minutes: sums.downtime_minutes, answer: sums.answer };
   if (sums) { const aim = target ?? lone ?? own; if (aim) return verdict({ uptime: sums.uptime_pct, target: aim, steps, text, span, service, period, counted: sums.downtime_minutes === null, note: sums.downtime_minutes === null ? ` ${sums.answer.split(". ").at(-1)}` : "" }); return { service, uptime_pct: sums.uptime_pct, sla_target_pct: null, compliant: null, period, answer: `${sums.answer} Give the promised uptime to say whether that keeps the SLA.` }; }

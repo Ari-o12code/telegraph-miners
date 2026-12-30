@@ -1,4 +1,4 @@
-import { addDays, longDate } from "../../lib/dates.js";
+import { DAYS, addDays } from "../../lib/dates.js";
 import { badInput, unavailable } from "../../lib/errors.js";
 import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 import { placeIn } from "../forecast/where.js";
@@ -45,7 +45,7 @@ async function at(place, text, now) {
     if (!row) throw unavailable("Open-Meteo has no air figures for that place yet. Try again shortly.");
     return { place, row, inside: [row], when: `now (${new Date(row.at).toISOString().slice(11, 16)} local time)`, date: today, live: true, day: rows.filter((one) => one.at <= here && one.at > here - 24 * HOUR_MS) };
   }
-  const window = readWindow(text.replace(/\blast night\b/gi, "yesterday night"), 0, here, { past: true, offsetMs });
+  const window = readWindow(text.replace(/\blast night\b/gi, "yesterday night").replace(/\blast (sun|mon|tues|wednes|thurs|fri|satur)day\b/gi, (_, name) => { const day = DAYS.findIndex((one) => one.startsWith(name.toLowerCase())); return addDays(today, -((new Date(here).getUTCDay() - day + 6) % 7) - 1); }), 0, here, { past: true, offsetMs });
   const back = text.match(/\b(?:last|past|previous)\s+(\d+|two|three|seven|few)?\s*(day|week|month)s?\b/i);
   if (back) { const days = back[2][0] === "w" ? 7 * (Number(back[1]) || 1) : back[2][0] === "m" ? 30 : Number(back[1]) || { two: 2, three: 3, seven: 7, few: 3 }[back[1]?.toLowerCase()] || 1; Object.assign(window, { from: Date.parse(`${addDays(today, -days)}T00:00:00Z`), to: here, label: `the past ${days === 1 ? "day" : `${days} days`}` }); }
   let pool = rows;
@@ -111,7 +111,7 @@ function given(text) {
     const mg = said === "µg/m³" ? Number(amount[1]) : mass ? value * mass : value;
     return { location: null, aqi, category, dominant_pollutant: name, answer: `${name.replace(/^./, (letter) => letter.toUpperCase())} of ${amount[1]} ${said} gives a US AQI of ${aqi}, ${category}. That reads it as a ${period}, which is what the EPA's scale uses. The WHO guideline is ${limit} µg/m³ over ${over.replace("-hour", " hours")}, so this is ${mg > limit ? `${one(mg / limit)} times` : "within"} it. ${advice}` };
   }
-  const index = text.match(/\b(?:aqi|index)\b[^\d?]{0,30}?(\d{1,3})\b(?!\s*(?:µg|μg|ug|to\b|-\s*\d|days?|hours?|am|pm))|\b(\d{1,3})\s+(?:us\s+)?(?:aqi|air quality)\b/i);
+  const index = /-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+/.test(text) ? null : text.match(/\b(?:aqi|index)\b[^\d?]{0,30}?(\d{1,3})\b(?!\s*(?:µg|μg|ug|to\b|-\s*\d|days?|hours?|am|pm))|\b(\d{1,3})\s+(?:us\s+)?(?:aqi|air quality)\b/i);
   if (index) {
     const aqi = Number(index[1] ?? index[2]);
     if (aqi <= 500) { const { category, advice } = levelOf(aqi); return { location: null, aqi, category, dominant_pollutant: null, answer: `${opening(text, aqi)}An AQI of ${aqi} is ${category} on the US scale. ${advice}` }; }

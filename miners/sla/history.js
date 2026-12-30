@@ -86,3 +86,17 @@ export async function fromAmazon(now) {
   }));
   return { parts, events, oldest: 0, page: "health.aws.amazon.com" };
 }
+
+// Slack keeps its own list, where an outage is a full stop and an incident touches some users.
+export async function fromSlack(now) {
+  const host = "slack-status.com";
+  const { data } = await fetchJson(`https://${host}/api/v2.0.0/history`, { hosts: [host], name: "Slack status", timeoutMs: 9000, maxBytes: 5_000_000 });
+  const parts = {};
+  const events = data.filter(({ type }) => type !== "notice").map((one) => {
+    const [start, end] = [Date.parse(one.date_created), one.status === "active" ? now : Date.parse(one.date_updated)];
+    const weight = one.type === "outage" ? 1 : 0;
+    if (weight) (parts.Slack ??= []).push([start, end, weight]);
+    return { title: headline(one.title), impact: weight ? "critical" : "minor", start, end, parts: ["Slack"] };
+  });
+  return { parts, events, oldest: Math.min(now, ...data.map((one) => Date.parse(one.date_created))), page: host };
+}

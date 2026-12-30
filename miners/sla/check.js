@@ -5,7 +5,7 @@ import { readPeriod } from "../../lib/period.js";
 import { PAGES } from "../../lib/statuspages.js";
 import { percent } from "../uptime/sums.js";
 import { slaAdvice } from "./advice.js";
-import { covered, fromAmazon, fromGoogle, fromStatuspage } from "./history.js";
+import { covered, fromAmazon, fromGoogle, fromSlack, fromStatuspage } from "./history.js";
 import { creditFor, figures, fromFigures, leadFor, stepsIn } from "./sums.js";
 import { VENDORS } from "./vendors.js";
 
@@ -56,6 +56,7 @@ const wordsOf = (name) => flat(name).trim().split(" ").filter((word) => word.len
 
 async function record(vendor, now) {
   if (vendor.name === "AWS") return fromAmazon(now);
+  if (vendor.name === "Slack") return fromSlack(now);
   if (vendor.name === "GCP" || vendor.name === "Google Workspace") return fromGoogle(vendor.name, now);
   const page = pageOf(vendor.name);
   return page ? fromStatuspage(page, now) : null;
@@ -83,7 +84,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const service = vendor && (serviceIn(vendor, asked) ?? serviceIn(vendor, question));
   const name = service?.[0] ?? vendor?.name ?? null;
   const target = service?.[1] ?? vendor?.uptime ?? null;
-  const steps = service?.[2]?.length ? service[2] : (vendor?.tiers ?? []).map(([below, credit], i) => [i === 0 && target ? target : below, credit]).filter(([below], i) => i === 0 || below < target);
+  const steps = service?.[2]?.length ? service[2] : (vendor?.tiers.length === 1 && vendor.tiers[0][1] === 100 ? [] : vendor?.tiers ?? []).map(([below, credit], i) => [i === 0 && target ? target : below, credit]).filter(([below], i) => i === 0 || below < target);
   // Amazon's middle step is 30% for EC2 and 25% for its other services.
   if (vendor?.name === "AWS" && service && service[0] !== "Amazon EC2") for (const step of steps) if (step[1] === 30) step[1] = 25;
   const brought = fromFigures(text, { target, steps, service: name ?? (asked.length < 60 && !/[?%]/.test(asked) ? asked : null), period: when && when.length < 60 ? when : null });
@@ -108,7 +109,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const opens = stated === null ? "" : stated === target ? "Yes. " : "No. ";
   const aim = (stated === null ? figures(text, []).lone : null) ?? target;
   const base = { service: name, sla_target_pct: aim, period: span(range), credit_tiers: steps.map(([below, credit]) => `${credit}% below ${below}%`) };
-  const wantsTerms = /^\W*(?:what|which|how much|how many)\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|actual\w*|violat\w*)\b/i.test(text);
+  const wantsTerms = /^\W*(?:what|which|how much|how many)\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|actual\w*|violat\w*|within|was|were|did|kept|stay\w*)\b/i.test(text);
   const partial = history?.oldest && history.oldest > from;
   const start = partial ? history.oldest : from;
   if (!history || start >= to) return { ...base, uptime_pct: null, compliant: null, answer: `${opens}${promise}.${terms}${claim} ${history ? `Its status page goes back only to ${day(new Date(history.oldest).toISOString().slice(0, 10))}` : failed ? "Its incident record didn't answer just now" : "It has no public incident record that I can read"}, so I can't say whether it was met in ${span(range)}. Send the measured uptime or the downtime and I'll work it out.` };

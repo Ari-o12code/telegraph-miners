@@ -44,6 +44,8 @@ test("sla: works out figures given in the question", async () => {
   assert.match((await ask("Three outages of 12, 9 and 25 minutes hit us in a 30-day month. The target is 99.9%. Compliant?")).answer, /^No, .*46 minutes down/);
   assert.match((await ask("The SLA requires p95 latency under 200 ms. Last month it was 240 ms. Met or breached?")).answer, /^The SLA was breached: it measured 240 ms/);
   assert.equal((await ask("Uptime was 99.95% and SLA 99.9%. Is the provider in breach?")).compliant, true);
+  assert.match((await ask("Our vendor guarantees 99.9% a quarter. We logged outages of 1 hour 10 minutes and 55 minutes in Q3. Did they keep it?")).answer, /^Yes, the SLA was met.*leaves/);
+  assert.match((await ask("Uptime was 99.2% in December against a 99.5% SLO. By how many minutes did it miss?")).answer, /^The SLA was breached.*went over by 2\.2 hours/);
   const steps = stepsIn("10% credit below 99.9%, 25% credit below 99%");
   assert.deepEqual([creditFor(98, steps), creditFor(99.5, steps), creditFor(99.95, steps)], [25, 10, 0]);
 });

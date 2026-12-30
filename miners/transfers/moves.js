@@ -51,8 +51,9 @@ export async function readBitcoin(hash) {
       const { status, data } = await fetchJson(`https://${host}/api/tx/${hash}`, { name: host, hosts: [host], timeoutMs: 7000 });
       if (status !== 200 || data?.txid !== hash) { missing += 1; continue; }
       const tip = data.status?.confirmed ? await fetchJson(`https://${host}/api/blocks/tip/height`, { name: host, hosts: [host], timeoutMs: 5000 }).then((one) => Number(one.data)).catch(() => null) : null;
-      const senders = [...new Set(data.vin.map(({ prevout }) => prevout?.scriptpubkey_address).filter(Boolean))];
-      const paid = data.vout.filter(({ scriptpubkey_address: address }) => address);
+      const senders = [...new Set(data.vin.map(({ prevout }) => prevout?.scriptpubkey_address ?? (prevout?.scriptpubkey_type === "p2pk" ? `public key ${prevout.scriptpubkey.slice(2, 12)}...` : null)).filter(Boolean))];
+      // The earliest payments went to a bare public key, which has no address.
+      const paid = data.vout.filter(({ value }) => value > 0).map((out) => ({ ...out, scriptpubkey_address: out.scriptpubkey_address ?? (out.scriptpubkey_type === "p2pk" ? `public key ${out.scriptpubkey.slice(2, 12)}...` : null) })).filter(({ scriptpubkey_address: address }) => address);
       const change = paid.length > 1 ? new Set(senders) : new Set();
       return {
         chain: "Bitcoin", coin: "BTC", status: data.status?.confirmed ? "confirmed" : "pending", block: data.status?.block_height ?? null, time: iso(data.status?.block_time), confirmations: tip && data.status?.block_height ? tip - data.status.block_height + 1 : null, from: senders[0] ?? null, senders, to: null,
