@@ -1,0 +1,104 @@
+import { badInput } from "../../lib/errors.js";
+import { FARES } from "./airlines.js";
+import { fromCode } from "./basis.js";
+import { fromTerms } from "./terms.js";
+
+const say = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
+const TOPICS = [
+  [/\b24[- ]hours?\b[^?]*\b(?:cancel\w*|refund\w*|rule|free|change)\b|\b(?:cancel\w*|refund\w*|rule)\b[^?]*\b24[- ]hours?\b/i, "Yes. On flights to, from or within the US, an airline must let you hold a booking or cancel it for a full refund within 24 hours, when you booked directly with it at least 7 days before departure. It covers non-refundable and basic economy fares too. Elsewhere it is each airline's own choice, and many offer it.", true, null],
+  [/\b(?:airline|carrier|they)\b[^?]*\b(?:cancel\w*|delay\w*|reschedul\w*|chang\w* (?:my|the) (?:flight|schedule|time))\b|\bcancell?ed (?:my |the |by the )?(?:flight|airline)|\bflight (?:was|is|gets?|has been) (?:cancell?ed|delayed)/i, "Yes. When the airline cancels, a refund is due even on a non-refundable fare. In the US that also holds when a domestic flight moves by 3 hours or more, or an international one by 6, and you turn down the new flight. It must be paid within 7 business days to a credit card. In the EU and UK you choose between a refund within 7 days and another flight, and may be owed compensation of up to 600 euros.", true, null],
+  [/\bnon-?refundable\b[^?]*\b(?:tax\w*|mean\w*|any(?:thing)? back|credit|difference|vs|versus|or refundable)\b|\bwhat\b[^?]*\bnon-?refundable\b/i, "A non-refundable fare gives no cash back when you cancel by choice. Many still give a travel credit, sometimes less a fee, and unused government taxes can often be claimed. A refund is still due when the airline cancels, and within 24 hours of booking on US trips.", false, null],
+  [/\bno[- ]?show\b/i, "If you miss the flight without cancelling first, most fares lose all their value and the airline cancels the later flights on the same ticket. Flexible fares usually charge a no-show fee instead. Cancel or change before departure, even by minutes, to keep what the fare allows.", null, null],
+  [/\bname (?:change|correction)|\bchange (?:the|my|a) (?:passenger )?name|\btransfer\w*\b[^?]*\b(?:ticket|someone|another)/i, "Mostly not. Airline tickets can't be passed to someone else on most full-service airlines, though spelling mistakes are corrected, often free within 24 hours. Low-cost airlines such as Ryanair, easyJet and Wizz Air sell a full name change for about 50 to 160 pounds or euros.", null, null],
+  [/\badvance purchase\b|\bminimum stay\b|\bsaturday night\b|\bmaximum stay\b/i, "An advance purchase rule means that the fare must be bought a set number of days before departure, often 7, 14 or 21. A minimum stay, such as a Saturday night, and a maximum stay limit when you may fly back. Break one of these and the ticket is repriced at the next fare that fits, plus any change fee.", null, null],
+  [/\b(?:combin\w*|mixed?|different fares|two fares|both fares|one ticket)\b[^?]*\b(?:rule\w*|fare\w*|restrict\w*|appl\w*)/i, "When one ticket mixes fares, the strictest rules usually apply to the whole ticket. A flexible outbound with a basic return is treated as basic for refunds, and often for changes too. Two separate tickets keep their own rules.", null, null],
+  [/\bfare difference\b|\bdifference in fare\b|\bno change fee\b[^?]*\b(?:free|mean|pay)/i, "No change fee doesn't mean a free change. You still pay the difference when the new flight costs more. When it costs less, some airlines give the rest as credit and others keep it.", null, 0],
+  [/\b(?:partly|partially|half|one leg|outbound|return leg|first leg)\b[^?]*\b(?:used|flown|unused|refund\w*)/i, "Once part of the ticket is used, a refund is worked out again: the airline takes the full price of the flown part from what you paid, and refunds what is left only if the fare allows it. On discounted fares that is often nothing but taxes.", null, null],
+  [/\bbasic economy\b/i, "Basic economy is the cheapest fare and the strictest. Most US airlines allow no changes and give no refund after the first 24 hours, the seat is given at check-in, and you board last. Some let you cancel for part of the value as credit.", false, null],
+  [/\b(?:fully )?(?:flexible|refundable|flex) (?:fare|ticket)s?\b|\bfull[- ]fare\b/i, "A flexible or fully refundable fare lets you change without a fee and get your money back to the way you paid. You still pay any fare difference on a change, and a no-show can cost a fee, so cancel before departure.", true, 0],
+];
+const CHANGE = /\b(?:chang\w*|rebook\w*|reschedul\w*|modif\w*|switch\w*|mov(?:e|ing) (?:my|the) (?:flight|date)|different (?:date|day|flight))\b/i;
+const REFUND = /\b(?:refund\w*|cancel\w*|money back|get back|reimburs\w*)\b/i;
+
+const moves = (fare) => (fare.change === "no" ? "no changes" : fare.change === 0 ? fare.changing : /^(?:[A-Z]{0,2}[$£€]|an? |about|from)/.test(fare.changing) ? `changes cost ${fare.changing}` : `changes ${fare.changing}`);
+const canChange = (fare) => (fare.change === "no" ? "No" : "Yes");
+function describe(fare) {
+  const change = `Changes: ${fare.change === "no" ? "" : "allowed, "}${fare.changing}.`;
+  const back = `Cancelling: ${fare.refunding}.`;
+  return `${change} ${back}${fare.other.length ? ` Also: ${fare.other.join("; ")}.` : ""}`;
+}
+const values = (fare, name) => ({ fare: name, refundable: fare.refund === "yes" || (fare.refund === "fee" && !/credit|no refund/.test(fare.refunding)), change_fee: typeof fare.change === "number" ? fare.change : null, rules: [fare.change === "no" ? "changes not allowed" : `changes: ${fare.changing}`, `cancelling: ${fare.refunding}`, ...fare.other] });
+
+function pickFares(text) {
+  const airlines = [...new Set(FARES.filter(({ said }) => said.test(text)).map(({ airline }) => airline))];
+  const at = (airline) => text.search(FARES.find((row) => row.airline === airline).said);
+  return airlines.map((airline) => {
+    const rows = FARES.filter((row) => row.airline === airline);
+    // With several airlines, each fare name belongs to the airline before it.
+    const next = Math.min(...airlines.map(at).filter((one) => one > at(airline)), text.length);
+    const own = (airlines.length > 1 ? text.slice(at(airline), next) : text).replace(/\b(?:non-?|not )refundable\b/gi, " ");
+    const bare = own.replace(new RegExp(rows[0].said.source, `${rows[0].said.flags}g`), " ");
+    // The longest name that fits wins: Flex Plus before Flex.
+    const fits = rows.map((row) => ({ row, hit: bare.match(row.kind)?.[0] ?? "" })).filter(({ hit }) => hit).sort((a, b) => b.hit.length - a.hit.length);
+    const strong = fits.filter(({ hit }) => !/^(?:economy|main|standard|economy class)$/i.test(hit));
+    return { airline, rows, named: (strong[0] ?? fits[0])?.row ?? (rows.length === 1 ? rows[0] : null) };
+  });
+}
+
+export function fareRule({ fare = "", question = "" }) {
+  const text = [question, fare && !question.includes(fare) ? fare : ""].filter(Boolean).join("\n");
+  if (!/[\p{L}\d]/u.test(text)) throw badInput("Name the airline and the fare, such as Delta Main Basic, or paste the fare's rules.");
+  const asked = question.split(/(?<=[.!?])\s+/).filter((part) => /\?/.test(part)).at(-1) ?? (question || fare);
+  const terms = fromTerms(text, asked);
+  if (terms) return { fare: fare.slice(0, 120) || null, ...terms };
+  const code = fromCode(text, asked);
+  if (code) return code;
+
+  const found = pickFares(text);
+  const topic = TOPICS.find(([pattern]) => pattern.test(asked)) ?? TOPICS.find(([pattern]) => pattern.test(text));
+  const general = topic && { fare: fare.slice(0, 120) || null, refundable: topic[2], change_fee: topic[3], rules: [], answer: topic[1] };
+  if (!found.length) {
+    if (general) return general;
+    return { fare: fare.slice(0, 120) || null, refundable: null, change_fee: null, rules: [], verified: false, answer: `I have no published rules on record for ${(fare || question).trim().slice(0, 80)}, so I won't guess a fee. The fare conditions on the ticket or in the booking decide it. As a guide, the cheapest fares are non-refundable and either can't be changed or cost a fee, and flexible fares can be changed freely and refunded.` };
+  }
+  const naming = /\bname\b/i.test(asked) && found[0].rows.flatMap(({ other }) => other).find((one) => /\bname\b/i.test(one));
+  if (naming) return { fare: found[0].airline, refundable: null, change_fee: null, rules: [naming], answer: `${/^\W*(?:can|could|may|is)\b/i.test(asked) ? "Yes, for a fee. " : ""}On ${found[0].airline}, ${naming}. Small spelling mistakes are usually corrected free or cheaply soon after booking.` };
+  if (general && /\b24[- ]hours?\b|\bcancell?ed\b|\bname\b|\bno[- ]?show\b/i.test(asked) && !/\b(?:name|no[- ]?show)\b/i.test(asked.match(/name|no-?show/i) && found[0].named?.other.some((one) => /name|no-show/i.test(one)) ? asked : "")) return { ...general, fare: found[0].named ? `${found[0].airline} ${found[0].named.fare}` : found[0].airline };
+
+  if (found.length > 1) {
+    const rows = found.slice(0, 4).map(({ airline, rows: all, named }) => ({ airline, row: named ?? all.find(({ kind }) => kind.test("standard economy")) ?? all[0] }));
+    const cost = ({ row }) => (row.change === "no" ? 1e4 : row.change === "fee" ? 150 : row.change);
+    const back = ({ row }) => ({ yes: 0, fee: 1, credit: 2, no: 3 })[row.refund];
+    const wantsBack = REFUND.test(asked) && !CHANGE.test(asked);
+    const rank = wantsBack ? (row) => back(row) * 1000 + cost(row) / 100 : (row) => cost(row) * 10 + back(row);
+    const sorted = [...rows].sort((a, b) => rank(a) - rank(b));
+    const tie = wantsBack ? back(sorted[0]) === back(sorted[1]) : cost(sorted[0]) === cost(sorted[1]) && back(sorted[0]) === back(sorted[1]);
+    return { ...values(sorted[0].row, `${sorted[0].airline} ${sorted[0].row.fare}`), answer: `${tie ? "They are about equally strict" : `${sorted[0].airline} is more flexible`}. ${rows.map(({ airline, row }) => `${airline} ${row.fare}: ${moves(row)}; ${row.refunding}`).join(". ")}.` };
+  }
+
+  const [{ airline, rows, named }] = found;
+  if (!named) {
+    const list = rows.map((row) => `${row.fare}: ${moves(row)}. ${row.refunding[0].toUpperCase()}${row.refunding.slice(1)}`);
+    const usual = rows.find(({ kind }) => kind.test("standard")) ?? rows[0];
+    return { ...values(usual, airline), answer: `It depends on the ${airline} fare. ${list.map((one) => one[0].toUpperCase() + one.slice(1)).join(". ")}. The fare conditions on the booking decide.` };
+  }
+  const name = `${airline} ${named.fare}`;
+  const yesNo = /^\W*(?:can|could|is|are|does|do|will|would|may|am)\b|^\W*if\b[^?]*\b(?:can|do|will|would|could|am) (?:i|we|they)\b/i.test(asked);
+  const claim = /\b(?:is (?:that|this|it) (?:right|true|correct|so)|right\?|correct\?|true\?)/i.test(asked);
+  const denied = /\b(?:non-?refundable|not refundable|can'?t|cannot|no refund|not allowed|doesn'?t|isn'?t)\b/i.test(text.replace(asked, "").concat(claim ? asked : ""));
+  let lead = "";
+  if (yesNo || claim) {
+    const aboutChange = CHANGE.test(asked) && !(REFUND.test(asked) && asked.search(REFUND) < asked.search(CHANGE));
+    const free = /\bfree\b|\bwithout (?:a |any )?(?:fee|charge|cost)|\bno (?:fee|charge)/i.test(asked);
+    const early = /\bfree\b/i.test(asked) && REFUND.test(asked) && named.other.some((one) => /free to cancel/i.test(one));
+    if (early) lead = "Yes, when departure is far enough ahead. ";
+    else if (/\b(?:credit|voucher)\b/i.test(asked) && !aboutChange) lead = named.refund === "credit" ? "Yes. " : named.refund === "no" && !/credit/i.test(named.refunding) ? "No. " : "";
+    else if (aboutChange) lead = free ? (named.change === 0 ? "Yes, though you pay any fare difference. " : "No. ") : `${canChange(named)}. `;
+    else if (REFUND.test(`${asked} ${claim ? text : ""}`) || /\bnon-?refundable\b/i.test(asked)) {
+      const good = named.refund === "yes" ? "Yes. " : named.refund === "fee" ? "Yes, for a fee. " : named.refund === "credit" ? "No, not in cash. " : "No. ";
+      lead = /\bnon-?refundable\b|\bnot refundable\b/i.test(asked) || (claim && denied) ? (named.refund === "no" || named.refund === "credit" ? "Yes. " : "No. ") : good;
+    }
+  }
+  const day = /\b24[- ]hours?\b/.test(text) ? "" : /^(?:American|Delta|United|Southwest|JetBlue|Alaska|Hawaiian|Frontier|Spirit|Allegiant)/.test(airline) ? " Any fare can be cancelled for a full refund within 24 hours of booking, when it was bought at least 7 days before departure." : "";
+  return { ...values(named, name), answer: `${lead}${name}. ${describe(named)}${day} Fares change, so check the conditions shown on the booking.` };
+}

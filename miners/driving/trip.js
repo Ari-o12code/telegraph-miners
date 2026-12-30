@@ -32,6 +32,9 @@ async function onMap(text) {
   const [one] = Array.isArray(data) ? data : [];
   if (!one) return null;
   const parts = one.display_name.split(", ");
+  // A map name with none of the words asked for, such as a school in the district, would mislead.
+  const asked = plain(text).split(" ").filter((word) => word.length > 3);
+  if (asked.length && !asked.some((word) => plain(one.name ?? "").includes(word))) return { label: [text.split(",")[0], parts.at(-1)].join(", ").slice(0, 120), lat: Number(one.lat), lon: Number(one.lon) };
   return { label: [...new Set([one.name || parts.slice(0, 2).join(" "), parts.at(-1)])].join(", ").slice(0, 120), lat: Number(one.lat), lon: Number(one.lon) };
 }
 export async function placeOf(raw) {
@@ -46,7 +49,7 @@ export async function placeOf(raw) {
 
 async function route(stops, profile) {
   const path = stops.map(({ lat, lon }) => `${lon.toFixed(5)},${lat.toFixed(5)}`).join(";");
-  const { data } = await whenFree(() => fetchJson(`https://${ROUTER}/routed-${profile}/route/v1/driving/${path}?overview=false`, { hosts: [ROUTER], name: "The route service", timeoutMs: 15_000, cf: edgeCache(604_800) }), [1200, 3000]);
+  const { data } = await whenFree(() => fetchJson(`https://${ROUTER}/routed-${profile}/route/v1/driving/${path}?overview=false`, { hosts: [ROUTER], name: "The route service", timeoutMs: 15_000, missing: [400, 404], cf: edgeCache(604_800) }), [1200, 2500, 5000]);
   const best = data?.routes?.[0];
   if (!best || data.waypoints?.some(({ distance }) => distance > 25_000)) return null;
   return { seconds: best.duration, km: best.distance / 1000, legs: best.legs.map(({ duration, distance }) => ({ seconds: duration, km: distance / 1000 })) };
@@ -112,9 +115,16 @@ export async function tripTime({ origin = "", destination = "", question = "" })
     if (mode === "fly") return { mode, said, km: line, seconds: (line / 800) * 3600 + 1800, air: true };
     const rail = mode === "train" && !stops.length ? trainTime(start.label, end.label) : null;
     if (rail) return { mode, said, km: line, seconds: rail, rail: true };
-    const found = await whole(places, profile ?? "car").catch((error) => { if (profile === "car" || error.status !== 503) throw error; return null; });
+    let found;
+    // With the route service away, the straight line and usual speeds give an estimate.
+    try { found = await whole(places, profile ?? "car"); } catch (error) {
+      if (error.status !== 503) throw error;
+      const km = places.slice(1).reduce((sum, place, at) => sum + crow(places[at], place), 0) * 1.3;
+      const speed = profile === "foot" ? 4.8 : profile === "bike" ? 16 : km < 40 ? 35 : km < 150 ? 65 : 85;
+      found = { km, seconds: (km / speed) * 3600, rough: true };
+    }
     if (!found) return { mode, said, none: true };
-    return { mode, said, km: found.km, tunnel: found.tunnel, seconds: mode === "bus" ? found.seconds * 1.35 : mode === "train" ? (found.km / 85) * 3600 + 600 : found.seconds, guess: mode === "bus" || mode === "train" };
+    return { mode, said, km: found.km, tunnel: found.tunnel, rough: found.rough, seconds: mode === "bus" ? found.seconds * 1.35 : mode === "train" ? (found.km / 85) * 3600 + 600 : found.seconds, guess: mode === "bus" || mode === "train" };
   }));
   const [first] = trips;
   const base = { origin: start.label, destination: end.label, mode: first.mode };
@@ -128,7 +138,7 @@ export async function tripTime({ origin = "", destination = "", question = "" })
   const slow = first.mode === "drive" ? ` That is without heavy traffic${long ? " or rest stops, so allow" : ", so allow"} up to about ${sayTrip(total * (long ? 1.2 : first.km < 40 ? 1.5 : 1.25))}${long ? " with breaks" : " at busy times"}.` : first.air ? " That is time in the air. Add about 2 to 3 hours for the airport." : first.rail ? " That is the usual time of the fastest direct trains. Slower services take longer, and stations add time at each end." : first.guess ? " I don't have timetables, so that is an estimate from the road distance. Check the operator for departures." : "";
   const core = `${first.said} from ${name} takes about ${sayTrip(total)}${rest ? `, with ${sayTrip(rest)} of stops counted` : ""}, for ${sizes(first.km)}${first.air || first.rail ? " in a straight line" : ""}.`;
   const others = trips.slice(1).map((trip) => (trip.none ? `${trip.said} isn't possible.` : `${trip.said} takes about ${sayTrip(trip.seconds)}${trip.air ? " in the air" : ""}.`)).join(" ");
-  return { ...base, duration: Math.round(total), distance_km: Math.round(first.km * 10) / 10, distance_miles: Math.round((first.km / MILE) * 10) / 10, ...extra, answer: `${lead}${core}${others ? ` ${others}` : ""}${first.tunnel ? " That goes by the Channel Tunnel shuttle, with about 75 minutes counted for loading and crossing." : ""}${slow}`.replace(/\s+/g, " ") };
+  return { ...base, duration: Math.round(total), distance_km: Math.round(first.km * 10) / 10, distance_miles: Math.round((first.km / MILE) * 10) / 10, ...extra, answer: `${lead}${core}${others ? ` ${others}` : ""}${first.rough ? " That is an estimate from the distance, because the route service is busy." : ""}${first.tunnel ? " That goes by the Channel Tunnel shuttle, with about 75 minutes counted for loading and crossing." : ""}${slow}`.replace(/\s+/g, " ") };
 }
 
 const five = (minutes) => Math.round(minutes / 5) * 5;
@@ -143,7 +153,9 @@ function asked({ text, question, total, first, trips, leave, arrive }) {
     const spare = Math.round((due - eta) / 5) * 5;
     return { answer: `${yesNo || /\bmake it\b|\bin time\b|\bon time\b/i.test(wants) ? (spare > minutes * 0.15 ? "Yes. " : spare >= 0 ? "Only just. " : "No. ") : ""}Leaving at ${sayTime(leave.at, leave.long)} gets you there at about ${sayTime(eta, leave.long)}, ${sayTrip(Math.abs(spare) * 60)} ${spare >= 0 ? "before" : "after"} ${sayTime(arrive.at, arrive.long)}. `, extra: { arrival: sayTime(eta, leave.long) } };
   }
-  if (arrive) return { answer: `Leave by about ${sayTime(five(arrive.at - minutes), arrive.long)} to be there at ${sayTime(arrive.at, arrive.long)}, and earlier if traffic is likely. `, extra: { departure: sayTime(five(arrive.at - minutes), arrive.long) } };
+  // A flight needs time at the airport as well.
+  const early = /\bflight\b/i.test(text) ? 120 : 0;
+  if (arrive) { const go = sayTime(five(arrive.at - minutes - early), arrive.long); return { answer: `Leave by about ${go} ${early ? `to have 2 hours at the airport before ${sayTime(arrive.at, arrive.long)}` : `to be there at ${sayTime(arrive.at, arrive.long)}`}, and earlier if traffic is likely. `, extra: { departure: go } }; }
   if (leave) return { answer: `You would arrive at about ${sayTime(five(leave.at + minutes), leave.long)}, on the clock of the place you leave from. `, extra: { arrival: sayTime(five(leave.at + minutes), leave.long) } };
   if (trips.length > 1 && trips.every((trip) => !trip.none) && /\b(?:or|vs|versus|faster|quicker|than|compare\w*)\b/i.test(text)) {
     const door = (trip) => trip.seconds + (trip.air ? 9000 : 0);

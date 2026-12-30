@@ -14,6 +14,9 @@ const near = (text, words) => { const match = text.match(new RegExp(`${words}\\s
 export function times(text) {
   const leave = near(text, "\\b(?:leav\\w*|left|depart\\w*|set(?:ting)? (?:off|out)|start\\w*|go|going|head\\w*|pick(?:ed)? up|it(?:'s| is)(?: now)?|now|current time(?: is)?|at)\\b(?:(?!\\b(?:by|before|arriv\\w*|until|reach\\w*)\\b)[^.?!]){0,45}?");
   const arrive = near(text, "\\b(?:by|before|arriv\\w*(?: there)?(?: at| by)?|be (?:there|in [\\w ]{2,20}) (?:at|by|for)|get there (?:at|by|for)|no later than|reach\\w*[^.?!]{0,25} (?:at|by)|starts? at|flight (?:is )?(?:at|leaves at)|meeting (?:is )?at|check-?in (?:is )?at)\\b\\s*");
+  // "A 7 pm dinner" is a time to be there by.
+  const event = arrive ? null : text.match(new RegExp(`${CLOCK}\\s+(?:dinner|lunch|meeting|flight|appointment|show|start|check-?in|wedding|train|kick-?off|class|interview|deadline|ferry|concert|game|match)\\b`, "i"));
+  if (event) return { leave: leave && leave.at !== minutes(event)?.at ? leave : null, arrive: minutes(event) };
   return { leave: arrive && leave && arrive.at === leave.at ? null : leave, arrive };
 }
 export function sayTime(exact, long) {

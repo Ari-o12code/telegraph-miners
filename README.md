@@ -65,6 +65,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `carriers` | `/v1/coverage?carrier=&area=` | Whether a carrier delivers to an address or postal code, and with which services | carriers' published service areas, GeoNames (CC BY 4.0) for places |
 | `returns` | `/v1/returns?retailer=` | How long a shop takes returns, on what terms, and whether a purchase is still in time | published return policies |
 | `driving` | `/v1/trip?origin=&destination=` | How long a trip takes by road, bike or on foot, and when to leave | OpenStreetMap, FOSSGIS route service |
+| `fares` | `/v1/fare?fare=` | What an airline fare allows: changes, fees and refunds | airlines' published fare conditions |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |

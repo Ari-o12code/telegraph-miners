@@ -33,6 +33,7 @@ const FIELDS = {
   VALIDATOR_PERFORMANCE_VERIFY_GENERAL: "effective_balance",
   VENDOR_VERIFY_GENERAL: "valid",
   ROUTE_ETA_GENERAL: "duration",
+  FARE_RULE_VERIFY_GENERAL: "refundable",
   LIQUIDITY_DEPTH_VERIFY_GENERAL: "liquidity_usd",
   CRYPTO_YIELD_RATE_GENERAL: "supply_apy",
   GRID_POWER_PRICE_GENERAL: "lmp_usd_per_mwh",

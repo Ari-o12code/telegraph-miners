@@ -80,6 +80,13 @@ const COVERAGE = [
   covers("FedEx", "Moscow, Russia", "", /^No\. .*sanctions/), covers("any", "96815", "Which carriers deliver to 96815?", /UPS, FedEx, USPS.*Hawaii/), covers("Canada Post", "X0A 0H0", "", /^Yes\. .*northern territories/), covers("GIG Logistics", "Kano, Nigeria", "", /^Yes\. .*Kano, Nigeria/), covers("our courier", "30418", "Our courier serves ZIP codes 30000-30399 and 31100-31199. Is 30418 covered?", /^No\. 30418 is outside/),
   covers("our carrier", "customer address", "The carrier's service area is within 25 miles of the depot. The customer is 32 miles away. Can it deliver?", /^No\. The limit is 25 miles/), covers("carrier", "general", "What is a remote area surcharge?", /surcharge and a day or more/), covers("Yodel", "Paris", "", /^No\. /), covers("UPS and FedEx", "Honolulu, HI", "", /^Yes, both/), covers("Blue Dart", "110001", "", /^Yes\. .*India/),
 ];
+const fare = (name, question, pattern) => ["fares", "/v1/fare", { fare: name, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const FARE_RULES = [
+  fare("Delta Main Basic", "", /not allowed.*partial eCredit/), fare("United Basic Economy", "Can I change a United basic economy ticket?", /^No\./), fare("Southwest Choice Preferred", "Is a Southwest Choice Preferred fare refundable?", /^Yes\./), fare("KLX14NR", "What does fare basis KLX14NR mean and is it refundable?", /14 days before.*non-refundable/),
+  fare("fare rule", "Fare rule: non-refundable. Changes permitted for USD 75 plus fare difference. The new flight costs $40 more. What will the change cost?", /115/), fare("policy", "Cancellation more than 7 days before departure $50, within 7 days $150. I cancel 3 days before. What do I pay?", /\$150/), fare("ticket", "I paid $650 and the cancellation fee is $200 on this refundable fare. How much do I get back?", /\$450/),
+  fare("any", "The airline cancelled my flight and says my ticket is non-refundable. Can I get a refund?", /^Yes\./), fare("Singapore Airlines Economy Value", "Cancellation fee on a long flight?", /S\$510/), fare("easyJet", "Can I change the name on an easyJet ticket?", /^Yes, for a fee/), fare("24 hour rule", "Does the 24-hour cancellation rule cover basic economy?", /^Yes\./),
+  fare("Lufthansa or Qatar", "Which is more flexible, Lufthansa Economy Light or Qatar Economy Classic?", /^Qatar/), fare("Zephyr Air Saver", "Can I change it?", /no published rules/),
+];
 const trip = (origin, destination, question, pattern) => ["driving", "/v1/trip", { origin, destination, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const TRIPS = [
   trip("Leeds", "London", "Leaving Leeds at 7 am, when will I reach London?", /arrive at about (?:10|11):\d\d AM/), trip("Lagos", "Ibadan", "", /^Driving from Lagos.* takes about [1-3] hour/), trip("Philadelphia", "JFK Airport", "I need to be at JFK by 5:30 pm from Philadelphia. When should I leave?", /^Leave by about [23]:\d\d PM/),
@@ -273,7 +280,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

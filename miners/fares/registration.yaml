@@ -1,0 +1,70 @@
+version: "1"
+kind: miner
+slug: plain-fare-rules
+protocol: generic
+name: Plain Fare Rules
+description: >-
+  What an airline fare allows: whether it can be changed or refunded, what that costs, and what else it limits. Covers the usual fares of about 40 airlines, reads fare basis codes, applies fare terms pasted into the question, and explains the 24-hour and airline cancellation rules.
+base_url: https://miner-fares.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/fare
+    external_path: /v1/fare
+    method: GET
+    description: The change and refund rules of one airline fare.
+    intents: [FARE_RULE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: fare
+            type: string
+            intents: ["*"]
+            description: The airline and fare, such as Delta Main Basic, a fare basis code, or the fare's written terms.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [FARE_RULE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [fare]
+  properties:
+    fare:
+      type: string
+      description: The airline and fare, such as Delta Main Basic, a fare basis code, or the fare's written terms.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    fare: { type: [string, "null"] }
+    refundable: { type: [boolean, "null"] }
+    change_fee: { type: [number, "null"] }
+    rules: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  FARE_RULE_VERIFY_GENERAL:
+    endpoint: /v1/fare
+    input:
+      fare: { from: fare }
+      question: { from: question }
+    output:
+      fare: { path: fare }
+      refundable: { path: refundable }
+      change_fee: { path: change_fee }
+      rules: { path: rules }
