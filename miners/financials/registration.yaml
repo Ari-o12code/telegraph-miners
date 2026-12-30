@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-financial-figures
+protocol: generic
+name: Plain Financial Figures
+description: >-
+  Financial figures for a company, a coin or the crypto market. For companies that report to the SEC: revenue, profit, earnings per share, cash flow, debt, margins, growth and ratios such as P/E, for any fiscal year or quarter since about 2009. For coins: market cap, 24-hour volume, supply and price. Compares names, checks claims and shows the sum behind each ratio.
+base_url: https://miner-financials.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/financials
+    external_path: /v1/financials
+    method: GET
+    description: The financial figures of one company, coin or market.
+    intents: [FINANCIAL_DATA_GENERAL]
+    params:
+      query:
+        required:
+          - name: asset
+            type: string
+            intents: ["*"]
+            description: The company, ticker, coin or market, such as Apple, NVDA, Bitcoin or the crypto market.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [FINANCIAL_DATA_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [asset]
+  properties:
+    asset:
+      type: string
+      description: The company, ticker, coin or market, such as Apple, NVDA, Bitcoin or the crypto market.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    asset: { type: [string, "null"] }
+    market_cap_usd: { type: [number, "null"] }
+    volume_24h_usd: { type: [number, "null"] }
+    metrics: { type: [string, "null"] }
+    as_of: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  FINANCIAL_DATA_GENERAL:
+    endpoint: /v1/financials
+    input:
+      asset: { from: asset }
+      question: { from: question }
+    output:
+      asset: { path: asset }
+      market_cap_usd: { path: market_cap_usd }
+      volume_24h_usd: { path: volume_24h_usd }
+      metrics: { path: metrics }
+      as_of: { path: as_of }

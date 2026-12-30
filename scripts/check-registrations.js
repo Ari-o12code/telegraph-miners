@@ -35,6 +35,7 @@ const FIELDS = {
   ROUTE_ETA_GENERAL: "duration",
   GAME_RESULT_GENERAL: "winner",
   SPORTS_SCORE_GENERAL: "status",
+  FINANCIAL_DATA_GENERAL: "metrics",
   EVENT_OUTCOME_RESOLUTION_GENERAL: "outcome",
   FARE_RULE_VERIFY_GENERAL: "refundable",
   LIQUIDITY_DEPTH_VERIFY_GENERAL: "liquidity_usd",

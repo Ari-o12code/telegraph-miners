@@ -94,6 +94,12 @@ const GAMES = [
 ];
 const score = (game, question, pattern) => ["scores", "/v1/score", { game, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const SCORES = [score("Lakers", "What was the score of the latest Lakers game?", /Lakers .*\d+-\d+/), score("Arsenal", "When do Arsenal play next?", /set for|on now/), score("Chicago Bears", "Bears score December 25, 2026", /21-19/), score("Super Bowl LX", "Final score of Super Bowl LX?", /29-13/)];
+const money = (asset, question, pattern) => ["financials", "/v1/financials", { asset, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const FIGURES = [
+  money("Apple", "What was Apple's total revenue in fiscal 2024?", /391\.04 billion/), money("Starbucks", "Is it true that Starbucks had revenue of more than $40 billion in fiscal 2024?", /^No\..*36\.18/), money("Alphabet", "How did Alphabet's revenue grow from 2021 to 2024?", /35\.86%/), money("Costco", "What was Costco's gross margin in fiscal 2023?", /12\.26%/),
+  money("Visa vs Mastercard", "Which has the higher net margin?", /^Visa has the higher net margin/), money("Microsoft", "What is Microsoft's market capitalization?", /market cap is \$[\d.]+ trillion/), money("Bitcoin", "", /market cap of .*24 hours/), money("Ethereum vs Solana", "Which has the larger market cap?", /^Ethereum/), money("crypto market", "", /whole crypto market is worth/),
+  money("A stock trades at $48 with earnings per share of $3.20. What is the P/E ratio?", "", /is 15\./), money("What does EBITDA mean?", "", /before interest, tax/), money("AMD", "What was AMD's diluted EPS in Q3 2024?", /\$0\.47/), money("Toyota", "What was Toyota's revenue in fiscal 2024?", /45\.1 trillion/), money("Zzyzx Quantum Holdings", "What is its revenue?", /found no company/),
+];
 const outcome = (event, question, pattern) => ["outcomes", "/v1/outcome", { event, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const OUTCOMES = [
   outcome("2026 NBA Finals", "Who won the 2026 NBA Finals?", /Knicks won/), outcome("2024 US presidential election", "Did Kamala Harris win the 2024 US presidential election?", /^No\..*Trump/), outcome("2018 FIFA World Cup", "Verify that Croatia won the 2018 FIFA World Cup.", /^No\. France/), outcome("Fed December 2026", "Did the Fed cut interest rates in December 2026?", /^No\./),
@@ -292,7 +298,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...GAMES, ...OUTCOMES, ...SCORES, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...GAMES, ...OUTCOMES, ...FIGURES, ...SCORES, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],
