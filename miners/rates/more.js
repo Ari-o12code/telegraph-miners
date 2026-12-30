@@ -1,7 +1,7 @@
 import { countryName, findCountry, plain } from "../../lib/countries.js";
 import { notCovered, notFound, unavailable } from "../../lib/errors.js";
 import { fetchJson, fetchText, whenFree } from "../../lib/upstream.js";
-import { DAY_MS, addDays, lastDayOf } from "./when.js";
+import { DAY_MS, addDays, lastDayOf, spanOf } from "./when.js";
 
 const FRED = "fred.stlouisfed.org";
 const ECB = "data-api.ecb.europa.eu";
@@ -177,7 +177,8 @@ const READ = {
 const PUBLISHERS = { dbnomics: "European Central Bank, through DBnomics", fred: "FRED, Federal Reserve Bank of St. Louis", ecb: "European Central Bank", boe: "Bank of England", boc: "Bank of Canada", bis: "Bank for International Settlements", world: "World Bank" };
 const LOOK_BACK_DAYS = { dbnomics: 150, fred: 250, ecb: 150, boe: 120, boc: 60, bis: 120 };
 
-const niceDate = (iso) => (iso.length === 4 ? iso : new Date(`${iso.length === 7 ? `${iso}-01` : iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", ...(iso.length === 7 ? {} : { day: "numeric" }), year: "numeric", timeZone: "UTC" }));
+const QUARTERS = { Q1: "first", Q2: "second", Q3: "third", Q4: "fourth" };
+const niceDate = (iso) => (/-Q/.test(iso) ? `the ${QUARTERS[iso.slice(5)]} quarter of ${iso.slice(0, 4)}` : iso.length === 4 ? iso : new Date(`${iso.length === 7 ? `${iso}-01` : iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", ...(iso.length === 7 ? {} : { day: "numeric" }), year: "numeric", timeZone: "UTC" }));
 
 function result(series, title, from, found, note = "") {
   const shown = found.value.toFixed(Math.max(2, Math.min(4, (String(found.value).split(".")[1] ?? "").length)));
@@ -208,13 +209,13 @@ export async function quoteMore(match, when, now = Date.now()) {
 }
 
 async function quoteFrom(match, { date, month: inMonth, year }, now) {
-  if (match.from === "world") return worldBank(match, year ?? (inMonth ?? date)?.slice(0, 4), now);
+  if (match.from === "world") return worldBank(match, (year ?? inMonth ?? date)?.slice(0, 4), now);
   const today = new Date(now).toISOString().slice(0, 10);
   const { title, from, id } = match;
   if (year || inMonth) {
-    const [start, end] = year ? [`${year}-01-01`, `${year}-12-31`] : [`${inMonth}-01`, lastDayOf(inMonth)];
+    const [start, end] = year ? spanOf(year) : [`${inMonth}-01`, lastDayOf(inMonth)];
     const rows = (await READ[from](id, { from: start, to: end > today ? today : end })).filter(([day, value]) => sane(value) && day >= start.slice(0, day.length) && day <= end);
-    if (rows.length === 0) throw notFound(`${PUBLISHERS[from]} has no value of that rate for ${year ?? niceDate(inMonth)}.`);
+    if (rows.length === 0) throw notFound(`${PUBLISHERS[from]} has no value of that rate for ${niceDate(year ?? inMonth)}.`);
     const mean = rows.reduce((sum, [, value]) => sum + value, 0) / rows.length;
     return result(id, title, from, { value: Number(mean.toFixed(4)), date: year ?? inMonth, period: rows.length > 1 ? "average" : "period" }, end > today ? " That covers the days published so far." : "");
   }

@@ -95,10 +95,25 @@ export function plainDates(text, now) {
     .replace(new RegExp(`\\b${today.slice(0, 4)}-${today.slice(5, 7)}\\b(?!-)`, "g"), " ");
 }
 
-// A bare year, once no day or month is left in the text.
+const ORDER = { first: 1, second: 2, third: 3, fourth: 4 };
+const QUARTER = /\b(?:q([1-4])|([1-4])q|(?:the )?(first|second|third|fourth)[- ]quarter)(?: of)?\b/;
+// The first and last day of "2023" or "2023-Q3".
+export function spanOf(period) {
+  const [year, quarter] = period.split("-Q");
+  if (!quarter) return [`${year}-01-01`, `${year}-12-31`];
+  return [isoDate(year, quarter * 3 - 2, 1), lastDayOf(isoDate(year, quarter * 3, 1).slice(0, 7))];
+}
+
+// A bare year or a quarter of one, once no day or month is left in the text.
 export function readYear(text, now) {
   const years = [...new Set([...text.matchAll(new RegExp(`\\b${YEAR}\\b(?!-)`, "g"))].map(([, year]) => year))];
   const thisYear = new Date(now).toISOString().slice(0, 4);
   if (years.length !== 1 || years[0] > thisYear) return { rest: text };
+  const quarter = text.match(QUARTER);
+  if (quarter) {
+    const number = Number(quarter[1] ?? quarter[2]) || ORDER[quarter[3]];
+    if (`${years[0]}-${String(number * 3 - 2).padStart(2, "0")}` > new Date(now).toISOString().slice(0, 7)) throw no("That quarter hasn't started yet, so there is no published rate for it.");
+    return { year: `${years[0]}-Q${number}`, rest: text.replace(QUARTER, " ").replace(new RegExp(`\\b${years[0]}\\b`, "g"), " ") };
+  }
   return { year: years[0], rest: text.replace(new RegExp(`\\b${years[0]}\\b`, "g"), " ") };
 }

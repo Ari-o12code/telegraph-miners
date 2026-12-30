@@ -9,7 +9,7 @@ const LOAN_KINDS = ["undergraduate Direct Loans", "graduate Direct Unsubsidized 
 const SBA_SPREADS = [[50_000, 6.5], [250_000, 6], [350_000, 4.5], [Infinity, 3]];
 const UNITS = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
 
-export const isStudentLoan = (text) => /\bstudent loans?\b|\bdirect (?:subsidi[sz]ed|unsubsidi[sz]ed|plus)\b|\b(?:parent|grad(?:uate)?) plus\b|\bstafford\b/.test(text);
+export const isStudentLoan = (text) => /\bstudent loans?\b|\bdirect (?:subsidi[sz]ed|unsubsidi[sz]ed|plus|(?:under)?graduate)\b|\b(?:under)?graduate (?:direct )?loans?\b|\b(?:parent|grad(?:uate)?) plus\b|\bstafford\b/.test(text);
 export const isSba = (text) => /\bsba\b|\b7 ?\(a\)|\b7a loans?\b/.test(text);
 // Loans with no published average, whose rate usually moves with prime.
 export const isPrimeBased = (text) => /\bheloc\b|\bhome equity\b|\b(?:small )?business (?:loan|line)|\bcommercial (?:and|&) industrial\b|\bc&i loan|\bconstruction loan|\bline of credit\b/.test(text);

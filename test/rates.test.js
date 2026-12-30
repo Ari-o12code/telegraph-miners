@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
+import { isStudentLoan, studentLoan } from "../miners/rates/loans.js";
+import { readYear, spanOf } from "../miners/rates/when.js";
 import { matchRate } from "../miners/rates/match.js";
 import { quote } from "../miners/rates/rates.js";
 import { SOURCES, parseH15, parseNyFed, parsePmms } from "../miners/rates/sources.js";
@@ -166,4 +168,13 @@ test("long and hostile questions are refused quickly", () => {
   const started = performance.now();
   for (const text of ["2".repeat(500), "1 march ".repeat(60), "week ".repeat(100), "10-".repeat(160), "average ".repeat(62), "savings inflation".repeat(29)]) assert.throws(() => matchRate(text, NOW), { status: 422 });
   assert.ok(performance.now() - started < 100);
+});
+
+test("quarters are read as three months, and a school year picks the student loan rate", () => {
+  assert.equal(readYear("car loan rate in the third quarter of 2023", NOW).year, "2023-Q3");
+  assert.equal(readYear("10-year treasury yield q1 2024", NOW).year, "2024-Q1");
+  assert.deepEqual(spanOf("2023-Q3"), ["2023-07-01", "2023-09-30"]);
+  assert.deepEqual(spanOf("2024"), ["2024-01-01", "2024-12-31"]);
+  assert.ok(isStudentLoan("interest rate on federal direct undergraduate loans for 2023-24"));
+  assert.match(studentLoan("interest rate on federal direct undergraduate loans for 2023-24", NOW).answer, /^5\.50%/);
 });
