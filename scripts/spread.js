@@ -36,6 +36,13 @@ const AGREEMENTS = [
   sla("Amazon S3", "", "What uptime does Amazon S3 commit to, and what credit applies?", /^Amazon S3 publishes a 99\.9% uptime commitment\. Credits: 10% below 99\.9%, 25% below 99%/), sla("Stripe", "November 2026", "Did Stripe meet 99.99% uptime in November 2026?", /^(?:Yes|No), .*99\.99% target/), sla("Zoom", "past 30 days", "Is Zoom compliant with its SLA over the past 30 days?", /^(?:Yes|No), Zoom/),
   sla("Acme Hosting", "Q3 2026", "", /^I can't judge Acme Hosting/), sla("Snowflake", "last month", "Verify Snowflake's SLA compliance for last month.", /Snowflake (?:met|missed) its 99\.9% SLA/),
 ];
+const air = (location, question, pattern) => ["air", "/v1/air", { location, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const AIR = [
+  air("Lagos, Nigeria", "", /^The air quality index \(US AQI\) in Lagos, Nigeria is \d+/), air("Delhi, India", "What is the current AQI in Delhi, and is it safe to run outside?", /^(?:Yes|No)\. .*Delhi, India is \d+/), air("Beijing", "Is the air worse in Beijing or Shanghai right now?", /Beijing, China.*Shanghai, China|Shanghai, China.*Beijing, China/), air("Paris", "What will the air quality be in Paris tomorrow?", /Paris, France is forecast to peak at/),
+  air("Los Angeles", "What was the PM2.5 level in Los Angeles yesterday?", /Los Angeles.*peaked at.*PM2\.5/), air("Kathmandu", "Air quality index in Kathmandu on 2026-11-05", /Kathmandu, Nepal peaked at \d+.*5 Nov 2026/), air("London, UK", "Is NO2 in London above the WHO guideline right now?", /^(?:Yes|No)\. .*guideline for nitrogen dioxide is 25/), air("São Paulo, Brazil", "Current US AQI and dominant pollutant for São Paulo, Brazil", /São Paulo.*main pollutant/),
+  air("6.45, 3.39", "", /6\.45, 3\.39 is \d+/), air("Jakarta", "Compare air quality in Jakarta and Singapore", /Jakarta, Indonesia.*Singapore|Singapore.*Jakarta, Indonesia/), air("Warsaw, Poland", "What is the European air quality index in Warsaw now?", /European index is \d+/), air("What does an AQI of 165 mean?", "", /^An AQI of 165 is Unhealthy/), air("PM2.5 40 µg/m3", "What AQI does a PM2.5 of 40 µg/m3 give?", /AQI of 112/), air("How is the AQI calculated?", "", /breakpoints/),
+  air("Chiang Mai", "Should children with asthma stay indoors in Chiang Mai today?", /^(?:Yes|No)\. /), air("Santiago, Chile", "Average air quality in Santiago, Chile over the past week", /past 7 days.*average is \d+/),
+];
 const patch = (text, passed) => ["changes", "/v1/patch", { patch: text }, "passed", is(passed)];
 const CHANGES = [
   change("Baseline run: 212 passed, 0 failed. After merging the cache refactor: 209 passed, 3 failed (test_ttl_expiry, test_evict_lru, test_warm_start). Is this a regression?", "fail"),
@@ -198,7 +205,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

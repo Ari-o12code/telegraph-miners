@@ -56,6 +56,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `orders` | `/v1/order?po_number=&vendor=` | Whether a purchase order is verified, with its status, amount and vendor | USAspending, a language model |
 | `payments` | `/v1/payment?bin=` | Whether a card prefix, IBAN, SWIFT code or routing number is valid, and its network, bank and country | [BIN List Data](https://github.com/venelinkochev/bin-list-data) and [binlist-data](https://github.com/iannuttall/binlist-data) (CC BY 4.0, merged), openIBAN, GLEIF |
 | `sla` | `/v1/sla?service=&period=` | Whether a service kept its uptime agreement, with uptime, allowed downtime and credits | vendors' status pages, [SLA.directory](https://sla.directory) (CC BY 4.0) |
+| `air` | `/v1/air?location=` | The air quality index of a place now, on a past day or ahead, with its pollutants | Open-Meteo, from Copernicus CAMS |
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |

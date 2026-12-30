@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: plain-air-quality
+protocol: generic
+name: Plain Air Quality
+description: >-
+  The air quality index of a town or a point now, on a past day or for the days ahead, with its category, main pollutant and the level of each pollutant. Compares two places and turns a concentration into an index.
+base_url: https://miner-air.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/air
+    external_path: /v1/air
+    method: GET
+    description: The air quality index of one place, with its category, main pollutant and readings.
+    intents: [AIR_QUALITY_INDEX_GENERAL]
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: The town with its country, or latitude and longitude, such as Lagos, Nigeria.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [AIR_QUALITY_INDEX_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [location]
+  properties:
+    location:
+      type: string
+      description: The town with its country, or latitude and longitude, such as Lagos, Nigeria.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    aqi: { type: [number, "null"] }
+    category: { type: [string, "null"] }
+    location: { type: [string, "null"] }
+    dominant_pollutant: { type: [string, "null"] }
+    pm2_5: { type: [number, "null"] }
+    pm10: { type: [number, "null"] }
+    ozone: { type: [number, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  AIR_QUALITY_INDEX_GENERAL:
+    endpoint: /v1/air
+    input:
+      location: { from: location }
+      question: { from: question }
+    output:
+      aqi: { path: aqi }
+      category: { path: category }
+      location: { path: location }
+      dominant_pollutant: { path: dominant_pollutant }
+      pm2_5: { path: pm2_5 }
+      pm10: { path: pm10 }
+      ozone: { path: ozone }

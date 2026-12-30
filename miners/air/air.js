@@ -1,0 +1,156 @@
+import { addDays, longDate } from "../../lib/dates.js";
+import { badInput, unavailable } from "../../lib/errors.js";
+import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
+import { placeIn } from "../forecast/where.js";
+import { readWindow } from "../forecast/window.js";
+import { POLLUTANTS, RANGES, WHO, european, indexFor, levelOf } from "./index-table.js";
+
+const HOST = "air-quality-api.open-meteo.com";
+export const waits = { pauses: [1500, 4000, 8000] };
+const HOUR_MS = 3_600_000;
+const REACH = 7;
+const FIELDS = ["us_aqi", "european_aqi", ...Object.keys(POLLUTANTS), "dust"];
+const PATTERNS = { pm2_5: /\bpm\s?2[.,]?5\b|\bfine (?:particles?|particulate\w*)\b/i, pm10: /\bpm\s?10\b|\bcoarse particles?\b/i, ozone: /\bozone\b|\bo3\b/i, nitrogen_dioxide: /\bno2\b|\bnitrogen dioxide\b/i, sulphur_dioxide: /\bso2\b|\bsul(?:ph|f)ur dioxide\b/i, carbon_monoxide: /\bcarbon monoxide\b|\bco\b(?=\s*(?:level|conc|is|of|reading|at|in\b|\d))/i };
+const one = (value) => Math.round(value * 10) / 10;
+const iso = (time) => new Date(time).toISOString().slice(0, 10);
+
+const SUBJECT = /\b(?:u\.?s\.?|epa|european?|eu)?\s*(?:air[- ]quality(?: index)?|aqi|caqi|air pollution|pollution|pollutants?|pollutant levels?|smog|haze|particulate matter|fine particles?|particles?|pm\s?2[.,]?5|pm\s?10|ozone|nitrogen dioxide|sul(?:ph|f)ur dioxide|carbon monoxide|no2|so2|o3|n95|ffp2|masks?|air|concentrations?|unhealthy|healthy|hazardous|moderate|safe|unsafe|clean|dirty|polluted|breathe|breathing|outdoors?|outside|exercise|jog(?:ging)?|run(?:ning)?|walk(?:ing)?|cycl(?:e|ing)|children|kids|asthma\w*|readings?|current(?:ly)?|right now|now|live|real[- ]?time|latest|levels?|index|dominant|main|primary|value|category|provide|return|include|including|compare|versus|vs|which|worse|better|cleaner|than|between)\b\.?/gi;
+export const strip = (text) => text.replace(SUBJECT, " ").replace(/\s+([?,.])/g, "$1").replace(/\s+/g, " ").trim();
+
+async function read(place, span) {
+  const url = `https://${HOST}/v1/air-quality?latitude=${place.lat}&longitude=${place.lon}&hourly=${FIELDS.join(",")}&${span}&timezone=auto`;
+  const { data } = await whenFree(() => fetchJson(url, { hosts: [HOST], name: "Open-Meteo", cf: edgeCache(900) }), waits.pauses);
+  if (!Number.isInteger(data?.utc_offset_seconds) || !Array.isArray(data.hourly?.time)) throw unavailable("Open-Meteo sent an unreadable answer. Try again shortly.");
+  return { offsetMs: data.utc_offset_seconds * 1000, rows: data.hourly.time.map((time, i) => ({ at: Date.parse(`${time}Z`), ...Object.fromEntries(FIELDS.map((name) => [name, data.hourly[name]?.[i] ?? null])) })) };
+}
+
+const mean = (rows, key) => { const values = rows.map((row) => row[key]).filter(Number.isFinite); return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null; };
+const peak = (rows, key) => rows.filter((row) => Number.isFinite(row[key])).reduce((best, row) => (!best || row[key] > best[key] ? row : best), null);
+// The pollutant that sets the index, from each one's own reading.
+function leading(row) {
+  const scores = Object.entries(POLLUTANTS).filter(([key]) => Number.isFinite(row[key])).map(([key, { mass }]) => [key, indexFor(key, mass ? row[key] / mass : row[key])]);
+  return scores.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+const nameOf = (key) => (key ? POLLUTANTS[key].name : null);
+
+const TIMED = /\b(?:yesterday|tomorrow|tonight|weekend|next|coming|forecast|will|last|past|previous|ago|mon(?:day)?|tues(?:day)?|wed(?:nesday)?|thurs(?:day)?|fri(?:day)?|satur(?:day)?|sun(?:day)?|\d{4}-\d\d-\d\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))\b/i;
+
+async function at(place, text, now) {
+  const { rows, offsetMs } = await read(place, `past_days=2&forecast_days=${REACH}`);
+  const here = now + offsetMs;
+  const today = iso(here);
+  const timed = TIMED.test(text);
+  if (!timed) {
+    const row = rows.filter((one) => one.at <= here && Number.isFinite(one.us_aqi)).at(-1);
+    if (!row) throw unavailable("Open-Meteo has no air figures for that place yet. Try again shortly.");
+    return { place, row, inside: [row], when: `now (${new Date(row.at).toISOString().slice(11, 16)} local time)`, date: today, live: true, day: rows.filter((one) => one.at <= here && one.at > here - 24 * HOUR_MS) };
+  }
+  const window = readWindow(text.replace(/\blast night\b/gi, "yesterday night"), 0, here, { past: true, offsetMs });
+  const back = text.match(/\b(?:last|past|previous)\s+(\d+|two|three|seven|few)?\s*(day|week|month)s?\b/i);
+  if (back) { const days = back[2][0] === "w" ? 7 * (Number(back[1]) || 1) : back[2][0] === "m" ? 30 : Number(back[1]) || { two: 2, three: 3, seven: 7, few: 3 }[back[1]?.toLowerCase()] || 1; Object.assign(window, { from: Date.parse(`${addDays(today, -days)}T00:00:00Z`), to: here, label: `the past ${days === 1 ? "day" : `${days} days`}` }); }
+  let pool = rows;
+  if (window.from < rows[0].at) pool = [...(await read(place, `start_date=${iso(window.from)}&end_date=${iso(Math.min(window.to - HOUR_MS, rows[0].at - HOUR_MS))}`)).rows, ...rows];
+  const inside = pool.filter((one) => one.at >= window.from && one.at < window.to && Number.isFinite(one.us_aqi));
+  if (!inside.length) throw badInput(`I have no air quality figures for ${window.label}. Forecasts reach about five days ahead, and records go back to 2022.`);
+  return { place, row: peak(inside, "us_aqi"), inside, when: window.label, date: iso(window.from), live: false, ahead: window.to > here, day: inside };
+}
+
+const figures = (row) => ({ pm2_5: row.pm2_5, pm10: row.pm10, ozone: row.ozone, nitrogen_dioxide: row.nitrogen_dioxide, sulphur_dioxide: row.sulphur_dioxide, carbon_monoxide: row.carbon_monoxide });
+const say = (key, value) => `${POLLUTANTS[key].name} ${one(value)} µg/m³`;
+
+function opening(text, aqi) {
+  const asked = text.match(/[^.!?\n]*\?/g)?.at(-1) ?? "";
+  if (!/^\W*(?:is|are|was|will|can|should|do|does|did)\b|,\s*(?:and |so )?(?:is|can|should|will)\b/i.test(asked) || /\bor\b/i.test(asked)) return "";
+  const over = asked.match(/\b(?:above|over|exceed\w*|more than|higher than)\s+(\d{1,3})\b(?!\s*(?:µg|ug|days?|hours?))/i);
+  if (over) return aqi > Number(over[1]) ? "Yes. " : "No. ";
+  const under = asked.match(/\b(?:below|under|less than|lower than)\s+(\d{1,3})\b(?!\s*(?:µg|ug|days?|hours?))/i);
+  if (under) return aqi < Number(under[1]) ? "Yes. " : "No. ";
+  const sensitive = /\b(?:asthma\w*|child(?:ren)?|kids?|baby|babies|elderly|pregnan\w*|heart|lung|copd|sensitive)\b/i.test(asked);
+  if (/\b(?:mask|stay in\w*|avoid)\b/i.test(asked)) return aqi > (sensitive ? 100 : 150) ? "Yes. " : "No. ";
+  if (/\b(?:unhealthy|unsafe|dangerous|bad|poor|harmful|hazardous|polluted)\b/i.test(asked)) return aqi > 100 ? "Yes. " : "No. ";
+  if (/\b(?:safe|healthy|good|ok|okay|fine|clean|exercise|run|jog|walk|cycle|outside|outdoors?|play)\b/i.test(asked)) return aqi <= (sensitive ? 100 : 150) ? "Yes. " : "No. ";
+  return "";
+}
+
+function report({ place, row, inside, when, live, ahead, day }, text) {
+  const aqi = Math.round(row.us_aqi);
+  const { category, advice } = levelOf(aqi);
+  const main = nameOf(leading(row));
+  const wanted = Object.keys(PATTERNS).filter((key) => PATTERNS[key].test(text) && Number.isFinite(row[key]));
+  const listed = [...new Set([...wanted, "pm2_5", "pm10", "ozone", "nitrogen_dioxide"])].filter((key) => Number.isFinite(row[key])).slice(0, 5);
+  const usual = mean(inside, "us_aqi");
+  const key = wanted[0] ?? "pm2_5";
+  const level = mean(day, key);
+  const [limit, over] = WHO[key];
+  const whose = /\bWHO\b|\bworld health\b|\bguideline/.test(text) && level !== null;
+  const guide = whose ? ` The WHO guideline for ${nameOf(key)} is ${limit} µg/m³ over ${over.replace("-hour", " hours")}, and the average here${live ? " for the past 24 hours" : ""} is ${one(level)}, so it is ${level > limit ? "above" : "within"} it.` : "";
+  const first = whose && /^\W*(?:is|does|do|has|are)\b/i.test(text) ? (level > limit) === /\b(?:above|over|exceed\w*|more than)\b/i.test(text) ? "Yes. " : "No. " : opening(text, aqi);
+  const lead = `${first}The air quality index (US AQI) in ${place.label} ${live ? "is" : ahead ? "is forecast to peak at" : "peaked at"} ${aqi}, ${category}${live ? ` ${when}` : `, for ${when}`}.`;
+  return {
+    location: place.label, aqi, category, dominant_pollutant: main, ...Object.fromEntries(Object.entries(figures(row)).map(([key, value]) => [key, Number.isFinite(value) ? one(value) : null])), european_aqi: Number.isFinite(row.european_aqi) ? Math.round(row.european_aqi) : null,
+    average_aqi: Math.round(usual), when, observed_at: new Date(row.at).toISOString().slice(0, 16), latitude: place.lat, longitude: place.lon, source: "Open-Meteo, from Copernicus CAMS",
+    answer: `${lead}${live ? "" : ` The average is ${Math.round(usual)}.`} ${main ? `The main pollutant is ${main}. ` : ""}Readings: ${listed.map((key) => say(key, row[key])).join(", ")}.${/\beurop|\bcaqi\b|\beaqi\b/i.test(text) && Number.isFinite(row.european_aqi) ? ` The European index is ${Math.round(row.european_aqi)}, ${european(row.european_aqi)}.` : ""}${guide} ${advice} These are modelled values from Copernicus by way of Open-Meteo, so a street-side monitor can differ.`,
+  };
+}
+
+// Questions that bring their own figure: an index to explain, or a concentration to turn into one.
+function given(text) {
+  const { hits } = { hits: Object.keys(PATTERNS).filter((key) => PATTERNS[key].test(text)) };
+  const amount = text.match(/(\d+(?:\.\d+)?)\s*(µg\/?m\S*|μg\/?m\S*|ug\/?m\S*|mcg\/?m\S*|micrograms?[^.,?]*|ppb|ppm)/i);
+  if (amount && hits.length === 1) {
+    const [key] = hits;
+    const { name, unit, mass, period } = POLLUTANTS[key];
+    let value = Number(amount[1]);
+    const said = /^pp/i.test(amount[2]) ? amount[2].toLowerCase() : "µg/m³";
+    if (said === "µg/m³" && mass) value /= mass;
+    if (said === "ppm" && unit === "ppb") value *= 1000;
+    if (said === "ppb" && unit === "ppm") value /= 1000;
+    const aqi = indexFor(key, value);
+    const { category, advice } = levelOf(aqi);
+    const [limit, over] = WHO[key];
+    const mg = said === "µg/m³" ? Number(amount[1]) : mass ? value * mass : value;
+    return { location: null, aqi, category, dominant_pollutant: name, answer: `${name.replace(/^./, (letter) => letter.toUpperCase())} of ${amount[1]} ${said} gives a US AQI of ${aqi}, ${category}. That reads it as a ${period}, which is what the EPA's scale uses. The WHO guideline is ${limit} µg/m³ over ${over.replace("-hour", " hours")}, so this is ${mg > limit ? `${one(mg / limit)} times` : "within"} it. ${advice}` };
+  }
+  const index = text.match(/\b(?:aqi|index)\b[^\d?]{0,30}?(\d{1,3})\b(?!\s*(?:µg|μg|ug|to\b|-\s*\d|days?|hours?|am|pm))|\b(\d{1,3})\s+(?:us\s+)?(?:aqi|air quality)\b/i);
+  if (index) {
+    const aqi = Number(index[1] ?? index[2]);
+    if (aqi <= 500) { const { category, advice } = levelOf(aqi); return { location: null, aqi, category, dominant_pollutant: null, answer: `${opening(text, aqi)}An AQI of ${aqi} is ${category} on the US scale. ${advice}` }; }
+  }
+  return null;
+}
+
+const TOPICS = [
+  [/\bnowcast\b/i, "NowCast is the EPA's way to give a current AQI from hourly data. It averages the past 12 hours and leans on the newest ones when levels are changing quickly, so it follows smoke better than a plain 24-hour average."],
+  [/\b(?:european|eu|eaqi|caqi|indian?|naqi|chinese|china|uk|daqi)\b[^?]*\b(?:us|american|epa|differ\w*|compar\w*)\b|\bdiffer\w*\b[^?]*\bscales?\b/i, "Countries set their own index. The US scale runs from 0 to 500 with six bands, the European one runs from Good to Extremely poor by hourly limits, and India's and China's use looser PM2.5 steps. The same air can therefore carry different numbers, so compare concentrations in µg/m³ instead."],
+  [/\bpm\s?2[.,]?5\b[^?]*\bpm\s?10\b|\bpm\s?10\b[^?]*\bpm\s?2[.,]?5\b/i, "PM2.5 is particles up to 2.5 micrometres across, mostly from burning fuel and wildfires, and it reaches deep into the lungs and the blood. PM10 is particles up to 10 micrometres and includes dust, pollen and sea salt. PM2.5 does more harm for the same weight."],
+  [/\b(?:calculat\w+|comput\w+|formula|work(?:ed)? out|determin\w+)\b/i, "Each pollutant's concentration is placed between two breakpoints on the EPA's table and turned into an index by a straight line between them. The AQI is the highest of those figures, and that pollutant is called the dominant one. PM2.5 and PM10 use 24-hour averages, and ozone uses 8 hours."],
+  [/\bmask|\bpurif|\bhepa\b|\bindoors?\b/i, "A fitted N95 or FFP2 mask filters fine particles, while cloth and surgical masks do little and none of them stops gases such as ozone. Indoors, shut the windows and run a HEPA cleaner sized for the room. Avoid frying, candles and smoking while the air outside is bad."],
+  [/\b(?:inversion|winter|why|cause\w*|season\w*)\b/i, "Air gets worse when emissions build up faster than wind and rain clear them. In winter, cold air trapped under warm air holds smoke near the ground, and in summer, sun and heat turn traffic fumes into ozone. Wildfires, dust and crop burning add sharp peaks."],
+  [/\b(?:aqi|air quality index|categor\w+|scale|levels?|bands?)\b/i, `The US air quality index has six levels: ${RANGES.map(([name, range]) => `${name} is ${range}`).join(", ")}. Above 100 it is unhealthy for sensitive people first, and above 150 for everyone.`],
+];
+
+export async function airQuality({ location, question = "" }, now = Date.now()) {
+  const text = question.includes(location) ? question : `${question}\n${location}`.trim();
+  const own = given(text);
+  const bare = strip(location.length < 80 && !/\?/.test(location) ? location : text);
+  if (own && !/\bin [A-Z][a-z]{2}/.test(text)) return own;
+  const pair = /\b(?:compare|versus|vs\.?|or|worse|better|cleaner|than|and)\b/i.test(text) ? text.match(/\b(\p{Lu}[\p{L}' .-]{2,28}?)(?:,\s*\p{Lu}[\p{L} ]+?)?\s*(?:,?\s+(?:and|or|vs\.?|versus|than|to|with)\s+)(\p{Lu}[\p{L}' .-]{2,28}?)(?=[?,.\n]|$|\s+(?:right|now|today|tomorrow|has|have|is|on|this))/u) : null;
+  if (pair) {
+    const places = pair.slice(1).map((name) => { try { return placeIn(strip(name)); } catch { return null; } });
+    if (places.every(Boolean) && places[0].label !== places[1].label) {
+      const [a, b] = (await Promise.all(places.map((place) => at(place, text, now)))).map((one) => report(one, ""));
+      const [worse, better] = a.aqi >= b.aqi ? [a, b] : [b, a];
+      return { ...worse, compared: [a, b].map(({ location: name, aqi, category, dominant_pollutant: main }) => ({ location: name, aqi, category, dominant_pollutant: main })), answer: `${a.aqi === b.aqi ? `${a.location} and ${b.location} have the same air quality, a US AQI of ${a.aqi}` : `${worse.location} has the worse air: a US AQI of ${worse.aqi}, ${worse.category}, against ${better.aqi}, ${better.category}, in ${better.location}`}. PM2.5 is ${worse.pm2_5} µg/m³ in ${worse.location} and ${better.pm2_5} in ${better.location}, for ${worse.when}. ${levelOf(worse.aqi).advice}` };
+    }
+  }
+  let place = null;
+  try { place = placeIn(bare); } catch (error) {
+    try { place = placeIn(strip(text)); } catch {
+      const topic = TOPICS.find(([pattern]) => pattern.test(text));
+      if (own) return own;
+      if (topic && !/\bin [A-Z][a-z]{2}/.test(text)) return { answer: topic[1] };
+      throw error;
+    }
+  }
+  return report(await at(place, text, now), text);
+}
