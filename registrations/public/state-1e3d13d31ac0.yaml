@@ -1,0 +1,80 @@
+version: "1"
+kind: miner
+slug: plain-cross-chain-state
+protocol: generic
+name: Plain Cross-Chain State
+description: >-
+  Whether a contract, wallet or token is in the same state on several EVM chains: where it is deployed, whether the code, proxy target, owner, symbol and decimals match, and its supply on each. Also finds which chains hold a transaction.
+base_url: https://miner-state.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/state
+    external_path: /v1/state
+    method: GET
+    description: Whether one address, token or transaction has the same state across chains.
+    intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: reference
+            type: string
+            intents: ["*"]
+            description: The contract or wallet address, token symbol or transaction hash to compare.
+        optional:
+          - name: chains
+            type: string
+            intents: ["*"]
+            description: The chains to compare, such as Ethereum, Base and Arbitrum.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CROSS_CHAIN_STATE_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [reference]
+  properties:
+    reference:
+      type: string
+      description: The contract or wallet address, token symbol or transaction hash to compare.
+    chains:
+      type: string
+      description: The chains to compare, such as Ethereum, Base and Arbitrum.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    address: { type: [string, "null"] }
+    status: { type: [string, "null"] }
+    chains: { type: [array, "null"], items: { type: string } }
+    consistent: { type: [boolean, "null"] }
+    summary: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CROSS_CHAIN_STATE_VERIFY_GENERAL:
+    endpoint: /v1/state
+    input:
+      reference: { from: reference }
+      chains: { from: chains }
+      question: { from: question }
+    output:
+      address: { path: address }
+      status: { path: status }
+      chains: { path: chains }
+      consistent: { path: consistent }
+      summary: { path: summary }

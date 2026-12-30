@@ -58,6 +58,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `sla` | `/v1/sla?service=&period=` | Whether a service kept its uptime agreement, with uptime, allowed downtime and credits | vendors' status pages, [SLA.directory](https://sla.directory) (CC BY 4.0) |
 | `air` | `/v1/air?location=` | The air quality index of a place now, on a past day or ahead, with its pollutants | Open-Meteo, from Copernicus CAMS |
 | `transfers` | `/v1/transfer?transfer=` | Whether a crypto transfer happened as claimed, with its parties, token, amount and confirmations | public blockchain nodes, mempool.space, Blockstream, TronGrid |
+| `state` | `/v1/state?reference=&chains=` | Whether a contract, wallet or token is in the same state on several chains | public blockchain nodes |
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
