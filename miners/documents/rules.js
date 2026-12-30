@@ -19,6 +19,7 @@ const FIRST = [
   [/\beuros?\b|€|\bEuropean Central Bank\b/i, 1998, "the euro and its central bank came in 1998 and 1999"],
   [/\bQR codes?\b/i, 1994, "QR codes were invented in 1994"],
   [/\bhttps?:|\bwebsites?\b|\bwww\.|\bverification link\b/i, 1991, "there were no public websites before 1991"],
+  [/\bweb address\b|\bmobile app\b|\be-?mail address\b/i, 1991, "web addresses came after 1991"],
   [/\bGDPR\b|\bGeneral Data Protection Regulation\b/i, 2016, "the GDPR was adopted in 2016"],
   [/\bblockchain\b|\bbitcoin\b/i, 2008, "blockchains date from 2008"],
   [/\bUSB\b|\bWi-?Fi\b/i, 1996, "that technology is newer than the date"],
@@ -42,7 +43,8 @@ function sumFault(text) {
   const [, before, last] = text.match(/([\s\S]*)\btotal\b(?! (?:hours|pages))([^\n]*)/i) ?? [];
   if (!last || /\bless\b|discount|deduct/i.test(text)) return null;
   const total = findMoney(last)[0];
-  const parts = findMoney(before.replace(/\b\d+\s*(?:x|@|at)\s*[$€£₦]?\s?[\d,.]+(?: each)?/gi, " "));
+  // "3 notebooks at $4.00" counts as one line of $12.00.
+  const parts = findMoney(before.replace(/\b(\d+)\s+(?:[\p{L}-]+\s+){0,3}(?:x|@|at)\s*([$€£₦])\s?([\d,]+(?:\.\d+)?)(?: each)?/giu, (_, count, sign, price) => `${sign}${(Number(count) * Number(price.replaceAll(",", ""))).toFixed(2)}`));
   const sub = findMoney(before.match(/\bsub-?total\b([\s\S]*)/i)?.[1] ?? "");
   const list = sub.length ? sub : parts;
   if (!total || list.length < 2 || list.some(([, currency]) => currency !== total[1])) return null;
@@ -55,9 +57,13 @@ export function byRules(text) {
   const signs = [];
   const dates = datesIn(text);
   for (const date of dates) if (!real(date)) signs.push([`${date[0]} is not a real date`, 3]);
-  const years = [...dates.map(([, , , year]) => year), ...[...text.matchAll(/\b(?:in|dated|issued)\b[^.\d]{0,20}(19\d\d|20\d\d)\b/gi)].map(([, year]) => Number(year))].filter((year) => year >= 1900);
+  const years = [...dates.map(([, , , year]) => year), ...[...text.matchAll(/\b(?:in|from|dated|issued)\b[^.\d]{0,20}(19\d\d|20\d\d)\b/gi)].map(([, year]) => Number(year))].filter((year) => year >= 1900);
   for (const [pattern, since, why] of years.length ? FIRST : []) if (pattern.test(text) && Math.max(...years) < since) signs.push([`${why}, after its date of ${Math.max(...years)}`, 3]);
   for (const [pattern, why, weight] of SIGNS) if (pattern.test(text)) signs.push([why, weight]);
+  const time = ([, day, month, year] = []) => (year ? Date.UTC(year, month - 1, day) : NaN);
+  const died = dates.find(([said]) => /\b(?:death|died|deceased)\b[^.]*$/i.test(text.slice(0, text.indexOf(said))));
+  const signed = dates.find(([said]) => /\b(?:signed|executed|made)\b[^.]{0,20}$/i.test(text.slice(0, text.indexOf(said))));
+  if (time(died) < time(signed)) signs.push([`it was signed on ${signed[0]}, after the death on ${died[0]}`, 3]);
   if (OFFICIAL.test(text) && FREE_MAIL.test(text)) signs.push(["an official body doesn't write from a free mail address", 3]);
   const sum = sumFault(text);
   if (sum?.fault) signs.push([sum.fault, 3]);

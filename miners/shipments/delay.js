@@ -21,6 +21,8 @@ const SIGNS = [
   [/\b(?:refrigerated|perishable|vaccines?|cold chain|hours? of cooling)\b/i, 0.1, "goods that can't wait"],
   [/\b(?:one|1) (?:spare|extra) day\b|\b(?:one|1) day (?:of )?(?:buffer|spare|slack)\b/i, 0.1, "one spare day"],
   [/\b(?:road|port|airport|route|border|bridge|terminal|motorway|highway) (?:is |was |are )?(?:now )?clos(?:ed|ure)\b/i, 0.25, "a closure on the way"],
+  [/\b(?:flight|sailing|departure|collection|train|truck|booking)\b[^.]{0,20}\bcancell?ed\b|\bbreakdown\b|\bbroke(?:n)? down\b|\bpuncture\b|\brolled (?:over|to the next)/i, 0.45, "a cancelled leg or a breakdown"],
+  [/\b(?:permit|licen[cs]e|certificate|form)\b[^.]{0,50}\b(?:does not|doesn't|not|missing|lacks?|without)\b|\b(?:missing|lacks?|without|no) (?:an? |the )?(?:\w+ )?(?:permit|licen[cs]e|certificate)\b/i, 0.45, "a missing permit"],
   [/\bcongest(?:ion|ed)|\bbacklog|\bqueues?\b/i, 0.25, "congestion"],
   [/\b(?:red sea|suez|bab[- ]el|houthi|\bwar\b|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.25, "a detour or conflict on the route"],
   [/\b(?:peak season|holiday (?:rush|season|peak)|black friday|chinese new year|lunar new year|golden week)/i, 0.15, "peak season"],
