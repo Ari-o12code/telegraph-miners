@@ -15,7 +15,7 @@ const out = { run: async () => { throw new Error("no allowance left"); } };
 const ABSTRACT = "Treated nets lowered child deaths in every trial that was pooled here. The effect was about one fifth in areas with steady malaria spread across the seasons.";
 const index = Object.fromEntries([...new Set(ABSTRACT.split(" "))].map((word) => [word, ABSTRACT.split(" ").flatMap((one, i) => (one === word ? [i] : []))]));
 const alex = { results: [{ title: "Insecticide nets and child deaths from malaria: a review", publication_year: 2018, doi: "https://doi.org/10.1000/nets", cited_by_count: 900, abstract_inverted_index: index, authorships: [{ author: { display_name: "A. Bello" } }], type: "review" }] };
-const web = { "api.openalex.org": () => json(alex) };
+const web = { "api.openalex.org": () => json(alex), "en.wikipedia.org": () => json({ query: {} }) };
 afterEach(() => mock.restoreAll());
 
 test("puts an abstract's words back in order", () => assert.equal(abstractOf(index), ABSTRACT));
@@ -35,7 +35,7 @@ test("still reports the closest study when the model is out", async () => {
 });
 
 test("gives one of four verdicts and strips the wrapping off a claim", async () => {
-  mockFetch({});
+  mockFetch({ "en.wikipedia.org": () => json({ query: {} }) });
   const found = await checkClaim({ claim: "Is it true that sharks are mammals?" }, says({ verdict: "false", reasoning: "Sharks are fish: they breathe through gills and have no fur.", used: [] }));
   assert.deepEqual([found.claim, found.verdict], ["sharks are mammals?", "false"]);
   assert.match(found.answer, /^False\. Sharks are fish/);
