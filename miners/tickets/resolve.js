@@ -2,7 +2,7 @@ import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 
 const RULES = `You resolve one customer support ticket, as the best agent on the team would.
-- Find what the customer needs, the most likely cause, and the fix. Use policies, order facts and product details only when the ticket gives them. Never invent a policy, a refund, a date, a link or a phone number: where one is needed, say who must check it.
+- Find what the customer needs, the most likely cause, and the fix. Use policies, order facts and product details only when the ticket gives them. Never invent a policy, a refund, a date, a link, an email address or a phone number: where one is needed, say who must check it.
 - When the ticket has several problems, deal with each one, the most urgent first.
 - "resolved": true when the steps settle the matter for the customer or tell the agent exactly how to. False when it needs a person with access, a refund approval, an engineer, or facts that the ticket lacks.
 - "resolution": two to four plain sentences: the cause, the fix, and what happens next.
@@ -29,8 +29,10 @@ export async function resolveTicket({ ticket, question = "" }, ai) {
   const text = question && question !== ticket ? `${ticket}\n\nThe whole request: ${question}` : ticket;
   if (text.replace(/[^\p{L}]/gu, "").length < 8) throw badInput("Send the text of the support ticket.");
   const found = await askAbout(ai, RULES, text, ({ resolved, resolution, steps, escalate, category, priority, brief }) => {
-    const said = tidy(resolution, 900);
-    const list = phrases(steps, 6, 200);
+    // An address that the ticket doesn't give is made up.
+    const own = (line) => line.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (found) => (text.includes(found) ? found : "the support address"));
+    const said = own(tidy(resolution, 900));
+    const list = phrases(steps, 6, 200).map(own);
     if (typeof resolved !== "boolean" || !said || !list.length) return null;
     return { resolved, resolution: said, steps: list, escalate: tidy(escalate, 80) || null, category: tidy(category, 40).toLowerCase() || "general", priority: ["low", "normal", "high", "urgent"].includes(priority) ? priority : "normal", brief: tidy(brief, 80) || said.slice(0, 80), judgedBy: SMALL_NAME };
   }, { model: MODEL_SMALL }).catch(() => byRules(text));

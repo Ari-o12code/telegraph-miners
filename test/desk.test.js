@@ -79,6 +79,8 @@ test("resolves a ticket, and has a playbook without the model", async () => {
   const found = await resolveTicket({ ticket: "I was charged twice" }, says({ resolved: true, resolution: "The second charge is a duplicate.", steps: ["Refund it."], escalate: null, category: "Billing", priority: "high", brief: "Refund the duplicate charge" }));
   assert.match(found.answer, /^Resolved\. The second charge is a duplicate\. Steps: 1\. Refund it\.$/);
   assert.equal((await resolveTicket({ ticket: "My account was hacked and I see charges" }, out)).category, "security");
+  const mail = await resolveTicket({ ticket: "Refund me, I wrote from ada@example.org" }, says({ resolved: false, resolution: "Write to help@invented.example, from ada@example.org.", steps: ["Mail billing@invented.example."], escalate: "billing", category: "billing", priority: "high", brief: "Refund" }));
+  assert.deepEqual([mail.answer.includes("invented.example"), mail.answer.includes("ada@example.org")], [false, true]);
 });
 
 test("grades an answer and refuses a score out of range", async () => {

@@ -14,7 +14,7 @@ export async function proofread({ text, question = "" }, ai) {
     const fixed = tidy(corrected, 6000);
     if (!fixed || !Array.isArray(changes)) return null;
     return { corrected: fixed, original: tidy(original, 6000), language: tidy(language, 40) || null, changes: changes.filter((one) => one && typeof one === "object" && one.from !== one.to).map(({ from, to, why }) => ({ from: tidy(from, 200), to: tidy(to, 200), why: tidy(why, 100) })).slice(0, 40) };
-  }, { model: MODEL_SMALL, maxTokens: 3000 });
+  }, { model: MODEL_SMALL, maxTokens: 3000, effort: "medium" });
   if (said.general) return explained(said);
   const lead = said.reply ? `${said.reply} ` : "";
   const same = said.changes.length === 0 || said.corrected === said.original;

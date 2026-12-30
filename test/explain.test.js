@@ -19,6 +19,13 @@ test("leads with the reasoning and keeps the figure", async () => {
   assert.deepEqual([body.value, body.answer], [7, `${LONG} It is 7.`]);
 });
 
+test("reads an answer that came in plain sentences, with line breaks or with a stray quote, and nothing cut short", async () => {
+  const replies = [LONG, `{"answer": "${LONG.replace(", ", ",\n")}"}`, `{"answer": "The "two" ${LONG.slice(4)}"}`, `{"answer": "${LONG}", "sure": tr`];
+  const leads = [];
+  for (const response of replies) leads.push((await call(service, get("/v1/a?token=UNI&question=Why%20does%20it%20matter%3F"), { ...openLimits, AI: { run: async () => ({ response }) } })).body.answer);
+  assert.deepEqual(leads, [`${LONG} It is 7.`, `${LONG} It is 7.`, `The "two" ${LONG.slice(4)} It is 7.`, "It is 7."]);
+});
+
 test("answers the reasoning when the lookup has nothing", async () => {
   const { status, body } = await call(service, get("/v1/a?token=none&question=Why%20does%20it%20matter%3F"), { ...openLimits, AI: says(LONG) });
   assert.deepEqual([status, body.answer, body.found], [200, LONG, true]);
