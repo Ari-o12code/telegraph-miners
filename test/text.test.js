@@ -6,6 +6,7 @@ import { audit } from "../miners/audit/review.js";
 import { checkDocument } from "../miners/documents/check.js";
 import { proofread } from "../miners/grammar/proofread.js";
 import { byRules, extract, wanted } from "../miners/keywords/extract.js";
+import { byWords } from "../miners/sentiment/tone.js";
 import { json, mockFetch } from "./helpers.js";
 
 const says = (said) => ({ run: mock.fn(async () => ({ response: JSON.stringify(said) })) });
@@ -85,4 +86,20 @@ test("answers from the passage given when the model is out", async () => {
   const found = await reply({ question: "Context: The ferry leaves at noon from pier four each day. Tickets cost nine pounds for adults and four for children. Question: How much do adult tickets cost?" }, out);
   assert.match(found.answer, /nine pounds/);
   assert.equal(found.judged_by, "the closest passage");
+});
+
+test("keywords: phrases stop at verbs, and names stay whole", () => {
+  const found = byRules("Our quarterly revenue rose 9% on Tuesday, driven by cloud subscriptions in Canada. Operating margin fell because Acme Corp hired new engineers.");
+  for (const term of ["quarterly revenue", "cloud subscriptions", "operating margin", "Canada", "Acme Corp"]) assert.ok(found.includes(term), `${term} in ${found}`);
+  assert.ok(!found.some((term) => /rose|driven|hired|Tuesday/i.test(term)), String(found));
+});
+
+test("sentiment: word lists follow negation, sarcasm, strength and the last but", () => {
+  const label = (text) => byWords(text).label;
+  assert.equal(label("Couldn't be happier with the repair."), "positive");
+  assert.equal(label("Great, it broke again. Thanks a lot."), "negative");
+  assert.equal(label("I wouldn't recommend this garage."), "negative");
+  assert.equal(label("I love the colour but hate the fabric."), "mixed");
+  assert.equal(label("Shares slumped after the profit warning."), "negative");
+  assert.equal(label("The train leaves from platform 4."), "neutral");
 });

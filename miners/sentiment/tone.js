@@ -1,5 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, tidy } from "../../lib/model.js";
+import { COMPLAINT, MONEY, PRAISE, RISE, SLIDE } from "./words.js";
 
 const RULES = `You judge the sentiment that a text expresses.
 - "sentiment": "positive", "negative", "neutral" or "mixed". "mixed" only when clear praise and clear complaint both carry weight. "neutral" when it states facts or asks with no feeling. Read sarcasm, negation and understatement by what they mean: "great, it broke again" is negative, "not bad at all" is positive.
@@ -10,20 +11,39 @@ const RULES = `You judge the sentiment that a text expresses.
 Fields: exactly those above.`;
 
 const LABELS = ["positive", "negative", "neutral", "mixed"];
-const GOOD = /\b(?:love[ds]?|lovely|great|excellent|amazing|awesome|wonderful|fantastic|perfect(?:ly)?|happy|pleased|delighted|best|good|nice|helpful|friendly|fast|quick(?:ly)?|easy|smooth(?:ly)?|recommend(?:ed)?|thank(?:s|ful| you)?|enjoy(?:ed|able)?|beautiful|impress(?:ed|ive)|reliable|comfortable|brilliant|superb|relieved|proud|excited|worth)\b/gi;
-const BAD = /\b(?:hate[ds]?|terrible|awful|horrible|worst|bad|poor(?:ly)?|broken?|broke|useless|disappoint(?:ed|ing|ment)|slow|rude|waste[ds]?|refund|crash(?:es|ed)?|fail(?:s|ed|ure)?|angry|annoy(?:ed|ing)|frustrat(?:ed|ing)|never again|problem|unacceptable|scam|dirty|late|missing|sad|worried|scared|expensive|defective|ignored|painful|regret|dies|logged me out|expected (?:so much )?more)\b/gi;
+// "Not", "never" and the like turn the words after them round.
+const NOT = /(?:\b(?:not|never|no|cannot|hardly|without|nothing|none|neither|nor|pas|nicht|kein\w*)|n['’]t)\s+(?:(?:[\p{L}'’]+)\s+){0,2}$/iu;
+const STRONG = /\b(?:very|really|so|extremely|absolutely|incredibly|totally|completely|utterly)\s+$/i;
+// Praise for something that went wrong is meant the other way.
+const SARCASM = /\b(?:great|brilliant|fantastic|wonderful|perfect|lovely|amazing|nice|thanks(?: a lot| so much)?|thank you|just what i needed|well done|bravo)\b/i;
+
+function hits(text, groups, sign) {
+  const taken = [];
+  for (const [weight, pattern] of groups) for (const { 0: word, index } of text.matchAll(pattern)) {
+    if (taken.some((one) => index < one.end && index + word.length > one.index)) continue;
+    const before = text.slice(Math.max(0, index - 32), index).split(/[.!?;,]/).at(-1);
+    const turned = NOT.test(before) && !/^refund$/i.test(word) && !/\b(?:not only|no doubt)\s/i.test(before);
+    taken.push({ word: turned ? `${before.match(NOT)[0].trim().split(/\s+/)[0]} ${before.match(NOT)[0].trim().split(/\s+/).slice(1).join(" ")} ${word}`.replace(/\s+/g, " ").replace(/^n['’]t/, "not") : word, index, end: index + word.length, mark: (turned ? -0.6 * sign : sign) * weight * (STRONG.test(before) ? 1.4 : 1) });
+  }
+  return taken;
+}
 
 export function byWords(text) {
-  let score = 0;
-  // "No refund" is a complaint, though "no problem" is not.
-  const count = (pattern, sign) => { for (const match of text.matchAll(pattern)) score += !/^refund$/i.test(match[0]) && /\b(?:not|never|no|isn['’]t|wasn['’]t|don['’]t|didn['’]t|hardly)\s+(?:\w+\s+){0,2}$/i.test(text.slice(Math.max(0, match.index - 24), match.index)) ? -sign : sign; };
-  count(GOOD, 1);
-  count(BAD, -1);
-  const [good, bad] = [text.match(GOOD)?.length ?? 0, text.match(BAD)?.length ?? 0];
-  const polar = Math.max(-1, Math.min(1, Math.round((score / Math.max(2, good + bad)) * 100) / 100));
-  const label = good && bad && Math.abs(polar) <= 0.25 ? "mixed" : polar > 0.25 ? "positive" : polar < -0.25 ? "negative" : "neutral";
-  const words = [...new Set([...(text.match(BAD) ?? []), ...(text.match(GOOD) ?? [])].map((word) => word.toLowerCase()))].slice(0, 4);
-  return { label, score: polar, emotions: [], why: words.length ? `The deciding words are ${words.map((word) => `"${word}"`).join(", ")}.` : "No word in it carries praise or complaint.", by: "word lists" };
+  // A problem that was solved, or a feeling only expected, isn't a complaint.
+  const said = text.replace(/\byeah,? right\b/gi, "yeah right").replace(/\b(solved|resolved|fixed|sorted(?: out)?)\s+((?:[\p{L}'’]+\s+){0,3})(?:problems?|issues?|bugs?|complaints?|errors?)\b/giu, "$1 $2matter").replace(/\b(?:expected|thought|was going|was ready|prepared) (?:to|i['’]d|i would) \p{L}+/giu, "expected");
+  const found = [...hits(said, PRAISE, 1), ...hits(said, COMPLAINT, -1), ...(MONEY.test(said) ? [...hits(said, RISE, 1), ...hits(said, SLIDE, -1)] : [])].sort((a, b) => a.index - b.index);
+  // What follows the last "but" is what the writer settles on.
+  const turn = Math.max(...[...said.matchAll(/\b(?:but|however|although|though|yet|mais|pero|aber)\b/gi)].map(({ index }) => index), -1);
+  for (const one of found) if (turn >= 0 && one.index < turn && said.slice(turn).length > 12) one.mark *= 0.6;
+  if (/^\W*(?:oh,? )?(?:great|brilliant|fantastic|wonderful|perfect|lovely|nice|thanks)\b[,.!]/i.test(text) && found.some(({ mark }) => mark < 0)) for (const one of found) if (one.mark > 0 && SARCASM.test(one.word)) one.mark = -0.5 * one.mark;
+  const [up, down] = [1, -1].map((sign) => found.filter(({ mark }) => mark * sign > 0).reduce((sum, { mark }) => sum + Math.abs(mark), 0));
+  const smile = (text.match(/[😀-😆😊😍🥰😘🤩👍❤🎉💯]/gu)?.length ?? 0) - (text.match(/[😠-😣😞😢😭😡🤬👎💔🤮😤]/gu)?.length ?? 0);
+  const total = up - down + smile * 2;
+  const polar = Math.round((total / Math.sqrt(total * total + 6)) * 100) / 100 || 0;
+  const label = up && down && Math.min(up, down) / Math.max(up, down) >= 0.32 ? "mixed" : polar > 0.25 ? "positive" : polar < -0.25 ? "negative" : "neutral";
+  const words = [...new Set(found.sort((a, b) => Math.abs(b.mark) - Math.abs(a.mark)).map(({ word }) => word.toLowerCase().trim()))].slice(0, 4);
+  const why = words.length ? `The deciding ${words.length > 1 ? "words are" : "word is"} ${words.map((word) => `"${word}"`).join(", ")}.` : "It states facts, with no word of praise or complaint.";
+  return { label, score: label === "mixed" ? Math.max(-0.25, Math.min(0.25, polar)) : polar, emotions: [], why, by: "word lists" };
 }
 
 export async function sentiment({ text, question = "" }, ai) {
