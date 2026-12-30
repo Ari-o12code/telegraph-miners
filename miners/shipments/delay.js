@@ -12,20 +12,37 @@ export const levelOf = (chance) => LEVELS.find(([from]) => chance >= from)[1];
 
 // Weights for words that move the odds, for when the model is out.
 const SIGNS = [
-  [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:connection|sailing|cut-?off|vessel)|\bpast (?:its|the) (?:due|delivery) date/i, 0.55, "it is already behind"],
+  [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:\w+ )?(?:connection|sailing|cut-?off|vessel|flight)|\bpast (?:its|the) (?:due|delivery) date/i, 0.55, "it is already behind"],
   [/\b(?:customs|cbp|border)\b[^.]{0,40}\b(?:hold|held|exam|inspection|stopped|detain)|\bheld (?:at|by|in) customs/i, 0.4, "customs hold"],
   [/\b(?:missing|incomplete|incorrect|wrong) (?:documents?|papers?|paperwork|invoice|certificate|hs code)/i, 0.3, "missing papers"],
   [/\bstrikes?\b|\blabou?r (?:action|dispute)|\bwalkout/i, 0.35, "strike"],
   [/\b(?:hurricane|typhoon|cyclone|blizzard|snowstorm|winter storm|flood(?:ing|s)?|severe (?:weather|storms?)|storms?)\b/i, 0.3, "bad weather"],
+  [/\bice (?:warning|conditions?)|\bicing\b|\bfog\b|\bheavy (?:snow|rain|seas?)|\bgales?\b/i, 0.2, "bad weather"],
+  [/\b(?:refrigerated|perishable|vaccines?|cold chain|hours? of cooling)\b/i, 0.1, "goods that can't wait"],
+  [/\b(?:one|1) (?:spare|extra) day\b|\b(?:one|1) day (?:of )?(?:buffer|spare|slack)\b/i, 0.1, "one spare day"],
+  [/\b(?:road|port|airport|route|border|bridge|terminal|motorway|highway) (?:is |was |are )?(?:now )?clos(?:ed|ure)\b/i, 0.25, "a closure on the way"],
   [/\bcongest(?:ion|ed)|\bbacklog|\bqueues?\b/i, 0.25, "congestion"],
-  [/\b(?:red sea|suez|bab[- ]el|houthi|war|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.25, "a detour or conflict on the route"],
+  [/\b(?:red sea|suez|bab[- ]el|houthi|\bwar\b|conflict|rerout|cape of good hope|canal (?:closure|drought|restrictions))/i, 0.25, "a detour or conflict on the route"],
   [/\b(?:peak season|holiday (?:rush|season|peak)|black friday|chinese new year|lunar new year|golden week)/i, 0.15, "peak season"],
   [/\btransshipment|\btwo connections|\bmultiple (?:stops|connections)/i, 0.1, "transshipment"],
   [/\b(?:no buffer|tight (?:deadline|schedule|window|connection)|just[- ]in[- ]time)/i, 0.15, "little buffer"],
   [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies)|ahead of schedule|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
 ];
 
+const TIMES = { eta: /\b(?:eta|estimated arrival|expected(?: arrival)?|now due|arrives?|arrival)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i, promised: /\b(?:promised(?: (?:date|for|by))?|deadline|due(?: date| by)?|required by|needed by)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i };
+
+// The dates or day counts given can already show that the promise can't be met.
+function daysOver(text) {
+  const [eta, promised] = [TIMES.eta, TIMES.promised].map((pattern) => Date.parse(text.match(pattern)?.[1] ?? ""));
+  if (eta && promised) return (eta - promised) / 86_400_000;
+  const next = Number(text.match(/\bnext (?:sailing|flight|vessel|departure)[^.\d]{0,12}(\d+) days?\b/i)?.[1]);
+  const left = Number(text.match(/\b(?:due|promised|deadline)[^.\d]{0,12}(\d+) days?\b/i)?.[1]);
+  return next && left ? next - left : 0;
+}
+
 export function byRules(text) {
+  const over = daysOver(text);
+  if (over > 0) return { chance: 0.95, factors: [`arrival ${over} ${over === 1 ? "day" : "days"} after the promised date`, ...new Set(SIGNS.filter(([pattern, weight]) => weight > 0 && pattern.test(text)).map(([, , name]) => name))].slice(0, 6), days: `at least ${over} ${over === 1 ? "day" : "days"}`, reason: `By the dates given, it arrives ${over} ${over === 1 ? "day" : "days"} or more after the promised date.`, action: "Tell the receiver now and ask the carrier for a faster route or a new date.", judgedBy: "rules" };
   const hits = SIGNS.filter(([pattern]) => pattern.test(text));
   const chance = Math.min(0.95, Math.max(0.08, hits.reduce((sum, [, weight]) => sum + weight, 0.2)));
   return { chance: Math.round(chance * 100) / 100, factors: hits.map(([, , name]) => name), days: null, reason: hits.length ? `The details mention ${hits.map(([, , name]) => name).join(", ")}.` : "The details show no warning sign, so this is the ordinary risk for a shipment.", action: chance >= 0.6 ? "Tell the receiver now and ask the carrier for a new date." : "Check the tracking again before the promised date.", judgedBy: "rules" };

@@ -6,7 +6,7 @@ import { byRules as match, reconcile } from "../miners/ledger/reconcile.js";
 import { sameVendor } from "../miners/orders/awards.js";
 import { verifyOrder } from "../miners/orders/verify.js";
 import { delayRisk } from "../miners/shipments/delay.js";
-import { resolveTicket } from "../miners/tickets/resolve.js";
+import { byRules as ticketRules, resolveTicket } from "../miners/tickets/resolve.js";
 import { json, mockFetch } from "./helpers.js";
 
 const NOW = Date.parse("2026-12-29T12:00:00Z");
@@ -96,4 +96,13 @@ test("answers a general question, and puts the point asked about first", async (
   assert.match((await reconcile({ invoice: "How does three-way matching work?" }, general)).answer, /^Three-way matching compares/);
   const point = says({ delay_probability: 0.4, factors: ["ice"], days: null, reason: "Ice slows the ferry.", action: "", general: false, reply: "Ice in the Baltic is the main reason." });
   assert.match((await delayRisk({ shipment: "Paper from Helsinki to Gdansk by ferry", question: "What is the main reason it could be late?" }, point)).answer, /^Ice in the Baltic is the main reason\. Medium risk of delay/);
+});
+
+test("reads dates, closures and urgent tickets by rules when the model is out", async () => {
+  const late = await delayRisk({ shipment: "Osaka to Oakland, ETA 2027-02-09, promised by 2027-02-06" }, out);
+  assert.deepEqual([late.risk_level, late.expected_delay], ["critical", "at least 3 days"]);
+  assert.equal((await delayRisk({ shipment: "Truck to Calgary, snowstorm and the highway is closed" }, out)).risk_level, "high");
+  assert.deepEqual(Object.values(ticketRules("The kettle you sent sparks when I plug it in")).slice(3, 6), ["the product safety team", "safety", "urgent"]);
+  assert.equal(ticketRules("Someone changed my password and I can't get in").category, "security");
+  assert.equal(ticketRules("How do I download last year's receipts?").category, "how to");
 });
