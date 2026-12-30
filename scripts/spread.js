@@ -57,6 +57,13 @@ const STATES = [
   across(USDT_MOVE, "Ethereum, Arbitrum", "Did this bridge transaction complete on both chains?", /^No\. .*different hash on each side/), across("USDT", "Ethereum, Solana, BNB Chain", "", /6 on Ethereum, 18 on BNB Smart Chain.*Solana isn't covered/), across("How do you verify that a bridge transfer completed on the destination chain?", "", "", /source transaction/), across("Why can a contract have the same address on several chains?", "", "", /CREATE2/),
   across("0x0000000071727de22e5e9d8baf0edac6f37da032", "chain ids: 1, 8453 and 137", "Is ERC-4337 EntryPoint 0x0000000071727De22E5E9d8BAf0edAc6f37da032 deployed on chain ID 1, chain ID 8453 and chain ID 137?", /^Yes\. .*Ethereum, Base and Polygon/),
 ];
+const wash = (subject, question, pattern) => ["wash", "/v1/wash", { subject, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const WASHES = [
+  wash("PEPE/WETH", "", /PEPE \/ WETH.*on Ethereum.*wallets/), wash("0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", "Is there wash trading in the Uniswap pool 0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640?", /WETH \/ USDC 0\.05% on Ethereum/), wash("BONK on Solana", "Does BONK on Solana show signs of wash trading?", /on Solana, at /),
+  wash("NFT sale", "Two wallets sold the same NFT to each other 14 times in a week, and both were funded by the same address. Is this wash trading?", /^Yes\. Wash trading is likely/), wash("token", "A token shows $90 million in daily volume with $1.2 million of liquidity, and 72% of the volume comes from three linked wallets. What does that suggest?", /^Wash trading is likely.*75 times.*72%/),
+  wash("stock", "The stock's volume tripled after earnings, with thousands of independent traders buying. Is that wash trading?", /^No\. There is no clear sign/), wash("orders", "An account places a buy order and a matching sell order for 500 shares at the same price every 5 minutes, and its net position stays zero. Is it wash trading?", /^Yes\. Wash trading is likely/),
+  wash("How can you detect wash trading in NFT markets?", "", /holdings changed/), wash("What is the difference between wash trading and a wash sale?", "", /tax rule/), wash("Is wash trading illegal?", "", /^Wash trading is illegal/), wash("How is a market maker different from a wash trader?", "", /inventory/),
+];
 const patch = (text, passed) => ["changes", "/v1/patch", { patch: text }, "passed", is(passed)];
 const CHANGES = [
   change("Baseline run: 212 passed, 0 failed. After merging the cache refactor: 209 passed, 3 failed (test_ttl_expiry, test_evict_lru, test_warm_start). Is this a regression?", "fail"),
@@ -219,7 +226,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],
@@ -567,6 +574,8 @@ export const FRESH = [
     ["ledger", "reconcile", { invoice: "What usually causes a small foreign exchange difference between an invoice and its ledger entry?" }, /rate/i],
     ["ledger", "reconcile", { invoice: "INV-740 £640.00 dated 28 Nov", ledger: "INV-740 £604.00 posted 1 Dec", question: "What kind of keying mistake turns the invoice amount into the ledger amount?" }, /transpos|swapp|revers|switch/i],
     ["ledger", "reconcile", { invoice: "Three supplier bills: $310.00, $95.50 and $44.50", ledger: "Accounts payable shows $450.00", question: "What do the three bills add up to?" }, /450/],
+    ["tickets", "ticket", { ticket: "My authenticator app was on a phone I lost, so the sign-in code never reaches me and I'm shut out." }, /backup code/i],
+    ["grammar", "proofread", { text: "Thank you for you're reply, we will send the contract tomorrow." }, /Thank you for your reply/],
     ["orders", "order", { po_number: "What is three-way matching, and why does accounts payable use it before paying a purchase order?" }, /receipt|goods/i],
     ["orders", "order", { po_number: "PO-7705", vendor: "Larch Office", question: "PO-7705 to Larch Office covers 25 monitors at €180 each, approved by the CFO. Goods receipt: 25 monitors. What is the order worth in total?" }, /4,500/],
     ["orders", "order", { po_number: "PO-812", vendor: "Quarry Foods", question: "PO-812 to Quarry Foods was approved for $9,000, and the invoice names Quarry Farms with a different bank account. What should we do before paying?" }, /confirm|verify|contact|check|hold/i],

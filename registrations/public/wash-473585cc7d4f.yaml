@@ -1,0 +1,72 @@
+version: "1"
+kind: miner
+slug: plain-wash-trading
+protocol: generic
+name: Plain Wash Trading
+description: >-
+  Signs of wash trading in a token's on-chain market or in trades described in words: volume bought and sold back by the same wallets, a few wallets making most of it, and volume far above the liquidity.
+base_url: https://miner-wash.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/wash
+    external_path: /v1/wash
+    method: GET
+    description: Whether one market or set of trades shows wash trading, with the signs behind the verdict.
+    intents: [WASH_TRADING_DETECTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: subject
+            type: string
+            intents: ["*"]
+            description: The token, pair or pool address to check, or the trades described in words.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [WASH_TRADING_DETECTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [subject]
+  properties:
+    subject:
+      type: string
+      description: The token, pair or pool address to check, or the trades described in words.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    subject: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    wash_volume_pct: { type: [number, "null"] }
+    signals: { type: [array, "null"], items: { type: string } }
+    summary: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  WASH_TRADING_DETECTION_GENERAL:
+    endpoint: /v1/wash
+    input:
+      subject: { from: subject }
+      question: { from: question }
+    output:
+      subject: { path: subject }
+      verdict: { path: verdict }
+      wash_volume_pct: { path: wash_volume_pct }
+      signals: { path: signals }
+      summary: { path: summary }
