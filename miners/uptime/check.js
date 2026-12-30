@@ -42,6 +42,8 @@ async function checkAddress(ip, question, now) {
   return { up, status: up ? "up" : "down", target: ip, http_status: null, response_ms: ms, uptime_pct: null, checked_from: seen.map(({ country }) => country), checked_at: new Date(now).toISOString(), answer: `${opening(question, up)}${ip} is ${up ? "up" : "not answering pings"}. ${good.length} of ${seen.length} probes got a reply${up ? `, the fastest in ${ms} ms` : ""}, at ${clock(now)}.${up ? "" : " Some hosts block pings on purpose."}` };
 }
 
+const FAILED = { 521: "The server refused the connection", 522: "The connection timed out", 523: "The server can't be reached", 524: "The server accepted the connection and then gave no answer in time", 525: "The secure connection failed, so browsers can't open it either", 526: "Its TLS certificate isn't valid, so browsers refuse to open it" };
+
 export async function checkUptime({ target, question = "" }, now = Date.now()) {
   const text = question.includes(target) ? question : `${question}\n${target}`.trim();
   const sums = workOut(text);
@@ -61,11 +63,13 @@ export async function checkUptime({ target, question = "" }, now = Date.now()) {
   const elsewhere = outside?.filter(({ ok }) => ok) ?? [];
   const up = !quiet || elsewhere.length > 0;
   const status = up ? "up" : "down";
-  const http = elsewhere[0]?.status ?? (seen.status || null);
-  const ms = elsewhere.length ? Math.min(...elsewhere.map((one) => one.ms)) : seen.ms;
+  // Codes from 520 up are Cloudflare's for a server that never answered, so they aren't the site's own.
+  const failed = elsewhere.length === 0 && seen.status >= 520 && seen.status <= 530;
+  const http = elsewhere[0]?.status ?? (failed ? null : seen.status || null);
+  const ms = elsewhere.length ? Math.min(...elsewhere.map((one) => one.ms)) : failed ? null : seen.ms;
   const where = url.pathname === "/" && !url.search ? url.hostname : url.href;
   const guarded = [401, 403, 429].includes(http) ? ", so the server is running but turns this check away" : http === 404 ? ", so the server is running but has no such page" : "";
-  const why = exists === false ? "Its name doesn't exist in DNS" : seen.status === 0 ? (seen.error === "timeout" ? "It gave no answer in time, twice" : "The connection failed, twice") : `It answers with an error, ${statusText(seen.status)}`;
+  const why = exists === false ? "Its name doesn't exist in DNS" : FAILED[seen.status] && failed ? FAILED[seen.status] : seen.status === 0 ? (seen.error === "timeout" ? "It gave no answer in time, twice" : "The connection failed, twice") : `It answers with an error, ${statusText(seen.status)}`;
   const facts = up ? `It answered ${statusText(http)} in ${ms} ms at ${clock(now)}${guarded}.` : `${why}, at ${clock(now)}.${outside ? ` ${outside.length} probes in other places got no good answer either.` : ""}`;
   const history = PAST.test(question) && !/\bright now|currently\b/i.test(question) ? " This is one live check, not a record of past uptime." : "";
   return {

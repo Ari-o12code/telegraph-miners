@@ -122,3 +122,11 @@ test("opens with the one figure that was asked for", () => {
   const seen = { code: 204, ms: 88, json: false };
   assert.deepEqual(["Which status code does it send?", "How fast does it answer?", "Does it return valid JSON?", "Is it healthy?", "What is the status code, and is it healthy?"].map((question) => wanted(question, seen)), ["HTTP 204 No Content.", "88 ms.", "No, it does not return valid JSON.", "", ""]);
 });
+
+test("tells a missing server from a site's own error", async () => {
+  mockFetch({ "dns.google": dns(true), "cloudflare-dns.com": dns(true), "gone.example.org": () => new Response("", { status: 526 }), "busy.example.org": () => new Response("", { status: 503 }) });
+  const gone = await up("https://gone.example.org");
+  assert.deepEqual([gone.status, gone.http_status, gone.response_ms], ["down", null, null]);
+  assert.match(gone.answer, /Its TLS certificate isn't valid/);
+  assert.equal((await up("https://busy.example.org")).http_status, 503);
+});
