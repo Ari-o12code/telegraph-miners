@@ -67,3 +67,25 @@ export const combine = (signals, calms = []) => {
   return Math.round(Math.min(0.98, Math.max(0.05, eased)) * 100) / 100;
 };
 export const levelOf = (score) => (score >= 0.85 ? "critical" : score >= 0.6 ? "high" : score >= 0.3 ? "medium" : "low");
+
+const CHOICE = /\bwhich\b[^?:]{0,80}(?:\bof (?:these|them|the following)\b|\b(?:risk\w*|suspicious|problem\w*|fraud\w*|unsafe|dangerous|worst|flag\w*|block\w*|safest|concern\w*|worr\w+|review\w*|scam\w*)\b)/i;
+// The payments that a request asks to choose between.
+export function optionsIn(request) {
+  const text = request.replace(/\s+/g, " ").trim();
+  const ask = text.match(CHOICE);
+  if (!ask) return [];
+  const [before, rest] = [text.slice(0, ask.index).trim(), text.slice(ask.index)];
+  const listed = rest.match(/[:?]\s*(\S.{8,})$/)?.[1] ?? "";
+  for (const list of [listed, before]) {
+    const marked = list.split(/(?:^|[\s;,])(?:option |payment |transaction )?\(?(?:[1-9]|[A-Fa-f])[).:]\s+/i);
+    const parts = marked.length > 2 ? marked : /;/.test(list) ? list.split(/;/) : list.split(/,\s+(?:or\s+|and\s+)?|\s+or\s+/i);
+    const clean = parts.map((part) => part.replace(/^(?:or|and)\s+/i, "").replace(/[\s,;.?!]+$/, "").trim()).filter((part) => /\S\s+\S/.test(part));
+    if (clean.length > 1 && clean.length < 7) return clean;
+  }
+  return [];
+}
+// The riskiest of them by the signs above. Null when two are level.
+export function riskiest(options) {
+  const rated = options.map((option) => { const { signals, calms } = readSigns(option); return { option, score: combine(signals, calms) }; }).sort((a, b) => b.score - a.score);
+  return rated.length > 1 && rated[0].score > rated[1].score ? rated[0].option : null;
+}

@@ -3,7 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import { patience } from "../miners/chain/rpc.js";
 import { opening } from "../miners/risk/assess.js";
 import service from "../miners/risk/index.js";
-import { combine, levelOf, lookAlike, readSigns } from "../miners/risk/rules.js";
+import { combine, levelOf, lookAlike, optionsIn, readSigns, riskiest } from "../miners/risk/rules.js";
 import { call, get, json, mockFetch, openLimits } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
@@ -68,4 +68,12 @@ test("says when no chain has the transaction", async () => {
   mockFetch(lists);
   const found = await ask(`0x${"cd".repeat(32)}`);
   assert.deepEqual([found.risk_level, found.status], ["medium", "not_found"]);
+});
+
+test("picks the risky payment out of a list", async () => {
+  const lines = ["Which one of these is suspicious: a $12 streaming subscription, a transfer to a mixer, or a grocery payment?", "Which of these payments should be blocked? 1) Rent to the usual landlord 2) $900 in gift cards for a man met online 3) A phone bill", "a coffee; three deposits of $9,800 on one day; a bus ticket. Which of them is the problem?"];
+  assert.deepEqual(lines.map((line) => riskiest(optionsIn(line))), ["a transfer to a mixer", "$900 in gift cards for a man met online", "three deposits of $9,800 on one day"]);
+  for (const line of ["Which chain is this on?", "Is a transfer to a mixer risky?", "Which risk level does $40 to a new payee have?"]) assert.deepEqual(optionsIn(line), [], line);
+  const found = await ask(lines[0]);
+  assert.match(found.answer, /^A transfer to a mixer is the problem\. (?:High|Critical) risk/);
 });

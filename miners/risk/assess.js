@@ -2,7 +2,7 @@ import { badInput } from "../../lib/errors.js";
 import { findTransaction, readBitcoin, readTransaction } from "./onchain.js";
 import { judge } from "./judge.js";
 import { known, mixer } from "./places.js";
-import { combine, levelOf, lookAlike, readSigns } from "./rules.js";
+import { combine, levelOf, lookAlike, optionsIn, readSigns, riskiest } from "./rules.js";
 import { screenWallets } from "./wallets.js";
 
 const HASH = /(?<![0-9a-zA-Z])(?:0x)?[0-9a-f]{64}(?![0-9a-zA-Z])/i;
@@ -43,7 +43,9 @@ export async function assess({ transaction, question = "" }, ai, keep) {
   if (!/[\p{L}\p{N}]{3}/u.test(text)) throw badInput("Send a transaction hash, or say what the payment is.");
   const hash = text.match(HASH)?.[0] ?? null;
   const given = [...new Set([...(text.match(EVM) ?? []).map((address) => address.toLowerCase()), ...(text.match(OTHER) ?? [])])].slice(0, 12);
-  const bare = text.replace(HASH, " ").replace(EVM, " ").replace(OTHER, " ");
+  const options = optionsIn(question || transaction);
+  const safest = /\bsafe(?:st)?\b/i.test((question || transaction).split(/[:?]/)[0]);
+  const bare = (!safest && riskiest(options) ? riskiest(options) : text).replace(HASH, " ").replace(EVM, " ").replace(OTHER, " ");
   const chain = await onChain(hash, text);
   const people = [...new Set([...given, ...(chain?.people ?? [])])];
   const wallets = people.length > 0 ? await screenWallets(people, keep) : { checked: [], found: [] };
@@ -61,12 +63,14 @@ export async function assess({ transaction, question = "" }, ai, keep) {
   const did = chain ? `On ${chain.chain}${chain.block ? ` in block ${chain.block}` : ""}, ${chain.from} ${chain.did}.` : "";
 
   const looked = [did, ...facts.map(({ note }) => note), clear, ...named.map((name) => `one address is the ${name}`)].filter(Boolean).join(" ");
-  const said = described ? await judge(ai, text, looked).catch(() => null) : null;
+  const numbered = options.length ? `${text}\n\n[Options: ${options.map((option, i) => `${i + 1}. ${option}`).join(" ")}]` : text;
+  const said = described || options.length ? await judge(ai, numbered, looked).catch(() => null) : null;
   // What was read on the chain or the lists settles it when it is worse than the model's view.
   const settled = facts.some(({ weight }) => weight >= 0.8) && said && levelOf(said.score) !== levelOf(combine(facts)) && said.score < combine(facts);
   const opinion = settled ? null : said;
   const score = opinion ? Math.round(Math.min(0.98, Math.max(0.05, opinion.score)) * 100) / 100 : combine([...facts, ...(described ? signs.signals : [])], signs.calms);
   const level = levelOf(score);
+  const chosen = options.length ? options[(opinion?.pick ?? 0) - 1] ?? (safest ? null : riskiest(options)) : null;
   const seen = described && !opinion ? signs : { signals: [], calms: [] };
   const ruled = [...facts, ...seen.signals].map(({ note }) => note);
   const signals = [...new Set([...facts.map(({ note }) => note), ...(opinion?.signals ?? []), ...ruled, ...seen.calms])].slice(0, 8);
@@ -76,6 +80,7 @@ export async function assess({ transaction, question = "" }, ai, keep) {
   const summary = `${reason}${opinion && facts.length ? ` Looked up: ${join(facts.map(({ note }) => note))}.` : ""}`;
   return {
     risk_level: level, risk_score: score, signals: signals.length ? signals : ["no risk sign found"], summary: `${summary}${clear ? ` ${clear}` : ""}`, chain: chain?.chain ?? null, status: chain?.state ?? (hash ? "not_found" : null), checked: wallets.checked, judged_by: opinion?.model ?? "rules",
-    answer: `${opening(question || transaction, level)}${NAMES[level]}, ${score} out of 1. ${summary}${did ? ` ${did}` : ""}${clear ? ` ${clear}` : ""}`,
+    ...(options.length ? { chosen } : {}),
+    answer: `${chosen ? `${sentence(chosen)} is ${safest ? "the one to choose" : "the problem"}. ` : ""}${opening(question || transaction, level)}${NAMES[level]}, ${score} out of 1. ${summary}${did ? ` ${did}` : ""}${clear ? ` ${clear}` : ""}`,
   };
 }

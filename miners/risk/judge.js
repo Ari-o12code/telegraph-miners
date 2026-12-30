@@ -8,15 +8,16 @@ Judge only from the facts given. Facts marked "Looked up" were read from the cha
 - Critical (0.85 to 0.98): sanctioned parties, mixers, known scam or drainer wallets, stolen funds, or a plain scam.
 - Tornado Cash is a mixer that the US took off its sanctions list in March 2025, so call it a mixer and not sanctioned.
 - An ordinary transaction with no warning sign is low, even when little is known about it. Never invent facts, names or amounts.
-Fields: "risk_score": a number from 0 to 1. "signals": up to 6 short phrases, each one a fact from the text that raises or lowers the risk. "reason": one or two plain sentences that give the deciding facts and, when the risk is not low, what to do.`;
+- When the request lists several payments and asks which one is the problem, choose the one with the strongest warning sign, and rate that one.
+Fields: "pick": the number of the chosen payment when a numbered list of options is given, or null. "risk_score": a number from 0 to 1. "signals": up to 6 short phrases, each one a fact from the text that raises or lowers the risk. "reason": one or two plain sentences that give the deciding facts and, when the risk is not low, what to do.`;
 
 const tidy = (text, max) => clean(text, max).replace(/\s*[\u2013-\u2015]\s*/g, ", ").replace(/[\u2010-\u2012]/g, "-");
 
 export function judge(ai, text, facts) {
-  return ask(ai, RULES, facts ? `${text}\n\n[Looked up: ${facts}]` : text, ({ risk_score, signals, reason }) => {
+  return ask(ai, RULES, facts ? `${text}\n\n[Looked up: ${facts}]` : text, ({ risk_score, signals, reason, pick }) => {
     const score = Number(risk_score);
     const why = tidy(reason, 500);
     if (!(score >= 0 && score <= 1) || !why) return null;
-    return { score, signals: (Array.isArray(signals) ? signals : []).filter((line) => typeof line === "string").map((line) => tidy(line, 140)).filter(Boolean).slice(0, 6), reason: why, model: MODEL_NAME };
+    return { score, signals: (Array.isArray(signals) ? signals : []).filter((line) => typeof line === "string").map((line) => tidy(line, 140)).filter(Boolean).slice(0, 6), reason: why, pick: Number(pick) || null, model: MODEL_NAME };
   });
 }
