@@ -1,0 +1,25 @@
+// Grammar questions with a settled answer, for when no model can write one.
+const TOPICS = [
+  [/\bsemi-?colons?\b/i, "Use a semicolon between two independent clauses that belong together and have no joining word, or between list items that hold commas themselves. A comma alone there makes a comma splice."],
+  [/\bcolons?\b/i, "Use a colon after a complete clause to introduce a list, a quotation or an explanation. Don't put one between a verb and its object, as in \"we need: eggs\"."],
+  [/\b(?:oxford|serial) comma\b/i, "The Oxford comma comes before \"and\" or \"or\" at the end of a list of three or more. It is a matter of style, but it prevents misreading, so choose one way and keep to it."],
+  [/\bcomma splice\b|\brun-?on\b/i, "A comma splice joins two complete sentences with only a comma, and a run-on joins them with nothing. Fix either with a full stop, a semicolon, or a comma followed by a joining word such as \"and\" or \"but\"."],
+  [/\bits\b[^?]*\bit's\b|\bit's\b[^?]*\bits\b/i, "\"Its\" is the possessive, as in \"the dog wagged its tail\". \"It's\" is short for \"it is\" or \"it has\". If \"it is\" fits, use the apostrophe."],
+  [/\bapostrophes?\b/i, "An apostrophe marks possession or missing letters: the girl's coat for one girl, the girls' coats for several, and don't for do not. It never makes a plain plural."],
+  [/\bthat\b[^?]*\bwhich\b|\bwhich\b[^?]*\bthat\b|\brestrictive\b/i, "\"That\" opens a clause the sentence needs to identify its noun, with no comma. \"Which\" after a comma adds detail that could be left out. British usage also allows \"which\" in the first case."],
+  [/\bwhom\b/i, "\"Who\" is the subject and \"whom\" the object. Answer the question with \"he\" or \"him\": if \"him\" fits, use \"whom\"."],
+  [/\baffect\b[^?]*\beffect\b|\beffect\b[^?]*\baffect\b/i, "\"Affect\" is normally the verb, to influence, and \"effect\" the noun, the result. \"To effect a change\" is the exception and means to bring it about."],
+  [/\bfewer\b|\bless\b[^?]*\bfew/i, "Use \"fewer\" for things you count, such as fewer bottles, and \"less\" for amounts, such as less water. Time, money and distance usually take \"less\"."],
+  [/\bpassive\b|\bactive voice\b/i, "In the active voice the subject acts: the storm damaged the roof. In the passive it receives the action: the roof was damaged by the storm. The active is shorter and clearer, and the passive suits an unknown or unimportant actor."],
+  [/\bsubject[- ]verb\b|\bagreement\b|\bneither\b|\beither\b|\beach of\b/i, "The verb agrees with its true subject and not the nearest noun: the box of nails is heavy. \"Each\", \"either\", \"neither\" and \"everyone\" are singular, and with \"or\" or \"nor\" the verb follows the nearer subject."],
+  [/\bdangling\b|\bmisplaced modifier\b/i, "A dangling modifier has no word to attach to: \"Walking home, the rain began\" says that the rain walked. Name the actor right after the comma, as in \"Walking home, I felt the rain begin\"."],
+  [/\bsubjunctive\b|\bif i (?:was|were)\b/i, "Use \"were\" for something unreal or wished, as in \"if I were taller\", and \"was\" for something that may have been true, as in \"if I was rude, I'm sorry\"."],
+  [/\bpresent perfect\b|\bpast simple\b|\bpast perfect\b|\btenses?\b/i, "The past simple is for a finished time, as in \"I ate at noon\". The present perfect links the past to now, as in \"I have eaten\". The past perfect marks the earlier of two past events, as in \"I had eaten before she came\"."],
+  [/\bhyphens?\b|\bhyphenat\w*|\bdash(?:es)?\b/i, "Hyphenate words that act together before a noun, as in \"a well-known writer\", but not after it, as in \"the writer is well known\", and not after an adverb in -ly. A dash sets off a break in the sentence."],
+  [/\bparallel(?:ism)?\b/i, "Items in a list or comparison take the same form: \"she likes hiking, swimming and cycling\", not \"hiking, swimming and to cycle\"."],
+  [/\bmyself\b|\breflexive\b|\byou and (?:i|me)\b/i, "Use \"I\" as the subject and \"me\" as the object: \"Sam and I left\", \"she called Sam and me\", \"between you and me\". \"Myself\" needs an \"I\" before it, as in \"I hurt myself\"."],
+  [/\bgerunds?\b|\binfinitives?\b/i, "A gerund is a verb form in -ing used as a noun, as in \"swimming keeps me fit\". An infinitive is \"to\" with the verb, as in \"I want to swim\". Some verbs take only one: enjoy swimming, but decide to swim."],
+  [/\bfragments?\b/i, "A sentence fragment lacks a subject, a main verb or a complete thought, such as \"Because it rained.\" Join it to the sentence it belongs to, or give it what is missing."],
+  [/\bcomma\b/i, "Put a comma before a joining word between two complete clauses, after an opening phrase, between list items, and on both sides of detail that could be left out. Don't put one between a subject and its verb."],
+];
+export const grammarAdvice = (text) => TOPICS.find(([pattern]) => pattern.test(text))?.[1] ?? null;

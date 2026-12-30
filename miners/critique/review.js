@@ -1,6 +1,8 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_NAME, askAbout, explained, tidy } from "../../lib/model.js";
 import { looksLikeCode, reviewCode } from "../review/code.js";
+import { reviewWords } from "../review/words.js";
+import { codeAdvice } from "./advice.js";
 import { linked, readLink } from "./source.js";
 
 const RULES = `You review code as a senior engineer would before it is merged.
@@ -32,7 +34,13 @@ export async function review({ code, question = "" }, ai) {
     return { verdict: found.verdict, findings: lines, finding_count: lines.length, summary: found.said, judged_by: MODEL_NAME, answer: `${found.reply ? `${found.reply} ` : ""}${VERDICTS[found.verdict]}. ${found.said}${lines.length ? ` Findings: ${lines.map((line, i) => `${i + 1}. ${line}`).join(". ")}.` : " No findings."}${note}` };
   } catch (error) {
     const source = read?.code ?? code;
-    if (!looksLikeCode(source)) throw error;
+    if (!looksLikeCode(source)) {
+      const words = reviewWords(whole);
+      if (words) return { verdict: words.verdict === "Insecure" ? "request_changes" : "comment", findings: words.issues, finding_count: words.vulnerability_count, summary: words.summary, judged_by: "pattern checks", answer: `${words.verdict === "Insecure" ? "Request changes" : "Approve with comments"}. ${words.summary}` };
+      const known = codeAdvice(whole);
+      if (!known) throw error;
+      return { verdict: "comment", findings: [], finding_count: 0, summary: known, judged_by: "review guide", answer: known };
+    }
     const { issues, summary, vulnerability_count: count } = reviewCode(source);
     return { verdict: count ? "request_changes" : "comment", findings: issues, finding_count: count, summary, judged_by: "pattern checks", answer: `${count ? "Request changes" : "No verdict yet"}. This was checked by patterns only. ${summary}${note}` };
   }
