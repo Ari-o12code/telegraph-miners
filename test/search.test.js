@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { plan } from "../miners/search/live.js";
-import { boxFact, closest, factsBox, terms } from "../miners/search/pages.js";
+import { boxFact, closest, factsBox, fitting, plainText, terms } from "../miners/search/pages.js";
 import { search } from "../miners/search/search.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -41,4 +41,13 @@ test("reads the fact asked for from the facts box, and leaves an unrelated page 
   assert.equal(boxFact(peak, "Why is Mount Batur active?"), null);
   assert.equal(closest([{ title: "Comet (2031 film)", text: "Comet is a drama about two pilots.", passages: [] }], "When is Ramadan in 2031?"), null);
   assert.deepEqual(plan("How many people live in Uruguay?")[0].params, { indicator: "population", country: "Uruguay" });
+});
+
+test("puts the page that fits the question first, and reads an article as plain lines", () => {
+  const order = (titles, text) => fitting(titles.map((title) => ({ title })), text)[0].title;
+  assert.equal(order(["List of Booker Prize winners", "2019 Booker Prize", "2025 Booker Prize"], "Who won the 2025 Booker Prize?"), "2025 Booker Prize");
+  assert.equal(order(["Ibuprofen", "Hydrocodone/ibuprofen"], "side effects of ibuprofen"), "Ibuprofen");
+  assert.equal(plainText("== Uses ==\n'''It''' is {{convert|5|km|mi}} long.<ref>{{cite web|url=x}}</ref>\n* See [[Oslo|the city]]{{efn|{{nowrap|a}}}}\n[[File:a.png|thumb|A [[map]]]]"), "== Uses ==\nIt is 5 km long.\nSee the city");
+  assert.equal(plan("What is the exchange rate of the euro to the naira today?")[0].params.to_currency, "NGN");
+  assert.equal(boxFact({ title: "2025 Booker Prize", facts: "date: 10 November 2025; winner: A. Writer" }, "Who won the 2025 Booker Prize?"), "2025 Booker Prize: winner A. Writer.");
 });

@@ -3,6 +3,8 @@ import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 
 const WIKI = "en.wikipedia.org";
 const STOP = /\b(?:what|who|when|where|which|why|how|is|are|was|were|did|does|do|the|a|an|of|in|on|to|for|please|tell|me|find|search|look up|give|show|many|much|current(?:ly)?|latest|newest|recent|now|today|right|most|as of|about|web|online|information)\b/gi;
+// Words of a question that an article's text need not hold.
+const ASKING = /\b(?:happened|happens|tall|high|old|metres?|meters?|feet|kilomet(?:re|er)s?|won|wins|winner|hosted|founded|launched|invented|wrote|explain|summary|best way|way to|does it take|should|can|i|my|and|long|take|cost)\b/gi;
 export const terms = (text) => text.replace(/['’]s\b/g, "").replace(/["'?!.,:;()]/g, " ").replace(STOP, " ").replace(/\s+/g, " ").trim().slice(0, 200) || text.slice(0, 200);
 
 // The facts box at the top of an article, as "field: value" lines.
@@ -19,13 +21,23 @@ export function factsBox(wikitext) {
   return box.split(/\n\s*\|/).slice(1).map((line) => line.split("=")).filter(([field, ...value]) => value.join("=").trim() && !skip.test(field.trim())).map(([field, ...value]) => `${field.trim().replace(/_/g, " ")}: ${clean(value.join("="), 140)}`).filter((line) => !/: $/.test(line)).join("; ").slice(0, 1500);
 }
 
-const tidyText = (text, max) => clean(text.replace(/\[\[File:[^\]]*\]*\s*/g, "").replace(/\s*\([^()]*(?:[;ˈˌːɛəʊɪɑɔ]|-[A-Z]{2})[^()]*\)/, ""), max);
+const tidyText = (text, max) => clean(text.replace(/\[\[File:[^\]]*\]*\s*/g, "").replace(/\s*\(\s*\)/g, "").replace(/\s*\([^()]*(?:[;ˈˌːɛəʊɪɑɔ]|-[A-Z]{2})[^()]*\)/, ""), max);
 
 const roots = (text) => [...new Set(terms(text).toLowerCase().split(" ").filter((word) => word.length > 2).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
+
+const MEASURE = [
+  [/\bhow (?:tall|high|deep|long|far|wide)\b(?! (?:does|did|will|is it safe|can|should|before))/i, /\d[\d,.]*\s*(?:m|metres?|meters?|km|kilomet\w+|ft|feet|miles?)\b/, /\belevation\b|\bheight\b|\bsea level\b|\btall(?:est)?\b|\bhighest\b|\blong(?:est)?\b|\blength\b|\bdeep(?:est)?\b|\bdepth\b|\bdistance\b/i],
+  [/\bhow (?:long|much time) (?:does|did|will|can|should|before)\b/i, /\d+\s*(?:to \d+ )?(?:minutes?|hours?|days?|weeks?|months?|years?)\b/],
+  [/\b(?:how many people|population)\b/i, /\d[\d,.]*\s*(?:million|billion|people|inhabitants)\b|\bpopulation of (?:about |over |around )?\d/i],
+  [/\bwhen\b|\bwhat (?:year|date)\b/i, /\b(?:1\d|20)\d\d\b/],
+  [/\bhow (?:many|much)\b/i, /\d/],
+];
 
 // The sentence in the pages that shares most words with the question. Null when none shares two that its title lacks.
 export function bestSentence(pages, text) {
   const wanted = roots(text);
+  // A question for a figure wants a sentence with one, next to its unit.
+  const [, figure, near] = MEASURE.find(([asked]) => asked.test(text)) ?? [];
   let best = null;
   for (const [rank, { title, text: opening, passages: parts = [] }] of pages.slice(0, 3).entries()) {
     const named = title.toLowerCase();
@@ -33,7 +45,7 @@ export function bestSentence(pages, text) {
     const lines = [opening, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, ""))].flatMap(sentences).filter((line) => /[.!?]["')\]]*$/.test(line));
     for (const line of lines) {
       const lower = line.toLowerCase();
-      const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * 0.5;
+      const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * (figure ? 2.5 : 0.5) + (figure?.test(line) ? 2 : 0) + (near?.test(line) ? 2 : 0);
       if (line.length > 30 && line.length < 500 && (!best || score > best.score)) best = { line: line.trim(), title, score };
     }
   }
@@ -41,7 +53,7 @@ export function bestSentence(pages, text) {
 }
 
 // Sentences, without a break inside "i.e.", "Dr." or an initial.
-const sentences = (text) => text.split(/(?<!\b(?:Inc|Ltd|Co|Dr|Mr|Mrs|St|vs|No|[A-Za-z]))(?<=[.!?]["')\]]*)\s+(?=["'(]?[\p{Lu}\d])/u);
+const sentences = (text) => text.split(/(?<!\b(?:Inc|Ltd|Co|Dr|Mr|Mrs|St|vs|No|lit|approx|ca|Sr|Jr|[A-Za-z]))(?<=[.!?]["')\]]*)\s+(?=["'(]?[\p{Lu}\d])/u);
 const first = (text, count = 2) => sentences(text).filter((line, at) => at === 0 || /[.!?]["')\]]*$/.test(line)).slice(0, count).join(" ").trim();
 
 // What a question asks for, and the lines of a facts box that hold it.
@@ -54,6 +66,9 @@ const BOX = [
   [/\b(?:die|died|death)\b/i, /^death date\b/],
   [/\bwhen\b[^?]*\b(?:founded|established|started|created|built|opened|formed)\b/i, /^(?:founded|foundation|established|opened|opening|inception|formation|built)\b/],
   [/\b(?:headquarters?|headquartered|based|where is|located)\b/i, /^(?:hq location|headquarters|location|location city)\b/],
+  [/\bwho won\b|\bwinners?\b/i, /^(?:winners?|champions?|awarded to|laureates?|presented to|won by|first place)\b/],
+  [/\b(?:hosted|hosts?|held)\b/i, /^(?:host city|hosts?|host country|venue|location)\b/],
+  [/\b(?:launched|launch date)\b/i, /^launch date\b/],
   [/\b(?:population|how many people)\b/i, /^population (?:estimate|total|census)\b/],
   [/\bcapital\b/i, /^capital\b/],
   [/\bcurrency\b/i, /^currency\b/],
@@ -94,23 +109,48 @@ export function passages(article, text, count = 3) {
   return scored.filter(({ score }) => score > 1).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, count).sort((a, b) => a.at - b.at).map(({ line }) => clean(line, 900));
 }
 
-// An article's text after its opening.
-async function article(title) {
-  const query = new URLSearchParams({ action: "query", titles: title, prop: "extracts", explaintext: "1", format: "json", formatversion: "2", redirects: "1" });
-  const { data } = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${query}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 6000, cf: edgeCache(1800) }), [700, 2000]);
-  return (data?.query?.pages?.[0]?.extract ?? "").split("\n\n\n").slice(1).join("\n");
+// An article's wikitext as plain lines, with its section headings kept.
+export function plainText(wikitext) {
+  let text = wikitext.replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/gi, "").replace(/\{\|[\s\S]*?\n\|\}/g, "")
+    .replace(/\{\{(?:convert|cvt)\|([\d.,]+)\|([^|{}]+)[^{}]*\}\}/gi, "$1 $2").replace(/\{\{(?:lang|langx|transl)\|[^|{}]*\|([^|{}]*)[^{}]*\}\}/gi, "$1").replace(/\{\{(?:nowrap|small|nobr|circa|c\.)\|([^{}|]*)[^{}]*\}\}/gi, "$1");
+  for (let turn = 0; turn < 8 && /\{\{[^{}]*\}\}/.test(text); turn += 1) text = text.replace(/\{\{[^{}]*\}\}/g, "");
+  return text.replace(/\[\[(?:File|Image|Category):[^[\]]*(?:\[\[[^\]]*\]\][^[\]]*)*\]\]/gi, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/\[https?:\S+ ([^\]]*)\]/g, "$1").replace(/'{2,}|<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/^[*#:;]+\s*/gm, "").replace(/\n{2,}/g, "\n").trim();
+}
+
+// The page whose title fits the question best. A year that wasn't asked about, or a bare list, counts against it.
+export function fitting(pages, text) {
+  const wanted = roots(text.replace(/\b(?:country|city|year|person|company|name|number|place|day|date)\b/gi, " "));
+  const lower = text.toLowerCase();
+  const weigh = (word) => (/\d/.test(word) && !/^\d+$/.test(word) ? 3 : 1);
+  const fit = ({ title, text: opening = "" }, at) => {
+    const named = title.toLowerCase();
+    const start = opening.slice(0, 400).toLowerCase();
+    const hits = wanted.filter((word) => named.includes(word));
+    const told = wanted.filter((word) => !named.includes(word) && start.includes(word)).reduce((sum, word) => sum + weigh(word) / 2, 0);
+    const missed = wanted.filter((word) => weigh(word) > 1 && !named.includes(word) && !start.includes(word)).length * 2;
+    const years = (title.match(/\b(?:19|20)\d\d\b/g) ?? []).filter((year) => !text.includes(year)).length;
+    const list = /^(?:List of|Outline of|Index of|Timeline of)/.test(title) && !/\b(?:list|timeline)\b/i.test(text) ? 0.8 : 0;
+    // Of two titles that fit, the one with less besides is the subject itself.
+    const besides = hits.length ? (named.match(/[\p{L}]{3,}/gu) ?? []).filter((word) => !lower.includes(word.replace(/(?:es|s)$/, "")) && !/^(?:the|and|for)$/.test(word)).length * 0.5 : 0;
+    return hits.reduce((sum, word) => sum + weigh(word), 0) + told - missed - (missed ? 0 : years) - list - besides - at * 0.4;
+  };
+  return pages.map((one, at) => ({ one, fit: fit(one, at) })).sort((a, b) => b.fit - a.fit).map(({ one }) => one);
 }
 
 export async function encyclopedia(text) {
-  const query = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrsearch: terms(text), gsrlimit: "4", prop: "extracts|info|revisions", inprop: "url", explaintext: "1", exintro: "1", exlimit: "4", rvprop: "timestamp", redirects: "1" });
-  const { data } = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${query}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 7000, cf: edgeCache(1800) }), [700, 2000, 4000]);
+  const query = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrsearch: terms(text).replace(ASKING, " ").replace(/\s+/g, " ").trim() || terms(text), gsrlimit: "4", prop: "extracts|info|revisions", inprop: "url", explaintext: "1", exintro: "1", exlimit: "4", rvprop: "timestamp", redirects: "1" });
+  const { data } = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${query}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 7000, cf: edgeCache(1800) }), [1500, 4000, 8000, 10_000]);
   const pages = Object.values(data?.query?.pages ?? {}).sort((a, b) => a.index - b.index).map(({ title, extract, canonicalurl, revisions }) => ({ title: clean(title, 120), text: tidyText(extract ?? "", 1200), url: canonicalurl ?? null, date: revisions?.[0]?.timestamp?.slice(0, 10) ?? null })).filter(({ text: body }) => body.length > 40);
-  if (pages.length) {
-    const box = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "parse", page: pages[0].title, prop: "wikitext", section: "0", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 5000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => factsBox(page?.parse?.wikitext ?? "")).catch(() => "");
-    pages[0].facts = box;
-    await Promise.all(pages.slice(0, 2).map(async (one, at) => { one.passages = await article(one.title).then((body) => passages(body, text, at ? 2 : 3)).catch(() => []); }));
+  const ranked = fitting(pages, text);
+  const [top] = ranked;
+  if (top) {
+    // One more call brings the whole article, for its facts box and the paragraphs that fit.
+    const wikitext = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "parse", page: top.title, prop: "wikitext", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 7000, maxBytes: 3_000_000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => page?.parse?.wikitext ?? "").catch(() => "");
+    top.facts = factsBox(wikitext);
+    const body = wikitext.search(/^==[^=]/m);
+    top.passages = body > 0 ? passages(plainText(wikitext.slice(body)), text) : [];
   }
-  return pages;
+  return ranked;
 }
 
 // Pages that people posted and voted on, found by title and address.
