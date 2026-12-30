@@ -5,7 +5,7 @@ const N = "(\\d[\\d,]*(?:\\.\\d+)?)";
 const SIGN = "(?:(?:USD|EUR|GBP|NGN|CAD|AUD|CHF|INR|KES|GHS|ZAR|SGD|US\\$|C\\$|A\\$|[$€£₦¥₹])\\s?)?";
 const LINES = [
   new RegExp(`\\b(?:qty|quantity)\\s*:?\\s*${N}\\s*(?:units?\\s*)?(?:x|×|\\*|@|at|,\\s*(?:unit )?price)\\s*:?\\s*${SIGN}${N}`, "gi"),
-  new RegExp(`(?<![\\w.,$€£₦-])${N}\\s*(?:[\\p{L}-]+\\s+){0,4}(?:x|×|\\*|@|at)\\s*${SIGN}${N}(?!\\s*%)`, "giu"),
+  new RegExp(`(?<![\\w.,$€£₦-])${N}\\s*(?:[\\p{L}-]+\\s*){0,4}(?:x|×|\\*|@|(?<![\\p{L}])at)\\s*${SIGN}${N}(?!\\s*%)`, "giu"),
 ];
 const num = (text) => Number(String(text).replaceAll(",", ""));
 const cents = (value) => Math.round((value + Number.EPSILON) * 100 + 1e-7);
@@ -32,7 +32,7 @@ export function worked(text) {
   const tax = rate(text, "(?:sales )?tax|vat|gst|hst");
   const added = tax ? cents(((base - less) / 100) * (tax / 100)) : flat(text, "(?:sales )?tax|vat|gst|hst");
   if (added) steps.push(`tax ${tax ? `${tax}% ` : ""}${say(added)}`);
-  const freight = flat(text, "shipping|freight|delivery|handling");
+  const freight = flat(text, "shipping|freight(?: charge)?|delivery|handling|carriage|postage|(?:fuel |peak )?surcharge");
   if (freight) steps.push(`delivery ${say(freight)}`);
   const total = base - less + added + freight;
   const held = retention ? cents((total / 100) * (retention / 100)) : 0;
@@ -80,7 +80,7 @@ export function threeWay(text) {
     const first = PARTS.map(([name, pattern]) => [name, piece.search(pattern)]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1])[0]?.[0];
     if (!first) continue;
     const [, count, price] = [...piece.matchAll(LINES[0]), ...piece.matchAll(LINES[1])][0] ?? [];
-    const units = count ? num(count) : num(piece.match(/(?<![\w$€£₦.,-])(\d[\d,]*)\s*(?:x\s+)?(?:units?|pcs|pieces|cartons?|boxes|items?|bags?|chairs?|[a-z]{4,}s)\b/i)?.[1] ?? NaN);
+    const units = count ? num(count) : num(piece.match(/(?<![\w$€£₦.,-])(\d[\d,]*)\s*(?:x\s+)?(?:units?|pcs|pieces|m|kg|litres?|liters?|tonnes?|hours?|cartons?|boxes|items?|bags?|chairs?|[a-z]{4,}s)\b/i)?.[1] ?? NaN);
     const total = findMoney(piece.match(/\btotal\b([\s\S]*)/i)?.[1] ?? "")[0]?.[0] ?? num(piece.match(new RegExp(`\\btotal\\b\\s*:?\\s*${SIGN}${N}`, "i"))?.[1] ?? NaN);
     const each = price ? num(price) : findMoney(piece.match(/\b(?:at|@|price)\b([\s\S]*)/i)?.[1] ?? "")[0]?.[0] ?? null;
     const had = (found[first] ??= { units: null, total: null, each: null });

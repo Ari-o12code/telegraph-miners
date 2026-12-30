@@ -12,9 +12,12 @@ const say = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).jo
 const where = (a, b) => [...a].findIndex((char, at) => char !== b[at]) + 1;
 
 function read(text) {
+  // Names stand either before every fingerprint or after it.
+  const first = text.search(HEX);
+  const ahead = first > 0 && FILE_BEFORE.test(text.slice(0, first));
   return [...text.matchAll(HEX)].filter(([hash]) => KIND[hash.length]).map((match) => {
     const [before, after] = [text.slice(Math.max(0, match.index - 80), match.index), text.slice(match.index + match[0].length, match.index + match[0].length + 80)];
-    return { hash: match[0].toLowerCase(), at: match.index, file: (after.match(FILE)?.[1] ?? before.match(FILE_BEFORE)?.[1])?.toLowerCase() ?? null, before };
+    return { hash: match[0].toLowerCase(), at: match.index, file: (ahead ? before.match(FILE_BEFORE)?.[1] : after.match(FILE)?.[1] ?? before.match(FILE_BEFORE)?.[1])?.toLowerCase() ?? null, before };
   });
 }
 

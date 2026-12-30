@@ -32,6 +32,8 @@ const FIRST = [
   [/\bWhats ?App\b/i, 2009, "WhatsApp was launched in 2009"],
   [/\b(?:Facebook|Instagram|Twitter|TikTok)\b/i, 2004, "that social network is newer than the date"],
   [/\b(?:smartphone|iPhone)\b/i, 2007, "smartphones came after that date"],
+  [/\bGPS\b|\bWGS ?84\b/i, 1984, "GPS coordinates in WGS 84 date from 1984 or later"],
+  [/\bbarcodes?\b/i, 1974, "barcodes came into use in 1974"],
   [/\bUSB\b|\bWi-?Fi\b/i, 1996, "that technology is newer than the date"],
 ];
 
@@ -45,6 +47,9 @@ const SIGNS = [
   [/\b(?:no record|not (?:on|in) (?:the |its |their )?(?:register|registry|record|list|database)|never issued|issuer (?:denies|denied|says it (?:didn't|did not|never))|couldn't be found|does not exist|doesn't exist)\b/i, "the issuer or its register doesn't have it", 3],
   [/\b(?:wrong|invalid|incorrect|impossible) (?:number of digits|check digit|format|length|serial|iban|number)\b|\btoo (?:many|few) digits\b/i, "a number in it isn't valid", 3],
   [/\bidentical signatures?\b|\bsame signature image\b|\bsignature\b[^.]{0,40}\bto the pixel\b/i, "the signature is a copied image", 3],
+  [/\b(?:SPF|DKIM|DMARC)\b[^.]{0,20}\bfail\w*|\bfail\w*[^.]{0,20}\b(?:SPF|DKIM|DMARC)\b/i, "its sender failed the mail checks that show who sent it", 3],
+  [/\bgift cards?\b/i, "it asks for gift cards, which no real authority takes as payment", 3],
+  [/\b(?:reverse image search|stock (?:photo|template))\b|\b(?:downloaded|online|word) template\b/i, "it was made from a public template or image", 2],
   [/\b(?:pay|send|transfer)\b[^.]{0,60}\b(?:fee|charge|tax|deposit)\b[^.]{0,80}\b(?:release\w*|unlock\w*|claim|receive)\b/i, "it asks for a fee before money is released, as advance-fee fraud does", 3],
 ];
 const OFFICIAL = /\b(?:(?:central|world) bank|united nations|ministry|government|embassy|police|court|tax (?:office|authority)|revenue service|immigration|federal|department of|university|unit|commission|lottery|compensation)\b/i;
@@ -102,6 +107,11 @@ export function byRules(text) {
     const [one, two] = [after(early), after(late)];
     if (one && two && one !== two && (/file/.test(why) ? time(one) > time(two) + 86_400_000 : time(two) < time(one))) signs.push([`${why}: ${one[0]} against ${two[0]}`, 3]);
   }
+  // A commission, licence or stamp that had run out before the date it was used on.
+  const [, lapsed] = text.match(/\b(?:commission|licen[cs]e|authority|registration|appointment|accreditation)\b[^.;]{0,30}\b(?:expired|ended|lapsed|revoked)\b(?: on| in)?\s*([^.;]{4,25})/i) ?? [];
+  const over = lapsed && dates.find(([said]) => lapsed.includes(said));
+  const used = over && dates.find((date) => date !== over && time(date) > time(over));
+  if (used) signs.push([`the authority behind it ended on ${over[0]}, before its date of ${used[0]}`, 3]);
   const balance = balanceFault(text);
   if (balance) signs.push([balance, 3]);
   const died = dates.find(([said]) => /\b(?:death|died|deceased)\b[^.]*$/i.test(text.slice(0, text.indexOf(said))));

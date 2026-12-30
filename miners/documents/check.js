@@ -11,6 +11,7 @@ Check: whether its dates, sums, names, numbers and terms agree with each other a
 Fields: "verdict": one of those four words. "confidence": a number from 0 to 1. "evidence": 2 to 6 short phrases, each one a fact from the document, the deciding ones first. "reason": one to three plain sentences. "next": one short sentence on how to confirm it with the issuer.`;
 
 const GENERAL = /^\W*(?:how (?:can|do|does|would|should)|what (?:should|are|is the|makes|do|features)|which|why|explain)\b/i;
+const ASKS = /^\W*(?:is|are|can|does|do) (?:an? )?(?:scanned|digital|electronic|notari[sz]ed|certified|photocop\w+|holograms?|watermarks?)\b[^.]*\?\s*$/i;
 const VERDICTS = ["authentic", "suspicious", "forged", "inconclusive"];
 const LEAD = { authentic: "Yes, it appears authentic", suspicious: "No, it can't be taken as authentic. It is suspicious", forged: "No, it is not authentic. It appears forged", inconclusive: "It can't be judged from what is given" };
 
@@ -25,7 +26,7 @@ export async function checkDocument({ document, question = "" }, ai, now = Date.
     const plain = byRules(text);
     if (plain && plain.verdict !== "inconclusive") return plain;
     // Nothing in the words to test: say so, and say how this kind of document is checked.
-    if (GENERAL.test(question || document) && !/\d{3}/.test(document)) return { general: generally(text), by: "rules" };
+    if ((GENERAL.test(question || document) || ASKS.test(document)) && !/\d{3}/.test(document)) return { general: generally(text), by: "rules" };
     const { name, steps } = howToCheck(text);
     return { verdict: "inconclusive", confidence: plain?.confidence ?? 0.3, evidence: plain?.evidence ?? ["no date, number, seal or signature is given"], why: `The words alone can't show whether ${/^[aeiou]/.test(name) ? "an" : "a"} ${name} is genuine and unaltered. ${steps}`, next: "Send its full text, dates, numbers and marks, or two fingerprints of the file, and I can test those.", by: "rules" };
   });

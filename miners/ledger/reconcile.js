@@ -150,8 +150,10 @@ export function byRules(invoice, ledger) {
     const [, before, credit] = text.match(/^([\s\S]*?),?\s*\bcredit note\b([\s\S]*)$/i) ?? [];
     if (credit && findMoney(before).length === 1 && findMoney(credit).length === 1) return { parts: [findMoney(before)[0][0], -findMoney(credit)[0][0]], currency: findMoney(before)[0][1] };
     const money = findMoney(text);
+    // A posting that was reversed counts for nothing.
+    if (/\brevers(?:ed|al)\b/i.test(text) && money.length === 2 && money[0][0] === Math.abs(money[1][0])) return { parts: [money[0][0], -money[0][0]], currency: money[0][1] };
     const refs = [...text.matchAll(REF)];
-    const total = text.replace(/["{}[\]]/g, " ").match(/\b(?:grand total|total due|amount due|net|total)\b[^\d\n]{0,25}(\d[\d,]*(?:\.\d+)?)/i)?.[1];
+    const total = text.replace(/["{}[\]]/g, " ").replace(/\b\d+ (?=(?:invoices?|bills?|entries|lines|items|postings)\b)/gi, "").match(/\b(?:grand total|total due|amount due|net|total)\b[^\d\n]{0,25}(\d[\d,]*(?:\.\d+)?)/i)?.[1];
     if (new Set(refs.map(([, ref]) => ref)).size > 1) return { parts: money.map(([amount]) => amount), currency: money[0]?.[1] };
     if (!total && WORKED.test(text)) return { parts: [] };
     if (total) return { parts: [toCents(total) / 100], currency: money[0]?.[1] };

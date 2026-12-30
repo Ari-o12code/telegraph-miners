@@ -218,3 +218,16 @@ test("ledger: a model that lists a total beside its parts doesn't double it", as
   const never = { run: async () => { throw new Error("not asked"); } };
   assert.equal((await reconcile({ invoice: "Invoice: 60 lamps at $21.00. Purchase order: 60 lamps at $20.00. Goods receipt: 60 lamps.", question: "What is wrong?" }, never)).discrepancy, 60);
 });
+
+test("ledger and documents read more shapes without a model", async () => {
+  const ledger = (given) => reconcile(given, out);
+  assert.equal((await ledger({ invoice: "Freight bill: 9 crates at $40.00, fuel surcharge $25.00", ledger: "$385.00" })).reconciled, true);
+  assert.equal((await ledger({ invoice: "Batch total of 4 invoices: $9,540.00", ledger: "Control account: $9,450.00" })).discrepancy, 90);
+  assert.equal((await ledger({ invoice: "Invoice INV-B2 $700 dated 3 Nov", ledger: "INV-B2 $700 paid 1 Dec, reversed 2 Dec -$700" })).ledger_total, 0);
+  assert.deepEqual((await ledger({ invoice: "Invoice: 90 metres of hose at £3.00/m. PO: 90 m at £3.00. GRN: 80 m received." })).issues, ["90 billed against 80 received"]);
+  const paper = async (document) => (await checkDocument({ document }, out)).verdict;
+  assert.equal(await paper("Affidavit dated 9 June 2025, notary commission expired 1 February 2025."), "suspicious");
+  assert.equal(await paper("Site plan from 1975 with GPS positions printed in the margin."), "suspicious");
+  const md5 = (text) => createHash("md5").update(text).digest("hex");
+  assert.equal(await paper(`List: a.tif ${md5("1")}, b.tif ${md5("2")}. Again: a.tif ${md5("1")}, b.tif ${md5("2")}`), "authentic");
+});

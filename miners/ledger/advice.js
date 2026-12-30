@@ -15,6 +15,9 @@ const TOPICS = [
   [/\btoleranc\w*/i, "A matching tolerance is the largest gap that is accepted without a review, set as an amount, a percentage or both, whichever is lower. It covers rounding, not errors in price or quantity, and accepted gaps are posted to a small-differences account."],
   [/\bVAT\b|\bGST\b|\bsales tax\b|\btax\b/i, "Work the tax out on the net amount after any discount and compare it with the tax line on its own. If the ledger is short by exactly the tax, only the net was posted: put the tax in its own account."],
   [/\breconcil\w*|\bmatch\w*|\bledger\b|\binvoice\b/i, "To reconcile, match each invoice to its ledger entry by supplier and invoice number, then compare currency, net, tax and total. List what is only on one side. Most gaps come from a short or double payment, a missing entry, tax or fees left out, a credit note, swapped digits or a different period."],
+  [/\bunapplied\b|\bon account\b/i, "An unapplied credit is money or a credit note that sits on the supplier's or customer's account without being matched to an invoice. Find the remittance advice, match it to the oldest open invoice it was meant for, and refund or carry forward what is left."],
+  [/\bsuspense\b|\bclearing account\b/i, "A suspense account holds postings whose right place isn't known yet. Trace each one to its document, move it to the right account and bring the balance to zero before the period closes."],
+  [/\b(?:control account|sub-?ledger)\b/i, "The control account must equal the sum of the sub-ledger. A gap comes from a manual entry posted to only one of them, a posting in another period or a transposed figure."],
 ];
 
 export const advice = (text) => TOPICS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
