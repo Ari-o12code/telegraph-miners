@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import service from "../miners/addresses/index.js";
-import { opening, settle } from "../miners/addresses/locate.js";
+import { locate, opening, settle } from "../miners/addresses/locate.js";
 import { call, get, json, mockFetch } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
@@ -30,4 +30,11 @@ test("explains private and impossible addresses without asking anyone", async ()
   assert.match((await ask("192.168.0.1")).answer, /private address/);
   assert.match((await ask("300.1.1.1")).answer, /not a valid IP address/);
   assert.equal(calls.length, 0);
+});
+
+test("trusts a database with a town over one that only names a country, even when its copy agrees", async () => {
+  mockFetch({ "ipinfo.io": () => json({}, 429), "api.ipapi.is": () => json({}, 429), "ipwho.is": () => json({ success: false }), "get.geojs.io": () => json({ country_code: "US", timezone: "America/Chicago" }), "api.country.is": () => json({ country: "US" }) });
+  const files = { fetch: async () => new Response("NL|North Holland|Amsterdam|52.37|4.89\n\n0|0\n\n") };
+  const { country, city } = await locate({ ip: "91.198.174.192" }, files);
+  assert.deepEqual([country, city], ["Netherlands", "Amsterdam"]);
 });
