@@ -35,6 +35,9 @@ const MEASURE = [
   [/\bhow (?:many|much)\b/i, /\d/],
 ];
 
+// Claims about people's private lives or alleged crimes are never quoted unless asked for.
+const GOSSIP = /\b(?:affairs? with|alleg\w+|accus\w+|arrest\w*|scandal\w*|divorc\w+|sexual\w*|assault\w*|suspect\w*|lawsuits?|convict\w*|mistress|spy|espionage)\b/i;
+
 // The sentence in the pages that shares most words with the question. Null when none shares two that its title lacks.
 export function bestSentence(pages, text) {
   const wanted = roots(text);
@@ -48,6 +51,7 @@ export function bestSentence(pages, text) {
     const opens = sentences(opening).filter(whole);
     const lines = [...opens, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, "")).flatMap(sentences).filter(whole)];
     for (const [at, line] of lines.entries()) {
+      if (GOSSIP.test(line) && !GOSSIP.test(text)) continue;
       const lower = line.toLowerCase();
       const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * (figure ? 2.5 : 0.5) + (figure?.test(line) ? 2 : 0) + (near?.test(line) ? 2 : 0) + (at < opens.length ? (WON.test(text) ? 4 : 1) : 0);
       if (line.length > 30 && line.length < 500 && (!best || score > best.score)) best = { line: line.trim(), title, score };
@@ -100,8 +104,21 @@ export function closest(wiki, text) {
   if (wanted.length && wanted.filter((word) => about.includes(word)).length < Math.min(2, wanted.length) && !bestSentence(wiki, text)) return null;
   const fact = (MOST.test(text) && wiki[0].leads) || boxFact(wiki[0], text);
   if (fact) return `${fact} ${first(wiki[0].text, 1)} (Wikipedia, "${wiki[0].title}")`;
-  const best = bestSentence(wiki, text);
   const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
+  // Two things set side by side: the opening of each one's own page.
+  const [, , one, other] = text.match(/\b(difference between|compare|differ)\s+(.{2,40}?)\s+(?:and|with|to|from|vs\.?)\s+(.{2,40}?)[?.!]*$/i) ?? text.match(/^()()(.{2,40}?)\s+(?:vs\.?|versus)\s+(.{2,40}?)[?.!]*$/i)?.map((part, at) => (at === 2 ? "" : part)) ?? [];
+  if (one && other) {
+    const page = (name) => wiki.find(({ title }) => title.toLowerCase().includes(name.toLowerCase())) ?? wiki.find(({ title }) => (title.match(/\b[A-Z]/g) ?? []).join("") === name.toUpperCase());
+    const [left, right] = [page(one), page(other)];
+    if (left && right && left !== right) return `${first(left.text, 1)} ${first(right.text, 1)} (Wikipedia, "${left.title}" and "${right.title}")`;
+  }
+  // The first page alone: a sentence from another page shares words more often than it answers.
+  const rest = wanted.filter((word) => !wiki[0].title.toLowerCase().includes(word));
+  const start = first(wiki[0].text).toLowerCase();
+  const role = /\b(?:who (?:is|are)|ceo|chief executive)\b/i.test(text);
+  if (!rest.length || role || (rest.every((word) => start.includes(word)) && !MEASURE.some(([asked]) => asked.test(text)))) return opening;
+  const best = bestSentence(wiki.slice(0, 1), text);
+  if (best && rest.filter((word) => best.line.toLowerCase().includes(word)).length < rest.length / 2 && !MEASURE.some(([asked, figure]) => asked.test(text) && figure.test(best.line))) return opening;
   return !best || opening.includes(best.line) ? opening : `${best.line} (Wikipedia, "${best.title}") ${first(wiki[0].text, 1)}`;
 }
 
@@ -162,10 +179,11 @@ export function fitting(pages, text) {
     const told = wanted.filter((word) => !named.includes(word) && start.includes(word)).reduce((sum, word) => sum + weigh(word) / 2, 0);
     const missed = wanted.filter((word) => weigh(word) === 3 && !named.includes(word) && !start.includes(word)).length * 2;
     const years = (title.match(/\b(?:19|20)\d\d\b/g) ?? []).filter((year) => !text.includes(year)).length;
+    const behind = MOST.test(text) && /\b(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+th)[- ](?:largest|biggest|highest|tallest|longest|deepest|most)\b/i.test(start) ? 1.5 : 0;
     const list = /^(?:List of|Outline of|Index of|Timeline of)/.test(title) && !/\b(?:list|timeline)\b/i.test(text) ? 0.8 : 0;
     // Of two titles that fit, the one with less besides is the subject itself.
     const besides = hits.length ? (named.match(/[\p{L}]{3,}/gu) ?? []).filter((word) => !lower.includes(word.replace(/(?:es|s)$/, "")) && !/^(?:the|and|for)$/.test(word)).length * 0.5 : 0;
-    return hits.reduce((sum, word) => sum + weigh(word), 0) + told + spelled - missed - (missed ? 0 : years) - list - besides - at * 0.4;
+    return hits.reduce((sum, word) => sum + weigh(word), 0) + told + spelled - missed - (missed ? 0 : years) - list - behind - besides - at * 0.4;
   };
   return pages.map((one, at) => ({ one, fit: fit(one, at) })).sort((a, b) => b.fit - a.fit).map(({ one }) => one);
 }

@@ -4,7 +4,7 @@ import { mentions } from "../convert/money.js";
 import { terms } from "./pages.js";
 
 // Live figures from the other services here, for questions a web page would answer late.
-const HOSTS = { NEWS: "news", PRICES: "prices", STOCKS: "stocks", CONVERT: "convert", RATES: "rates", WEATHER: "weather", ECONOMY: "economy", CVE: "cve", STORMS: "storms" };
+const HOSTS = { PROFILE: "profile", NEWS: "news", PRICES: "prices", STOCKS: "stocks", CONVERT: "convert", RATES: "rates", WEATHER: "weather", ECONOMY: "economy", CVE: "cve", STORMS: "storms" };
 
 async function own(env, name, path, params) {
   const address = `https://miner-${HOSTS[name]}.plain-checks.workers.dev${path}?${new URLSearchParams(params)}`;
@@ -20,6 +20,10 @@ const COINS = "bitcoin|btc|ethereum|ether|eth|solana|sol|xrp|ripple|dogecoin|dog
 const PLACE = /\b(?:in|at|for|near|around)\s+(?:the\s+)?(\p{Lu}[\p{L}'.-]*(?:[ ,]+(?:de|la|of|the|and|\p{Lu}[\p{L}'.-]*))*)/u;
 const place = (text) => text.match(PLACE)?.[1]?.replace(/[,. ]+$/, "").replace(/\s+(?:of|the|and|de|la)$/, "");
 
+// "the CEO of Nvidia", "Airbus's chief executive", "does Toyota employ".
+const COMPANY = String.raw`(\p{Lu}[\p{L}\d&.-]*(?:\s+(?:(?:of|and|&)\s+)?\p{Lu}[\p{L}\d&.-]*)*)`;
+const companyIn = (text) => (text.match(new RegExp(`\\b(?:of|at|does|for)\\s+(?:the\\s+)?${COMPANY}`, "u")) ?? text.match(new RegExp(`${COMPANY}['’]s?\\s`, "u")))?.[1]?.replace(/[.\s]+$/, "") ?? null;
+
 const ROUTES = [
   { name: "PRICES", path: "/v1/price", when: new RegExp(`\\b(${COINS})\\b[^?]*\\b(?:price|worth|cost|trading|value|usd|dollars?)\\b|\\b(?:price|value|worth|cost)\\b[^?]*\\b(${COINS})\\b`, "i"), take: (text, hit) => ({ symbol: hit[1] ?? hit[2] }) },
   // One PAXG token stands for one troy ounce of gold.
@@ -32,6 +36,8 @@ const ROUTES = [
   { name: "WEATHER", path: "/v1/temperature", when: /\b(?:temperature|how (?:hot|cold|warm)|weather)\b/i, take: (text) => (place(text) ? { location: place(text) } : null) },
   { name: "STORMS", path: "/v1/storm", when: /\b(?:storm|hurricane|typhoon|cyclone|gale)s?\b[^?]*\b(?:warning|alert|risk|now|today|tonight|coming)\b/i, take: (text) => (place(text) ? { location: place(text) } : null) },
   { name: "ECONOMY", path: "/v1/indicator", when: /\b(how many people|inflation|unemployment(?: rate)?|gdp growth|gdp per capita|gdp|population|public debt)\b/i, take: (text, hit) => { const where = place(text) ?? text.match(/\b(\p{Lu}[\p{L}]+(?: \p{Lu}[\p{L}]+)*)'s\b/u)?.[1]; return where ? { indicator: /people/i.test(hit[1]) ? "population" : hit[1], country: where } : null; } },
+  // Who runs a company, where it sits and how many work there.
+  { name: "PROFILE", path: "/v1/profile", when: /\b(?:ceo|chief executive|headquarter\w*|employees|employs?|work(?:s|ers)? (?:at|for)|staff)\b/i, take: (text) => (companyIn(text) ? { company: companyIn(text) } : null) },
   { name: "CVE", path: "/v1/cvss", when: /\b(CVE-\d{4}-\d{4,7})\b/i, take: (text, hit) => ({ cve_id: hit[1] }) },
 ];
 

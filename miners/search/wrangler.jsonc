@@ -17,7 +17,8 @@
     { "binding": "WEATHER", "service": "miner-weather" },
     { "binding": "STORMS", "service": "miner-storms" },
     { "binding": "ECONOMY", "service": "miner-economy" },
-    { "binding": "CVE", "service": "miner-cve" }
+    { "binding": "CVE", "service": "miner-cve" },
+    { "binding": "PROFILE", "service": "miner-profile" }
   ],
   "ratelimits": [
     { "name": "CALLER_LIMIT", "namespace_id": "5091", "simple": { "limit": 120, "period": 60 } },

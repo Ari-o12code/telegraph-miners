@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { plan } from "../miners/search/live.js";
-import { boxFact, closest, factsBox, fitting, leadingRow, plainText, terms } from "../miners/search/pages.js";
+import { bestSentence, boxFact, closest, factsBox, fitting, leadingRow, plainText, terms } from "../miners/search/pages.js";
 import { search } from "../miners/search/search.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -57,4 +57,11 @@ test("reads the leader of a ranked table, and both halves of a who and when ques
   assert.deepEqual(leadingRow(table), [["Tower", "Blue Tower"], ["City", "Kano"], ["Height m", "300 m"]]);
   assert.equal(leadingRow("no table here"), null);
   assert.match(boxFact({ title: "Acme", facts: "founders: Ann Bee; founded: 1971" }, "Who founded Acme and when was it founded?"), /Ann Bee.*1971/);
+});
+
+test("sends questions on who runs a company to company profiles, and quotes no gossip", () => {
+  assert.deepEqual(plan("Who is the CEO of Volvo Cars?").map(({ params }) => params), [{ company: "Volvo Cars" }]);
+  assert.deepEqual(plan("How many employees does Nestlé have?").map(({ params }) => params), [{ company: "Nestlé" }]);
+  const page = { title: "Acme", text: "Acme is a maker of anvils. Its chief executive was accused of an affair with a rival of the board. Its chief executive is Ann Bee, who joined the board in 2020." };
+  assert.doesNotMatch(bestSentence([page], "Acme chief executive board")?.line ?? "", /affair/);
 });
