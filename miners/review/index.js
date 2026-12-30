@@ -7,6 +7,7 @@ import { judgeSecurity } from "./judge.js";
 import { reviewAdvisory, reviewContract, reviewRepository } from "./others.js";
 import { complete, jsonPins, listPackages, namedPackage, parsePackage, reviewPackages } from "./packages.js";
 import { parseSite, reviewSite } from "./site.js";
+import { reviewWords } from "./words.js";
 
 const MINUTE = 60_000;
 const cache = new TtlCache();
@@ -45,10 +46,11 @@ async function readCode(target, ai) {
     try {
       return await judgeSecurity(ai, target, { known: known?.issues.join(", ") });
     } catch (error) {
-      if (!known) throw error;
+      if (!known && !reviewWords(target)) throw error;
     }
   }
-  if (known) return known;
+  const described = known?.vulnerability_count ? null : reviewWords(target);
+  if (described ?? known) return described ?? known;
   throw notCovered("Send a package with its version, a contract address, a repository, a site address or the code to check.");
 }
 

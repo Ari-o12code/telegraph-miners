@@ -218,3 +218,13 @@ test("follows the caller's own rule for the verdict", () => {
   assert.deepEqual([0, 3, 4].map((count) => verdictBy(listed, count)), ["Secure", "Needs changes", "Insecure"]);
   for (const text of ["", "lodash 4.17.11 is safe?", "0 = Secure."]) assert.equal(verdictBy(text, 0), null, text);
 });
+
+test("reads a weakness described in words when the model is out", async () => {
+  mockFetch({});
+  const down = { ...openLimits, AI: { run: async () => { throw new Error("4006"); } } };
+  const ask = async (target) => (await call(service, get(`/v1/review?target=${encodeURIComponent(target)}`), down)).body;
+  const found = await ask("Our kiosk keeps card numbers in plain text on a shared folder.");
+  assert.deepEqual([found.verdict, found.issues], ["Insecure", ["CWE-312"]]);
+  assert.deepEqual((await ask("A guest can read another guest's booking by changing the booking number in the link.")).issues, ["CWE-639"]);
+  assert.equal((await ask("Card numbers are never stored in plain text and the page escapes what guests type.")).code, "source_unavailable");
+});
