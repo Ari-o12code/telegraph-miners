@@ -17,6 +17,18 @@ test("reads a validator's effective balance in gwei", async () => {
   for (const text of ["-1", "head", "1/../2", "1.5"]) await assert.rejects(validatorBalance({ validator_index: text }), { status: 400 }, text);
 });
 
+test("says when a validator began and ended, and whether it still earns", async () => {
+  const records = {
+    active: { index: "5", status: "active_ongoing", validator: { effective_balance: "32000000000", slashed: false, activation_epoch: "0", exit_epoch: "18446744073709551615", withdrawable_epoch: "18446744073709551615" } },
+    gone: { index: "6", balance: "0", status: "withdrawal_done", validator: { effective_balance: "0", slashed: false, activation_epoch: "100", exit_epoch: "200000", withdrawable_epoch: "200256" } },
+  };
+  mockFetch({ "ethereum-beacon-api.publicnode.com": ({ pathname: path }) => json({ data: path.endsWith("/6") ? records.gone : { ...records.active, balance: path.includes("/head/") ? "32010020000" : "32010000000" } }) });
+  assert.match((await validatorBalance({ validator_index: "5" })).answer, /It became active at epoch 0 \(2020-12-01\)\. Its full balance is 32\.01 ETH\. Its balance has grown by 20,000 gwei since that state, so it is attesting/);
+  const gone = await validatorBalance({ validator_index: "6" });
+  assert.deepEqual([gone.exit_epoch, gone.effective_balance], [200000, 0]);
+  assert.match(gone.answer, /^0 gwei\. .*and exited at epoch 200000 \(2023-05-09\)\. Its stake could be withdrawn from epoch 200256 .*not a penalty/);
+});
+
 test("answers over HTTP", async () => {
   mockFetch({ "ethereum-beacon-api.publicnode.com": () => new Response("", { status: 404 }) });
   const { status, body } = await call(service, get("/v1/validator?validator_index=9999999999"));
