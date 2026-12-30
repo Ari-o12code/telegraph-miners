@@ -1,5 +1,8 @@
 import { mock } from "node:test";
 import { deflateRawSync } from "node:zlib";
+import { waiting } from "../lib/upstream.js";
+
+waiting.scale = 0.001;
 
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
