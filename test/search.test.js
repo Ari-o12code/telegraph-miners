@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { plan } from "../miners/search/live.js";
-import { factsBox, terms } from "../miners/search/pages.js";
+import { boxFact, closest, factsBox, terms } from "../miners/search/pages.js";
 import { search } from "../miners/search/search.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -32,4 +32,13 @@ test("answers from the results with the pages used first, and falls back without
   assert.match(found.answer, /^A new stop opened/);
   const plain = await search({ query: "Lagos rail news" }, {}, NOW);
   assert.match(plain.answer, /^Lagos Rail Mass Transit is an urban rail system in Lagos\. Its Blue Line opened in 2023\. \(Wikipedia, "Lagos Rail Mass Transit"\) In the news: "Lagos opens a new rail stop \(Punch\)", 2026-12-28\.$/);
+});
+
+test("reads the fact asked for from the facts box, and leaves an unrelated page alone", () => {
+  const peak = { title: "Mount Batur", text: "Mount Batur is a volcano in Bali, i.e. an Indonesian island. It last erupted in 2000.", facts: "elevation m: 1717; location: Bali, Indonesia", passages: [] };
+  assert.equal(closest([peak], "How high is Mount Batur?"), 'Mount Batur: elevation 1717 m. Mount Batur is a volcano in Bali, i.e. an Indonesian island. (Wikipedia, "Mount Batur")');
+  assert.equal(boxFact({ title: "Mayor of Leeds", facts: "incumbent: Ada Bell; incumbentsince: 2025" }, "Who is the mayor of Leeds?"), "Mayor of Leeds: incumbent Ada Bell.");
+  assert.equal(boxFact(peak, "Why is Mount Batur active?"), null);
+  assert.equal(closest([{ title: "Comet (2031 film)", text: "Comet is a drama about two pilots.", passages: [] }], "When is Ramadan in 2031?"), null);
+  assert.deepEqual(plan("How many people live in Uruguay?")[0].params, { indicator: "population", country: "Uruguay" });
 });

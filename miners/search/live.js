@@ -19,12 +19,14 @@ const place = (text) => text.match(PLACE)?.[1]?.replace(/[,. ]+$/, "").replace(/
 
 const ROUTES = [
   { name: "PRICES", path: "/v1/price", when: new RegExp(`\\b(${COINS})\\b[^?]*\\b(?:price|worth|cost|trading|value|usd|dollars?)\\b|\\b(?:price|value|worth|cost)\\b[^?]*\\b(${COINS})\\b`, "i"), take: (text, hit) => ({ symbol: hit[1] ?? hit[2] }) },
+  // One PAXG token stands for one troy ounce of gold.
+  { name: "PRICES", path: "/v1/price", when: /\bgold\b[^?]*\b(?:price|worth|cost|trading)\b|\b(?:price|worth|cost)\b[^?]*\bgold\b/i, take: () => ({ symbol: "PAXG" }) },
   { name: "STOCKS", path: "/v1/share", when: /\b(?:share|stock)s?\b[^?]*\b(?:price|trading|worth|cost)\b|\b(?:price|cost|worth)\b[^?]*\b(?:share|stock)s?\b/i, take: (text) => ({ ticker: text.slice(0, 200) }) },
   { name: "CONVERT", path: "/v1/convert", when: /\b([A-Z]{3})\s*(?:to|\/|in|into|vs|against)\s*([A-Z]{3})\b/, take: (text, hit) => ({ from_currency: hit[1], to_currency: hit[2] }) },
   { name: "RATES", path: "/v1/rate", when: /\b(?:mortgage|treasury|fed(?:eral)? funds?|federal reserve|the fed|fomc|prime|sofr)\b[^?]*\b(?:rates?|yields?)\b|\b(?:rates?|yields?)\b[^?]*\b(?:mortgage|treasury|fed|federal reserve|fomc|prime|sofr)\b/i, take: (text) => ({ rate: /\bmortgage/i.test(text) ? "30-year mortgage rate" : /\btreasury/i.test(text) ? text.slice(0, 200) : /\bprime\b/i.test(text) ? "prime rate" : /\bsofr\b/i.test(text) ? "SOFR" : "federal funds rate" }) },
   { name: "WEATHER", path: "/v1/temperature", when: /\b(?:temperature|how (?:hot|cold|warm)|weather)\b/i, take: (text) => (place(text) ? { location: place(text) } : null) },
   { name: "STORMS", path: "/v1/storm", when: /\b(?:storm|hurricane|typhoon|cyclone|gale)s?\b[^?]*\b(?:warning|alert|risk|now|today|tonight|coming)\b/i, take: (text) => (place(text) ? { location: place(text) } : null) },
-  { name: "ECONOMY", path: "/v1/indicator", when: /\b(inflation|unemployment(?: rate)?|gdp growth|gdp per capita|gdp|population|public debt)\b/i, take: (text, hit) => { const where = place(text) ?? text.match(/\b(\p{Lu}[\p{L}]+(?: \p{Lu}[\p{L}]+)*)'s\b/u)?.[1]; return where ? { indicator: hit[1], country: where } : null; } },
+  { name: "ECONOMY", path: "/v1/indicator", when: /\b(how many people|inflation|unemployment(?: rate)?|gdp growth|gdp per capita|gdp|population|public debt)\b/i, take: (text, hit) => { const where = place(text) ?? text.match(/\b(\p{Lu}[\p{L}]+(?: \p{Lu}[\p{L}]+)*)'s\b/u)?.[1]; return where ? { indicator: /people/i.test(hit[1]) ? "population" : hit[1], country: where } : null; } },
   { name: "CVE", path: "/v1/cvss", when: /\b(CVE-\d{4}-\d{4,7})\b/i, take: (text, hit) => ({ cve_id: hit[1] }) },
 ];
 

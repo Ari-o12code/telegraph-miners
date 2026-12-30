@@ -26,7 +26,7 @@ export async function search({ query, question = "" }, env, now = Date.now()) {
     return body.length > 10 ? { answer: body, used: (Array.isArray(used) ? used : []).map(Number).filter((n) => results[n - 1]), judged_by: SMALL_NAME } : null;
   }, { model: MODEL_SMALL, maxTokens: 1500 }).catch(() => null);
   const near = news.filter(({ close }) => close);
-  const plain = [figures[0], !figures.length && wiki[0] ? said ? "" : closest(wiki, text) : "", near[0] ? `In the news: ${near.slice(0, 3).map(({ title, date }) => `"${title}"${date ? `, ${date}` : ""}`).join("; ")}.` : ""].filter(Boolean).join(" ");
+  const plain = [figures[0], !figures.length && wiki[0] ? said ? "" : closest(wiki, text) ?? "" : "", near[0] ? `In the news: ${near.slice(0, 3).map(({ title, date }) => `"${title}"${date ? `, ${date}` : ""}`).join("; ")}.` : ""].filter(Boolean).join(" ");
   const order = said?.used.length ? [...said.used.map((n) => results[n - 1]), ...results.filter((_, i) => !said.used.includes(i + 1))] : results;
   return {
     query: text.slice(0, 300), answer: said?.answer ?? (plain || `The closest pages: ${results.slice(0, 3).map(({ title }) => title).join("; ")}.`),

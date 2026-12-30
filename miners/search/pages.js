@@ -30,7 +30,7 @@ export function bestSentence(pages, text) {
   for (const [rank, { title, text: opening, passages: parts = [] }] of pages.slice(0, 3).entries()) {
     const named = title.toLowerCase();
     // A paragraph carries its section's name first and can be cut short at the end.
-    const lines = [opening, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, ""))].flatMap((part) => part.split(/(?<=[.!?])\s+(?=[A-Z])/)).filter((line) => /[.!?]["')\]]*$/.test(line));
+    const lines = [opening, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, ""))].flatMap(sentences).filter((line) => /[.!?]["')\]]*$/.test(line));
     for (const line of lines) {
       const lower = line.toLowerCase();
       const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * 0.5;
@@ -40,10 +40,42 @@ export function bestSentence(pages, text) {
   return best && best.score >= 2 ? best : null;
 }
 
-const first = (text, count = 2) => (text.match(/[^.!?]+(?:[.!?](?=\s|$)|$)(?:(?<=\b(?:Inc|Ltd|Co|Dr|Mr|St|U\.S)\.)[^.!?]*[.!?])?/g) ?? [text]).slice(0, count).join("").trim();
+// Sentences, without a break inside "i.e.", "Dr." or an initial.
+const sentences = (text) => text.split(/(?<!\b(?:Inc|Ltd|Co|Dr|Mr|Mrs|St|vs|No|[A-Za-z]))(?<=[.!?]["')\]]*)\s+(?=["'(]?[\p{Lu}\d])/u);
+const first = (text, count = 2) => sentences(text).filter((line, at) => at === 0 || /[.!?]["')\]]*$/.test(line)).slice(0, count).join(" ").trim();
 
-// Without the model: the sentence nearest the question, then the opening of the first page.
+// What a question asks for, and the lines of a facts box that hold it.
+const BOX = [
+  [/\b(?:how (?:tall|high)|height|elevation)\b/i, /^(?:elevation|height|architectural height|roof)\b/],
+  [/\bhow long\b|\blength\b/i, /^length\b/],
+  [/\bwho (?:is|leads|runs|heads)\b|\b(?:president|prime minister|ceo|chief executive|governor|king|queen|chair\w*|secretary[- ]general|mayor|head of)\b/i, /^(?:incumbent|leader name1?|key people|ceo|governor|mayor|director general)\b/],
+  [/\bwho (?:wrote|directed|painted|composed|designed|invented|founded|created|made)\b/i, /^(?:author|writer|director|artist|composer|designer|inventor|founders?|creator|developer|manufacturer)\b/],
+  [/\b(?:born|birthday|how old)\b/i, /^birth date\b/],
+  [/\b(?:die|died|death)\b/i, /^death date\b/],
+  [/\bwhen\b[^?]*\b(?:founded|established|started|created|built|opened|formed)\b/i, /^(?:founded|foundation|established|opened|opening|inception|formation|built)\b/],
+  [/\b(?:headquarters?|headquartered|based|where is|located)\b/i, /^(?:hq location|headquarters|location|location city)\b/],
+  [/\b(?:population|how many people)\b/i, /^population (?:estimate|total|census)\b/],
+  [/\bcapital\b/i, /^capital\b/],
+  [/\bcurrency\b/i, /^currency\b/],
+];
+
+export function boxFact({ title, facts = "" }, text) {
+  const wanted = BOX.filter(([asked]) => asked.test(text)).map(([, field]) => field);
+  const line = wanted.length ? facts.split("; ").find((one) => wanted.some((field) => field.test(one)) && !/\b(?:year|rank|ref|note)s?:/.test(one)) : null;
+  const [, field, value] = line?.match(/^([^:]+): (.+)$/) ?? [];
+  if (!value || value.length < 2) return null;
+  const [, name, unit] = field.match(/^(.+?)(?: (m|ft|km|mi|km2))?$/);
+  return `${title}: ${name.replace(/(?<=[a-z])\d+$/, "")} ${value.replace(/[;,. ]+$/, "")}${unit ? ` ${unit}` : ""}.`;
+}
+
+// Without the model: a line of the facts box, the sentence nearest the question, then the opening of the first page.
+// Null when the first page has too little to do with the question.
 export function closest(wiki, text) {
+  const wanted = roots(text).filter((word) => !/^\d+$/.test(word));
+  const about = `${wiki[0].title} ${wiki[0].text}`.toLowerCase();
+  if (wanted.length && wanted.filter((word) => about.includes(word)).length < Math.min(2, wanted.length) && !bestSentence(wiki, text)) return null;
+  const fact = boxFact(wiki[0], text);
+  if (fact) return `${fact} ${first(wiki[0].text, 1)} (Wikipedia, "${wiki[0].title}")`;
   const best = bestSentence(wiki, text);
   const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
   return !best || opening.includes(best.line) ? opening : `${best.line} (Wikipedia, "${best.title}") ${first(wiki[0].text, 1)}`;

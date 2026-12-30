@@ -18,7 +18,8 @@ async function nearest(question, given) {
     return best && { answer: best.line, short_answer: null, confidence: 0.5, sources: ["the passage given"] };
   }
   const pages = await encyclopedia(question).catch(() => []);
-  return pages.length ? { answer: closest(pages, question), short_answer: null, confidence: 0.5, sources: [`Wikipedia: ${pages[0].title}`] } : null;
+  const answer = pages.length ? closest(pages, question) : null;
+  return answer && { answer, short_answer: null, confidence: 0.5, sources: [`Wikipedia: ${pages[0].title}`] };
 }
 
 export async function reply({ question }, ai, now = Date.now()) {
