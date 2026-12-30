@@ -131,7 +131,7 @@ export function plainFacts(text) {
 // Air against rail, sea and road on one route.
 export function byMode(text, ends, miles, land) {
   const [from, to] = ends ?? [];
-  if (!to || !/\b(?:or|vs|versus|compare\w*|faster|fastest|quicker|quickest|between|than|which)\b/i.test(text)) return null;
+  if (!to || !/\b(?:or|vs|versus|against|compare\w*|faster|fastest|quicker|quickest|between|than|which|each|both|differen\w*)\b/i.test(text)) return null;
   const NAMES = { Air: /\bair\b|\bplane\b|\bflown\b/i, Rail: /\brail\b|\btrain\b/i, Sea: /\bsea\b|\bocean\b|\bship\b(?! from)|\bvessel\b|\bcontainer\b/i, Road: /\broad\b|\btruck\w*\b|\blorry\b/i };
   const asked = Object.keys(NAMES).filter((name) => NAMES[name].test(text));
   if (asked.length < 2) return null;

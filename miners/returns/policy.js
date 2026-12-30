@@ -91,6 +91,8 @@ function answerOne(shop, text, today) {
     const allows = /^\W*can\b/i.test(last) && (days === 0 || said <= days);
     return { ...base, answer: `${same || allows ? "Yes" : "No"}. ${intro}${same ? "" : `, not ${plural(said, "day")}`}.${!same && other ? ` The ${said} days applies to ${kindName(other.kind)}.` : ""}${!same && shop.member?.includes(String(said)) ? ` ${shop.member[0].toUpperCase()}${shop.member.slice(1)}.` : more}${terms}${until}`.replace(allows && !same ? /, not \d+ days?/ : "§", "") };
   }
+  // "At any time" is a claim too.
+  if (/\b(?:any ?time|no (?:time )?limit|unlimited|forever|for life|lifetime|whenever)\b/i.test(text) && !shop.varies) return { ...base, answer: `${days === 0 && kind !== "last act" ? "Yes" : "No"}. ${intro}.${more}${terms}` };
   const timing = TOPICS.find(([pattern]) => /refund/.test(pattern.source) && /arrive/.test(pattern.source));
   if (timing[0].test(last)) return { ...base, answer: `${timing[1]} ${intro}.${more}` };
   if (receipt) { const rule = shop.conditions.find((one) => /receipt|proof of purchase|looked up|lookup|\bID\b/i.test(one)); const lead = /^\W*(?:do|does|is|can)\b/i.test(last) ? (/^no receipt/i.test(rule ?? "no receipt") ? (/\bwithout\b/i.test(last) ? "Yes, usually. " : "No, not always. ") : /\bwithout\b/i.test(last) ? (/without|otherwise|or store credit/i.test(shop.conditions.join(" ")) ? "Yes, but on worse terms. " : "Not usually. ") : "Yes, for a full refund. ") : ""; return { ...base, answer: `${lead}${rule ? `${shop.name} asks for this: ${say(shop.conditions.filter((one) => /receipt|proof of purchase|looked up|lookup|\bID\b/i.test(one)))}.` : `${shop.name} looks the purchase up by order, card or account, so a paper receipt isn't always needed.`} ${intro}.${more}` }; }
@@ -130,7 +132,7 @@ function givenPolicy(text, today) {
 }
 
 export function returnPolicy({ retailer = "", question = "" }, now = Date.now()) {
-  const text = [question, retailer && !question.toLowerCase().includes(retailer.toLowerCase()) ? retailer : ""].filter(Boolean).join("\n");
+  const text = [question, retailer && !question.toLowerCase().includes(retailer.toLowerCase()) ? retailer : ""].filter(Boolean).join("\n").replace(/\b(?:christmas|black friday)(?= (?:returns?|refund|holiday|extension|extended|deadline|policy|gifts?|presents?|period|window)\b)/gi, "holiday");
   if (!/\p{L}/u.test(text)) throw badInput("Name the retailer, such as Target or IKEA.");
   const today = new Date(now).toISOString().slice(0, 10);
   const find = (source) => { const rows = SHOPS.filter(({ said }) => said.test(source)); return rows.filter(({ name, said }) => !rows.some((other) => other.name !== name && other.name.startsWith(`${name} `) && !said.test(source.replace(new RegExp(other.said.source, "gi"), " ")))); };

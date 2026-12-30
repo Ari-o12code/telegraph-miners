@@ -14,6 +14,8 @@ NAMES.MP = "the Northern Mariana Islands";
 const REMOTE_UK = /^(?:HS|IV|KW|ZE|PH(?:1[7-9]|[2-4]\d|50)|PA(?:[2-7]\d)|KA2[78]|BT|IM|JE|GY|TR2[1-5]|AB(?:3[1-8]|4\d|5[1-6]))\d*/i;
 const UK_NAMES = { BT: "Northern Ireland", IM: "the Isle of Man", JE: "Jersey", GY: "Guernsey", HS: "the Outer Hebrides", ZE: "Shetland", KW: "Orkney and the far north of Scotland", IV: "the Scottish Highlands", PH: "the Scottish Highlands", TR: "the Isles of Scilly", PA: "Argyll and its islands", KA: "Arran and Cumbrae", AB: "the north of Aberdeenshire" };
 
+// Countries whose postal codes have five digits, as US ZIP codes do.
+const FIVE = "DE FR ES IT MX TR FI SE GR EE HR UA MY TH ID SA KR EG KE PK MA DZ TN RS BA ME CU DO GT PE UY LK VN KW LA MM MN NP SN TW MC".split(" ");
 // Reads an address, a postal code or a place into a country, a state and what is special about it.
 export function readArea(area, text) {
   const all = `${area}\n${text}`;
@@ -29,9 +31,9 @@ export function readArea(area, text) {
     const zip = source.match(/(?<![\d-])(\d{5})(?:-\d{4})?(?!\d)/);
     const other = findCountry(plain(source.replace(/\d+/g, " "))) ?? null;
     // "10115 Berlin" and "75011 Paris": the town after the digits says which country's code it is.
-    const town = zip && source.slice(zip.index + zip[0].length).match(/^\s*,?\s*(\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?)/u)?.[1];
+    const town = zip && (source.slice(zip.index + zip[0].length).match(/^\s*,?\s*(\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?)/u)?.[1] ?? source.slice(0, zip.index).match(/(?:^|[\s,])(\p{Lu}[\p{L}'-]{2,}),?\s*$/u)?.[1]);
     const end = town && !/^(?:USA?|United)$/.test(town) ? endOf(town) : null;
-    if (end?.country && end.country !== "US") return { ...extra, country: end.country, state: null, lat: end.lat, label: `${zip[1]} ${end.name}` };
+    if (end?.country && FIVE.includes(end.country)) return { ...extra, country: end.country, state: null, lat: end.lat, label: `${zip[1]} ${end.name}` };
     if (zip && !/\b(?:germany|france|spain|italy|mexico|turkey|thailand|malaysia|indonesia|finland|sweden|poland|ukraine|kenya|saudi|korea|egypt)\b/i.test(source) && !(other && other !== "US")) {
       const state = zip[1] === "96799" ? "AS" : /^9695[012]$/.test(zip[1]) ? "MP" : stateOfZip(zip[1]);
       if (!state) return { ...extra, country: "US", invalid: true, label: `ZIP ${zip[1]}` };
