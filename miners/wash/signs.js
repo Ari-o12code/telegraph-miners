@@ -28,7 +28,7 @@ export function grade(found, pool = {}) {
   const add = (weight, note) => signs.push({ weight, note });
   if (found) {
     if (found.circular_pct >= 50) add(0.55, `${found.circular_pct}% of the volume is ${found.circular_wallets} ${found.circular_wallets === 1 ? "wallet" : "wallets"} buying and selling back almost equal amounts`);
-    else if (found.circular_pct >= 20) add(0.3, `${found.circular_pct}% of the volume is ${found.circular_wallets} ${found.circular_wallets === 1 ? "wallet" : "wallets"} buying and selling back almost equal amounts`);
+    else if (found.circular_pct >= 20) add(found.circular_wallets > 1 || pool.turnover >= 5 ? 0.3 : 0.15, `${found.circular_pct}% of the volume is ${found.circular_wallets} ${found.circular_wallets === 1 ? "wallet" : "wallets"} buying and selling back almost equal amounts`);
     if (found.trades >= 30 && found.top_pct >= 80) add(0.2, `five wallets make ${found.top_pct}% of the volume`);
     if (found.trades >= 30 && found.first_pct >= 50) add(0.15, `one wallet makes ${found.first_pct}% of the volume`);
     if (found.trades >= 40 && found.per_wallet >= 8) add(0.15, `${found.trades} trades come from only ${found.wallets} wallets`);
@@ -37,23 +37,48 @@ export function grade(found, pool = {}) {
   }
   if (pool.turnover >= 50) add(0.25, `the day's volume is ${round(pool.turnover, 0)} times the money in the pool`);
   else if (pool.turnover >= 15) add(0.1, `the day's volume is ${round(pool.turnover)} times the money in the pool`);
-  if (pool.each >= 15) add(0.15, `each trader made ${round(pool.each)} trades in the day on average`);
   const score = round(1 - signs.reduce((left, { weight }) => left * (1 - weight), 1), 2);
   return { score, verdict: score >= 0.6 ? "likely" : score >= 0.3 ? "suspicious" : "no_clear_sign", signs: signs.map(({ note }) => note) };
 }
 
+// Transfers of a collection: { from, to, piece, at }, oldest first.
+export function readMoves(moves) {
+  const owners = new Map();
+  const ways = new Map();
+  let returned = 0;
+  for (const { from, to, piece } of moves) {
+    const past = owners.get(piece) ?? new Set();
+    past.add(from);
+    if (past.has(to)) returned += 1;
+    owners.set(piece, past);
+    const key = [from, to].sort().join();
+    ways.set(key, (ways.get(key) ?? new Set()).add(from));
+  }
+  const pairs = [...ways.values()].filter((sides) => sides.size === 2).length;
+  return { moves: moves.length, pieces: owners.size, wallets: new Set(moves.flatMap(({ from, to }) => [from, to])).size, returned, returned_pct: moves.length ? round((returned / moves.length) * 100) : 0, pairs };
+}
+export function gradeCollection({ moves, returned, returned_pct: share, pairs, pieces }) {
+  const signs = [];
+  if (moves >= 10 && share >= 40) signs.push([0.65, `${share}% of the transfers send a piece back to someone who held it before`]);
+  else if (moves >= 10 && share >= 15) signs.push([0.35, `${share}% of the transfers send a piece back to someone who held it before`]);
+  if (pairs >= 5 && pairs * 4 >= returned && share >= 15) signs.push([0.2, `${pairs} pairs of wallets trade in both directions`]);
+  if (moves >= 30 && moves / pieces >= 5) signs.push([0.2, `each piece changed hands ${round(moves / pieces)} times on average`]);
+  const score = round(1 - signs.reduce((left, [weight]) => left * (1 - weight), 1), 2);
+  return { score, verdict: score >= 0.6 ? "likely" : score >= 0.3 ? "suspicious" : "no_clear_sign", signs: signs.map(([, note]) => note) };
+}
+
 const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, a: 1, one: 1, single: 1 };
 const DESCRIBED = [
-  [0.65, "the same people or wallets trade back and forth with each other", /\b(?:back[- ]and[- ]forth|to each other|between (?:the same|themselves|each other|two|its own|his own|their own)|same (?:two |three |few |\w+ )?(?:wallets?|accounts?|addresses|traders?|people)|round[- ]?trips?|circular|in a (?:loop|circle|ring)|returns? to (?:the )?(?:first|original|same|seller)|bought (?:it )?back|buys? (?:it )?back)\b/i],
-  [0.65, "one owner stands on both sides of the trades", /\b(?:both sides|(?:buy|sell)\w* (?:orders? )?and (?:a )?(?:matching|identical|equal|same[- ]size\w*) (?:buy|sell)|matching (?:buy|sell)|self[- ]?trad\w*|trad\w* with (?:himself|herself|themselves|itself|yourself)|own(?:s|ed)? both|same (?:owner|person|beneficial owner|entity|ip address|device)|controls? (?:both|all|the (?:two|other))|linked (?:accounts?|wallets?))\b/i],
-  [0.5, "the wallets were funded from one source", /\b(?:funded (?:by|from) (?:the |a )?(?:same|single|one|common)|common fund\w*|same (?:funding )?source|same (?:funder|deposit address))\b/i],
+  [0.65, "the same people or wallets trade back and forth with each other", /\b(?:back[- ]and[- ]forth|to each other|between (?:the same|themselves|each other|two|its own|his own|their own)|same (?:two |three |few |\w+ )?(?:wallets?|accounts?|addresses|traders?|people)|round[- ]?trips?|circular|(?:sold|sells?|sent|transferr?ed|pass\w*) it (?:straight |right )?back to|in a (?:loop|circle|ring)|returns? to (?:the )?(?:first|original|same|seller|creator)|(?:back|returned) to (?:the |its |their )?(?:first|original|same|seller|creator|owner|wallet)|A (?:to|->|→) B (?:to|->|→)|bought (?:it )?back|buys? (?:it )?back)\b/i],
+  [0.65, "one owner stands on both sides of the trades", /\b(?:(?<!quot\w* (?:on )?)both sides(?! (?:of the (?:book|market)|all day))|(?:buy|sell)\w* (?:orders? )?and (?:a )?(?:matching|identical|equal|same[- ]size\w*) (?:buy|sell)|matching (?:buy|sell)|self[- ]?trad\w*|trad\w* with (?:himself|herself|themselves|itself|yourself)|own(?:s|ed)? both|same (?:owner|person|beneficial owner|entity|ip address|device)|controls? (?:both|all|the (?:two|other))|linked (?:accounts?|wallets?))\b/i],
+  [0.6, "the wallets were funded from one source", /\b(?:funded (?:by|from) (?:the |a )?(?:same|single|one|common)|common fund\w*|same (?:funding )?source|same (?:funder|deposit address)|(?:seller|buyer|owner|trader) (?:had |has )?(?:funded|sent \S+(?: \S+)? to) (?:the |his |her |their )?(?:own )?(?:buyer|seller|other)|(?:buyer|seller)\S*(?: \w+){0,3} (?:funded|financed|paid for) by the (?:seller|buyer))\b/i],
   [0.3, "the trades leave nobody's holdings changed", /\b(?:no (?:net )?change in (?:ownership|holdings?|position)|net (?:position|change) (?:of |is |was |stays? )*(?:zero|flat|nil)|holdings? (?:never|don'?t|didn'?t) change|zero[- ]sum)\b/i],
-  [0.25, "trade sizes or timing are too regular", /\b(?:identical (?:sizes?|amounts?)|same (?:sizes?|amounts?|price)|every (?:\w+ )?(?:seconds?|minutes?)|regular intervals?|exact(?:ly)? (?:the )?same|uniform)\b/i],
-  [0.25, "volume is far above what the market's depth or holder count supports", /\b(?:volume (?:jump\w*|spik\w*|surg\w*|soar\w*)|times (?:the |its )?(?:liquidity|market cap|usual|normal)|thin (?:order ?book|liquidity)|few holders|only \w+ (?:holders|traders|wallets))\b/i],
+  [0.35, "trade sizes or timing are too regular", /\b(?:identical (?:sizes?|amounts?)|same (?:sizes?|amounts?|price)|every (?:\w+ )?(?:seconds?|minutes?)|regular intervals?|exact(?:ly)? (?:the )?same|uniform)\b/i],
+  [0.35, "volume is far above what the market's depth or holder count supports", /\b(?:volume (?:jump\w*|spik\w*|surg\w*|soar\w*)|times (?:the |its )?(?:liquidity|market cap|usual|normal)|thin (?:order ?books?|liquidity|depth)|(?:order ?books?|liquidity|depth) (?:is|was|are|stays?|remains?) (?:very |extremely )?(?:thin|empty|shallow)|few holders|only \w+ (?:holders|traders|wallets))\b/i],
   [0.2, "there is a reward for volume", /\b(?:rewards?|airdrop|incentive\w*|listing (?:requirement|fee)|trading (?:contest|competition)|rebates?|zero[- ]fee|points)\b/i],
 ];
 const FAIR = [
-  ["many independent traders take part", /\b(?:thousands|hundreds|many|\d{3,}|\d,\d{3}) (?:of )?(?:unique |different |independent |distinct |separate )?(?:traders|wallets|buyers|holders|participants)\b/i],
+  ["many independent traders take part", /\b(?:thousands|hundreds|many|\d{3,}|\d,\d{3}) (?:of )?(?:unique |different |independent |distinct |separate )?(?:traders|wallets|buyers|holders|participants|customers|users|people|accounts|counterpart(?:y|ies))\b/i],
   ["the parties are independent", /\b(?:unrelated|independent) (?:parties|traders|buyers|wallets|accounts)\b|\barm'?s[- ]length\b/i],
   ["there is news that explains the volume", /\b(?:after|following|on) (?:the |an? )?(?:news|earnings|listing|announcement|upgrade|partnership)\b/i],
   ["market making or arbitrage explains two-way trades", /\bmarket[- ]mak\w+|\barbitrag\w+|\bhedg\w+/i],
@@ -69,7 +94,7 @@ export function fromWords(text) {
   const share = text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:of\s+)?(?:the\s+|its\s+|all\s+|total\s+|daily\s+|24h\s+)*(?:trading\s+)?(?:volume|trades|turnover)/i) ?? text.match(/\b(?:volume|trades|turnover)\b[^.%]{0,60}?(\d{1,3}(?:\.\d+)?)\s*%/i);
   const count = text.match(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:times|trades|sales|swaps|transfers)\b/i);
   const times = count ? WORDS[count[1].toLowerCase()] ?? Number(count[1]) : null;
-  const amount = "[$€£]\\s?(\\d[\\d,.]*)\\s*(k|m|b|thousand|million|billion)?";
+  const amount = "[$€£]\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|b|thousand|million|billion)?";
   // "$90 million in daily volume" is read before "volume of $90 million".
   const money = (word) => { const found = text.match(new RegExp(`${amount}\\s+(?:in |of |a )?(?:[\\w-]+ ){0,2}(?:${word})`, "i")) ?? text.match(new RegExp(`(?:${word})(?: (?:of|is|was|at|reached|hit|only|just|around|about))*[ :]*${amount}`, "i")); return found ? Number(found[1].replaceAll(",", "").replace(/\.$/, "")) * ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[found[2]?.toLowerCase()] ?? 1) : null; };
   const [volume, depth] = [money("volume"), money("liquidity|tvl|pool")];
