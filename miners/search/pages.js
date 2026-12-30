@@ -29,7 +29,9 @@ export function bestSentence(pages, text) {
   let best = null;
   for (const [rank, { title, text: opening, passages: parts = [] }] of pages.slice(0, 3).entries()) {
     const named = title.toLowerCase();
-    for (const line of [opening, ...parts].join(" ").split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    // A paragraph carries its section's name first and can be cut short at the end.
+    const lines = [opening, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, ""))].flatMap((part) => part.split(/(?<=[.!?])\s+(?=[A-Z])/)).filter((line) => /[.!?]["')\]]*$/.test(line));
+    for (const line of lines) {
       const lower = line.toLowerCase();
       const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * 0.5;
       if (line.length > 30 && line.length < 500 && (!best || score > best.score)) best = { line: line.trim(), title, score };

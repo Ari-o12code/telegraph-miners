@@ -14,7 +14,7 @@ Fields: "answer": the full reply in plain sentences. "short": the bare answer in
 async function nearest(question, given) {
   if (given) {
     const [, passage, asked] = question.match(/(?:context|passage)[^:]{0,20}:([\s\S]+?)(?:\bquestion\s*:\s*([\s\S]+))?$/i) ?? [];
-    const best = passage && bestSentence([{ title: "", text: passage.trim() }], asked ?? question.replace(passage, " "));
+    const best = passage && bestSentence([{ title: "", text: passage.trim().replace(/[^.!?]$/, "$&.") }], asked ?? question.replace(passage, " "));
     return best && { answer: best.line, short_answer: null, confidence: 0.5, sources: ["the passage given"] };
   }
   const pages = await encyclopedia(question).catch(() => []);
