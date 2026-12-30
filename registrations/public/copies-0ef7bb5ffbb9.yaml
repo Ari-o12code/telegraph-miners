@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: plain-plagiarism-check
+protocol: generic
+name: Plain Plagiarism Check
+description: >-
+  Checks a text for plagiarism. Compares it with its source and reports the share copied word for word, the longest shared run and how much of the meaning is reworded, and tells a credited quote from a copy. A text sent without a source is looked up in Wikipedia and Wikisource. Also answers questions on what counts as plagiarism.
+base_url: https://miner-copies.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/compare
+    external_path: /v1/compare
+    method: GET
+    description: Whether a text is copied from a source.
+    intents: [PLAGIARISM_DETECTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: ["*"]
+            description: The text to check, or both texts, copied word for word.
+        optional:
+          - name: source
+            type: string
+            intents: ["*"]
+            description: The original text to compare with, if there is one.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [PLAGIARISM_DETECTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: The text to check, or both texts, copied word for word.
+    source:
+      type: string
+      description: The original text to compare with, if there is one.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    verdict: { type: [string, "null"] }
+    plagiarized: { type: [boolean, "null"] }
+    similarity_pct: { type: [number, "null"] }
+    confidence: { type: [number, "null"] }
+    source: { type: [string, "null"] }
+    evidence: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  PLAGIARISM_DETECTION_GENERAL:
+    endpoint: /v1/compare
+    input:
+      text: { from: text }
+      source: { from: source }
+      question: { from: question }
+    output:
+      verdict: { path: verdict }
+      plagiarized: { path: plagiarized }
+      similarity_pct: { path: similarity_pct }
+      confidence: { path: confidence }
+      source: { path: source }
+      evidence: { path: evidence }

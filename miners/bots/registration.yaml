@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-social-bot-check
+protocol: generic
+name: Plain Social Bot Check
+description: >-
+  Says whether an account is a bot or a person. Reads the account's own public record on GitHub, Mastodon, Wikipedia and Bluesky, including the network's bot label, age and posting rate. For accounts on other networks it weighs the behaviour described, such as posts a day, followers, repeated text and timing. Gives a score, the signs for and against, and explains how bots are found.
+base_url: https://miner-bots.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/account
+    external_path: /v1/account
+    method: GET
+    description: Whether one account is a bot or a person.
+    intents: [SOCIAL_BOT_DETECTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: account
+            type: string
+            intents: ["*"]
+            description: The account, with its network or link, or a description of how it posts.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SOCIAL_BOT_DETECTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [account]
+  properties:
+    account:
+      type: string
+      description: The account, with its network or link, or a description of how it posts.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    account: { type: [string, "null"] }
+    verdict: { type: [string, "null"] }
+    is_bot: { type: [boolean, "null"] }
+    bot_score: { type: [number, "null"] }
+    signals: { type: [array, "null"], items: { type: string } }
+    confidence: { type: [number, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SOCIAL_BOT_DETECTION_GENERAL:
+    endpoint: /v1/account
+    input:
+      account: { from: account }
+      question: { from: question }
+    output:
+      account: { path: account }
+      verdict: { path: verdict }
+      is_bot: { path: is_bot }
+      bot_score: { path: bot_score }
+      signals: { path: signals }
+      confidence: { path: confidence }

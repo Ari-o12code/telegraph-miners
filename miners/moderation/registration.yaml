@@ -1,0 +1,76 @@
+version: "1"
+kind: miner
+slug: plain-content-moderation
+protocol: generic
+name: Plain Content Moderation
+description: >-
+  Reviews a post, comment or message against common platform rules. Flags hate speech, harassment, threats, self-harm, sexual content, spam and scams, illegal goods, extremism, private details, dangerous misinformation and strong language. Gives the decision, the severity, the words that led to it and the next step.
+base_url: https://miner-moderation.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/moderate
+    external_path: /v1/moderate
+    method: GET
+    description: Whether a text should be allowed, flagged or removed.
+    intents: [CONTENT_MODERATION_GENERAL]
+    params:
+      query:
+        required:
+          - name: text
+            type: string
+            intents: ["*"]
+            description: The post, comment or message to review, copied word for word.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CONTENT_MODERATION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [text]
+  properties:
+    text:
+      type: string
+      description: The post, comment or message to review, copied word for word.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    verdict: { type: [string, "null"] }
+    flagged: { type: [boolean, "null"] }
+    categories: { type: [array, "null"], items: { type: string } }
+    severity: { type: [string, "null"] }
+    risk_score: { type: [number, "null"] }
+    confidence: { type: [number, "null"] }
+    reason: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CONTENT_MODERATION_GENERAL:
+    endpoint: /v1/moderate
+    input:
+      text: { from: text }
+      question: { from: question }
+    output:
+      verdict: { path: verdict }
+      flagged: { path: flagged }
+      categories: { path: categories }
+      severity: { path: severity }
+      risk_score: { path: risk_score }
+      confidence: { path: confidence }
+      reason: { path: reason }

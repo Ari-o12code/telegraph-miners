@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-fraud-detection
+protocol: generic
+name: Plain Fraud Detection
+description: >-
+  Reads a message, offer, call, payment request or account event and says whether it is fraud. Names the scheme out of about twenty (phishing, advance fee, investment, business email compromise, card fraud, account takeover and more), quotes the words that give it away and says what to do. Also explains any scheme and looks up companies and people with a documented fraud case.
+base_url: https://miner-fraud.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/fraud
+    external_path: /v1/fraud
+    method: GET
+    description: Whether something is fraud, with the scheme and the signs.
+    intents: [FRAUD_DETECTION_GENERAL]
+    params:
+      query:
+        required:
+          - name: subject
+            type: string
+            intents: ["*"]
+            description: The message, offer, transaction, company or scheme to check, copied in full.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [FRAUD_DETECTION_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [subject]
+  properties:
+    subject:
+      type: string
+      description: The message, offer, transaction, company or scheme to check, copied in full.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    verdict: { type: [string, "null"] }
+    fraud_type: { type: [string, "null"] }
+    risk_score: { type: [number, "null"] }
+    confidence: { type: [number, "null"] }
+    signals: { type: [array, "null"], items: { type: string } }
+    sources: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  FRAUD_DETECTION_GENERAL:
+    endpoint: /v1/fraud
+    input:
+      subject: { from: subject }
+      question: { from: question }
+    output:
+      verdict: { path: verdict }
+      fraud_type: { path: fraud_type }
+      risk_score: { path: risk_score }
+      confidence: { path: confidence }
+      signals: { path: signals }
+      sources: { path: sources }

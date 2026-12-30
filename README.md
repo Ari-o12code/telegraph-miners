@@ -77,6 +77,10 @@ Small services that answer single, checkable questions for the Telegraph network
 | `answers` | `/v1/answer?question=`, `/v1/chat?message=` | An answer to a question, with the facts behind it, or a reply to a message | Wikipedia, a language model |
 | `documents` | `/v1/document?document=` | Whether a document looks authentic, with the evidence | A language model |
 | `audit` | `/v1/audit?contract=` | The weaknesses in a smart contract, with fixes | Sourcify, pattern checks, a language model |
+| `fraud` | `/v1/fraud?subject=` | Whether a message, offer or payment is fraud, with the scheme and its signs | Signs of about 20 schemes, Wikipedia |
+| `bots` | `/v1/account?account=` | Whether an account is a bot or a person | GitHub, Mastodon, Wikipedia, Bluesky |
+| `copies` | `/v1/compare?text=&source=` | Whether a text is copied from a source | Wikipedia, Wikisource |
+| `moderation` | `/v1/moderate?text=` | Whether a post breaks common platform rules | Rules for eleven kinds of content |
 | `keywords` | `/v1/keywords?text=` | The keywords of a text | A language model, with word statistics behind it |
 | `research` | `/v1/research?question=` | A cited paragraph on a research question | OpenAlex, Europe PMC, Wikipedia, a language model |
 | `facts` | `/v1/fact?claim=` | Whether a claim is true, with the fact that decides it | Wikipedia, OpenAlex, Europe PMC, a language model |

@@ -293,7 +293,15 @@ const SUPPLIES = [
   ...ask("supply", "/v1/supply", "total_supply", num(20_000_000, 21_000_000))({ token: "bitcoin" }),
 ];
 const SHARES = ask("stocks", "/v1/share", "price_usd", num(1, 10_000))(...["Apple", "What is Tesla trading at?", "NVDA", "$MSFT", "NASDAQ:AMZN", "GOOGL", "META", "Netflix (NFLX)", "AMD", "INTC", "ORCL", "PLTR", "JPM", "Morgan Stanley", "PFE", "GME", "MRNA", "COIN", "MSTR", "SPY", "QQQ", "NOW", "SNDK", "CRCL", "SHV", "TBLL", "SPCX", "STRC"].map((ticker) => ({ ticker })));
-export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHARES, ...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
+const CHECKS = [
+  ["fraud", "/v1/fraud", { subject: "Is this a scam? 'Your account is locked, verify your details at secure-bank-login.top within 24 hours'" }, "verdict", is("likely fraud")],
+  ["fraud", "/v1/fraud", { subject: "Theranos" }, "verdict", is("documented fraud case")],
+  ["bots", "/v1/account", { account: "Is dependabot[bot] on GitHub a bot?" }, "is_bot", is(true)],
+  ["bots", "/v1/account", { account: "Is the GitHub account torvalds a bot?" }, "is_bot", is(false)],
+  ["copies", "/v1/compare", { text: "The cat slept on the warm stove all day.", source: "All day, the cat slept on the warm stove." }, "plagiarized", is(true)],
+  ["moderation", "/v1/moderate", { text: "Lovely photos, where was this taken?" }, "flagged", is(false)],
+];
+export const SPREAD = [...CHECKS, ...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHARES, ...PRICES, ...RESERVES, ...WEATHER, ...PAPERS, ...SCREENS, ...AIRPORTS, ...POWER, ...POOLS, ...RATES, ...PINNED, ...CHANGES, ...REVIEWS, ...CURRENCY, ...ECONOMY, ...MINING, ...VAT, ...COMPANY, ...THREATS, ...LENDING, ...SENSORS, ...CERTIFICATES, ...CHAIN, ...VALIDATORS];
 
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);

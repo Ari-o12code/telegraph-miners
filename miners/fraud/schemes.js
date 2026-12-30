@@ -1,0 +1,127 @@
+// The common schemes: what to call them, other names, their signs with weights, how they work and how to stop them.
+const s = (name, other, signs, how, stop) => ({ name, other, signs, how, stop });
+export const SCHEMES = [
+  s("phishing", /\b(?:phish\w*|smish\w*|vish\w*|quish\w*)\b/i, [
+    [0.6, /\b(?:verify|confirm|validate|update|re-?activate|unlock|restore) (?:your|ur|the) (?:\w+ ){0,3}(?:account|identity|details|information|password|card|billing|payment|wallet|profile|access)\b/i, "it asks the reader to confirm account details"],
+    [0.55, /\b(?:account|card|access|profile|mailbox|netflix|paypal|apple id|online banking)\b.{0,40}\b(?:suspend\w*|lock\w*|limited|restricted|deactivat\w*|clos(?:ed|ure)|blocked|on hold|expir\w*|terminat\w*)\b/i, "it says that an account is locked or about to close"],
+    [0.4, /\b(?:click|tap|follow|open|visit|log ?in|sign ?in)\b.{0,30}\b(?:link|here|below|attached|url|button|http\S+|bit\.ly\S*)\b/i, "it pushes the reader to a link"],
+    [0.6, /\b(?:(?:send|give|tell|share|provide|reply with|enter|read out|ask(?:s|ed|ing)?(?: \w+){0,3} for)\b.{0,40}\b(?:otp|one[- ]time (?:code|password|pin)|verification code|6[- ]digit code|security code|cvv|pin(?: number)?|password|passcode|login details|bank details|social security number|ssn))\b/i, "it asks for a password, code or PIN"],
+    [0.4, /\b(?:unusual|suspicious|unauthori[sz]ed) (?:sign[- ]?in|log[- ]?in|activity|transaction|charge|payment|access)\b/i, "it raises an alarm about odd activity"],
+    [0.5, /\bhttps?:\/\/(?!(?:www\.)?(?:google|apple|microsoft|amazon|paypal|github|wikipedia)\.(?:com|org)\b)\S*(?:login|verify|secure|account|update|wallet|support|refund|claim)\S*|\b[\w-]*(?:paypa1|micros0ft|amaz0n|app1e|g00gle|faceb00k|netf1ix)[\w.-]*|\b[\w-]+-(?:login|secure|verify|support|update)\.\w+/i, "its link imitates a real service"],
+  ], "A message poses as a bank, shop or service to get passwords, codes or card details through a fake page.", "don't use its link, open the real site or app yourself, and change any password already given"),
+  s("prize or premium-rate text fraud", /\b(?:premium[- ]rate|prize|text message|sms) (?:scam|fraud)\b/i, [
+    [0.5, /\b(?:free (?!now|today|tonight|to\b|for|this|on|at|after|later|in|or|and|then|tmr|tomorrow|time|\?)(?=\w)|win|won|award(?:ed)?|prize|bonus|voucher|gift|reward|claim\w*|selected|winner|entry|competition|quiz|unredeemed|un-redeemed)\b/i, "it dangles a prize or a free gift"],
+    [0.45, /\b(?:call|txt|text|dial|ring|reply|send|sms)\b.{0,50}(?:\b0[89]\d{2}[\d ]{5,}|\b\d{5,6}\b|\b[A-Z]{3,}\b to\b)|\b0[89]\d{8,9}\b/, "it wants a call or text to a paid number"],
+    [0.55, /\b\d+(?:\.\d+)?\s?p(?:pm|ence)?\s?(?:\/|per)?\s?(?:min(?:ute)?|msg|day|text|sms|tone)?s?\b(?= |$|\.|,)|[£$€]\s?\d[\d.]*\s?(?:\/|per |a |p)?\s?(?:week|wk|msg|min|pm|day|text|pole|tone)\w*|\b(?:gbp|usd)\s?\d|\bbilled\b/i, "it carries a charge in the small print"],
+    [0.45, /\b(?:reply|text|txt|send|call)\b.{0,14}\bstop\b|\bopt[- ]?out\b|\b2?opt ?out|\bunsub\w*|\bT\s?&\s?C|\bPO ?Box|\b18\+/i, "it reads like a mass message to strangers"],
+    [0.35, /\b(?:ringtones?|polyphonic|camcorder|dating|chat ?line|sexy|hot girls|fancies you|secret admirer|horoscope|line rental|camera phones?)\b/i, "it sells the usual bait of such texts"],
+  ], "A mass text offers a prize or cheap extra, and the reply or call runs up charges or harvests details.", "don't reply or call, block the sender and report the text to your phone company, by forwarding it to 7726 in the UK and US"),
+  s("advance-fee fraud", /\b(?:advance[- ]fee|419|nigerian prince|lottery scam|inheritance scam)\b/i, [
+    [0.6, /\b(?:you(?:'ve| have| are)? (?:been )?(?:won|selected|chosen|awarded)|winner|prize|lottery|jackpot|sweepstake\w*|inheritance|next of kin|unclaimed (?:funds?|estate)|won a)\b/i, "it promises a prize or an inheritance"],
+    [0.65, /\b(?:pay|send|transfer|wire|cover|settle)\b.{0,50}\b(?:fee|fees|tax|taxes|charge|customs|insurance|processing|clearance|legal costs|deposit)\b.{0,60}\b(?:release|receive|claim|unlock|process|collect|get|before|first)\b|\b(?:release|processing|clearance|activation|handling|courier|legal|upfront|advance)[- ](?:fee|payment|charge)s?\b/i, "it wants a fee before any money comes"],
+    [0.45, /\b(?:\d[\d.,]* ?(?:million|billion)|large sum|huge sum) ?(?:us )?(?:dollars|usd|pounds|euros|gbp|eur|united states dollars)?\b.{0,80}\b(?:transfer|share|percent|%|assist|help|beneficiary|account)\b/i, "it offers a share of a huge sum"],
+    [0.4, /\b(?:barrister|diplomat|prince|widow|late (?:husband|client|father)|foreign (?:minister|partner)|god ?bless|dear (?:friend|beneficiary|winner|customer|sir))\b/i, "it uses the stock figures of these letters"],
+  ], "The victim is promised a prize, loan or inheritance and pays fee after fee for money that never comes.", "pay nothing, stop replying, and report it to the bank if money has gone"),
+  s("investment fraud", /\b(?:ponzi|pyramid scheme|pig[- ]butchering|high[- ]yield investment|pump[- ]and[- ]dump|rug ?pull|boiler room|fake (?:broker|exchange|trading platform)|affinity fraud)\w*\b/i, [
+    [0.65, /\b(?:guarante\w+|risk[- ]free|no risk|zero risk|certain|assured|fixed)\b.{0,40}\b(?:returns?|profits?|income|gains?|interest|yield|roi)\b|\b(?:returns?|profits?)\b.{0,24}\b(?:guaranteed|assured|risk[- ]free)\b/i, "it guarantees a return"],
+    [0.6, /\b\d+(?:\.\d+)?\s?(?:%|percent)\b.{0,20}\b(?:a|per|every|each)? ?(?:day|daily|week|weekly|month|monthly)\b|\b(?:daily|weekly|monthly)\b.{0,30}\b\d+(?:\.\d+)?\s?(?:%|percent)/i, "it quotes a return no honest investment pays"],
+    [0.6, /\b(?:double|triple|10x|100x|multiply) (?:your|ur|the)? ?(?:money|investment|bitcoin|btc|crypto|deposit|funds|capital)\b/i, "it promises to multiply money"],
+    [0.6, /\b(?:recruit\w*|refer(?:ral)?s?|bring(?:ing)? in|invit\w+) (?:\w+ ){0,4}(?:investors?|members?|friends|people|others|bonus|commission)|\b(?:new(?:er)?|later) (?:investors?|members?|deposits?)\b.{0,60}\b(?:pay|paid|fund|cover)\w*|\bpay\w*\b.{0,40}\b(?:earlier|existing|old(?:er)?) (?:investors?|members?)\b.{0,50}\b(?:new(?:er)?|later)?\b/i, "money from new members pays the older ones"],
+    [0.55, /\b(?:can(?:'t|not)|unable to|won't let|refus\w+|block\w*|froze\w*|delay\w*)\b.{0,40}\b(?:withdraw\w*|cash out|redemption\w*|payouts?)\b|\bwithdraw\w*\b.{0,40}\b(?:tax|fee|blocked|refused|frozen|denied|delayed|suspended)\b/i, "withdrawals are blocked or cost a fee"],
+    [0.4, /\b(?:trading (?:bot|group|signals?|mentor|platform)|whatsapp group|telegram (?:group|channel)|forex|crypto) .{0,60}\b(?:mentor|coach|expert|signals?|profits?|deposit|invest)\b/i, "a stranger offers to trade for the reader"],
+    [0.4, /\b(?:unregistered|unlicen[sc]ed|not registered with|secret (?:strategy|method|formula)|(?:steady|consistent) (?:returns|profits)|every (?:single )?(?:month|year) (?:regardless|no matter))\b/i, "returns are secret, steady or unregistered"],
+  ], "Backers are shown profits that don't exist, and early payouts come from later deposits until it collapses.", "put in no more money, try to withdraw what is there, and report it to the financial regulator"),
+  s("business email compromise", /\b(?:business email compromise|bec|ceo fraud|invoice (?:fraud|redirection)|mandate fraud|vendor fraud|payment diversion)\b/i, [
+    [0.7, /\b(?:chang\w+|new|updated?|different|switch\w*)\b.{0,30}\b(?:bank|banking|account|payment|wire|remittance|beneficiary|iban)\b.{0,20}\b(?:details?|information|instructions?|account|number|coordinates)?\b.{0,80}\b(?:invoice|supplier|vendor|payment|payroll|deposit|wire|transfer|salary)\b|\b(?:supplier|vendor|invoice|payroll|salary)\b.{0,80}\b(?:chang\w+|new|updated?|different)\b.{0,20}\b(?:bank|account|payment|iban)\b/i, "payment details changed by message"],
+    [0.6, /\b(?:bank|banking|account|payment|wire|iban)\b.{0,30}\b(?:chang\w+|updated|moved|switched|replaced)\b.{0,80}\b(?:pay|paid|invoice|payment|transfer|wire|new)\b/i, "payment details that moved"],
+    [0.6, /\b(?:ceo|cfo|boss|director|manager|president|chairman|executive)\b.{0,120}\b(?:wire|transfer|gift cards?|urgent\w*|payment|confidential)\b/i, "a senior person asks for an urgent payment"],
+    [0.4, /\b(?:confidential|don't (?:tell|discuss|call)|do not (?:tell|discuss|call)|keep this (?:between us|quiet|private)|can't talk|in a meeting|cannot take calls)\b/i, "it asks for secrecy or blocks a call"],
+    [0.35, /\b(?:look-?alike|spoof\w*|one letter (?:off|different)|misspel\w+|slightly different) (?:\w+ ){0,3}(?:domain|address|email|sender)?/i, "the sender's address is not quite right"],
+  ], "A thief writes as a boss or supplier so that staff pay a real invoice into the wrong account.", "call the supplier or the boss on a number already on file before paying, and ask the bank to recall any transfer"),
+  s("tech support fraud", /\btech(?:nical)? support (?:scam|fraud)\b/i, [
+    [0.6, /\b(?:microsoft|windows|apple|google|geek squad|norton|mcafee|antivirus|tech(?:nical)?)\b.{0,50}\b(?:support|technician|department|agent|help ?desk|subscription|renewal)\b.{0,140}\b(?:call|virus|infected|hacked|remote|refund|charged|error|\+?1?[-( ]?8\d\d)/i, "it poses as a computer company's support"],
+    [0.6, /\b(?:any ?desk|team ?viewer|remote (?:access|control|session)|screen ?shar\w+|install (?:an? )?(?:app|software|program) (?:so|to))\b/i, "it wants remote access"],
+    [0.45, /\b(?:your (?:computer|pc|device|system|phone) (?:is|has been|may be) (?:infected|hacked|compromised|at risk|blocked)|virus(?:es)? (?:detected|found)|pop-?up)\b/i, "it claims that a device is infected"],
+  ], "A pop-up or caller claims a device is infected, takes remote control and charges for a false repair.", "hang up, disconnect the device, remove the remote tool and change passwords from another device"),
+  s("romance fraud", /\b(?:romance|dating|sweetheart|catfish\w*) ?(?:scam|fraud)?\b/i, [
+    [0.6, /\b(?:met|meet|matched|chatting|talking|relationship|dating|girlfriend|boyfriend|fianc\w+)\b.{0,80}\b(?:online|tinder|facebook|instagram|dating (?:app|site)|on an app|never (?:met|seen))\b/i, "a relationship that exists only online"],
+    [0.6, /\b(?:never|not|hasn't|haven't|won't|refus\w+|can't|excuses?|avoid\w*)\b.{0,40}\b(?:met in person|meet in person|video (?:call|chat)|face to face|show (?:his|her|their) face)\b/i, "the other person won't meet or show their face"],
+    [0.5, /\b(?:send|sent|wire|lend|loan|asks? (?:me )?for|needs?|help)\b.{0,50}\b(?:money|cash|gift cards?|\$\s?\d|bitcoin|crypto|plane ticket|flight|visa|hospital|medical|surgery|emergency|customs)\b/i, "they ask for money"],
+    [0.35, /\b(?:oil rig|deployed|military|soldier|army|peacekeep\w+|overseas|abroad|engineer on|surgeon|widower)\b/i, "the usual story of work far away"],
+  ], "Someone builds a relationship online, then asks for money for a crisis or an investment.", "send nothing, search their photos, and tell someone you trust and the bank"),
+  s("impersonation of an authority", /\b(?:government|irs|tax|police|authority|digital arrest)[- ](?:impersonation|impostor|imposter|scam|fraud)\b/i, [
+    [0.6, /\b(?:irs|hmrc|tax (?:office|authority|department)|social security|police|fbi|court|customs|immigration|embassy|government|sheriff|efcc|interpol)\b.{0,140}\b(?:arrest\w*|warrant|jail|prison|lawsuit|legal action|deport\w*|suspend\w*|fine|pay (?:now|immediately|today)|gift cards?|frozen)\b/i, "an authority threatens arrest or a fine"],
+    [0.75, /\b(?:pay|paid|payment|send|buy|purchase|settle|need|wants?)\b.{0,60}\b(?:gift ?cards?|itunes|google play cards?|steam cards?|bitcoin atm|crypto atm|prepaid cards?|vouchers?)\b/i, "it wants payment in gift cards or at a crypto machine"],
+    [0.45, /\b(?:safe account|move (?:your|the) money|protect your (?:money|funds)|secure account)\b/i, "it asks for money to be moved to a safe account"],
+  ], "A caller poses as the tax office, police or a bank and demands payment at once.", "hang up and call the body on its published number, since no authority takes gift cards or crypto"),
+  s("crypto theft", /\b(?:wallet drain\w*|crypto giveaway|approval phishing|address poisoning|fake airdrop)\b/i, [
+    [0.8, /\b(?:seed phrase|recovery phrase|secret phrase|private keys?|12[- ]word|24[- ]word)\b/i, "it asks for a wallet's secret phrase or key"],
+    [0.75, /\b(?:send|transfer|deposit)\b.{0,40}\b(?:btc|bitcoin|eth|ether\w*|crypto|usdt|sol|xrp|bnb)\b.{0,80}\b(?:back|double|2x|twice|return|receive)\b|\b(?:elon|musk|vitalik|binance|coinbase|tesla)\b.{0,60}\bgiveaway\b/i, "it promises to send back more crypto"],
+    [0.5, /\b(?:connect|sync|validate|link|verify) (?:your |ur )?wallet\b|\b(?:claim|free) (?:\w+ ){0,3}(?:airdrop|tokens?|nft)\b|\bairdrop\b.{0,40}\b(?:claim|connect|sign|approve)\b/i, "it wants a wallet connected for a claim"],
+  ], "A fake site or giveaway gets a wallet's secret phrase or a signature that lets the thief empty it.", "never share the phrase, move what is left to a new wallet and revoke old approvals"),
+  s("job fraud", /\b(?:job|employment|task|work[- ]from[- ]home|recruit\w+) (?:scam|fraud)\b/i, [
+    [0.5, /\b(?:work from home|remote job|part[- ]?time|easy job|no experience|earn (?:up to )?[$£€₦]?\s?\d[\d,]*|online job|data entry|like videos|rate (?:hotels|products|apps)|simple tasks?)\b.{0,140}\b(?:day|daily|hour|week|weekly|whatsapp|telegram|deposit|pay|fee|text)\b/i, "easy pay for little work"],
+    [0.6, /\b(?:training|registration|background check|equipment|starter kit|uniform|onboarding|visa|application|work permit)\b.{0,30}\b(?:fee|cost|payment|deposit|pay|purchase)\b|\bpay\b.{0,40}\b(?:for (?:your )?(?:training|equipment|registration|background check|work permit))\b/i, "the worker has to pay to start"],
+    [0.55, /\b(?:deposit|cash)\b.{0,20}\b(?:check|cheque)\b.{0,100}\b(?:send|wire|return|forward|buy|purchase|rest|remainder|balance)\b/i, "a check to bank and pass on"],
+  ], "A false employer takes fees or details, or has the worker move money that is stolen or never cleared.", "pay nothing to be hired, and check the opening on the company's own site"),
+  s("overpayment fraud", /\b(?:overpayment|fake check|counterfeit check|refund) (?:scam|fraud)\b/i, [
+    [0.7, /\b(?:overpa(?:id|y\w*)|sent (?:me )?(?:too much|more than)|paid (?:me )?(?:too much|more than)|extra money|sent extra)\b.{0,140}\b(?:refund|return|send|wire|back|difference|excess|balance)\b|\brefund (?:me )?(?:the )?(?:difference|excess|extra|balance)\b/i, "a buyer overpays and wants the difference back"],
+    [0.4, /\b(?:cashier'?s? checks?|certified checks?|money orders?|cheques?|checks? (?:clears?|bounced?))\b/i, "payment by a check that can bounce"],
+  ], "A buyer pays too much with a bad check or stolen account and asks for the extra back before it fails.", "send nothing back until the bank confirms that the payment is final"),
+  s("payment card fraud", /\b(?:card[- ]not[- ]present|card testing|carding|skimm\w+|cnp fraud|credit card fraud|chargeback fraud|friendly fraud|bin attack)\b/i, [
+    [0.65, /\b(?:several|many|multiple|different|\d+)\b.{0,16}\b(?:cards?|card numbers?)\b.{0,80}\b(?:same|one|single|minutes?|hour|ip|device|account)\b/i, "many cards used from one place"],
+    [0.6, /\b(?:small|tiny|\$?[01](?:\.\d\d)?|low[- ]value|micro)\b.{0,20}\b(?:charges?|transactions?|authori[sz]ations?|payments?|purchases?)\b.{0,100}\b(?:then|followed by|before|declin\w+|large|minutes?|seconds?)\b/i, "small test charges"],
+    [0.5, /\b(?:declin\w+|failed)\b.{0,30}\b(?:attempts?|cards?|payments?|times|transactions?)\b|\b(?:billing|shipping)\b.{0,60}\b(?:differ\w*|mismatch\w*|don't match|doesn't match|another country|different country)\b/i, "failed tries or addresses that don't match"],
+    [0.5, /\b(?:cloned?|stolen|skimmed|counterfeit) (?:\w+ )?cards?\b|\bcards?\b.{0,40}\b(?:used|charged)\b.{0,40}\b(?:two|different) (?:countries|cities|states)\b/i, "a card that was stolen or cloned"],
+  ], "Stolen card numbers are tested with small charges and then used for goods that are easy to resell.", "block the card, dispute the charges, and at a shop limit tries per device and ask for 3-D Secure"),
+  s("account takeover", /\b(?:account takeover|ato|sim[- ]swap\w*|credential stuffing)\b/i, [
+    [0.65, /\b(?:password|email|phone(?: number)?|contact details|2fa|mfa|sim)\b.{0,30}\b(?:chang\w+|reset|swap\w*|updated|replaced|disabled|removed)\b.{0,140}\b(?:withdraw\w*|transfer\w*|purchase|order|payment|wire|drain\w*|limit)\b/i, "details changed just before money moved"],
+    [0.5, /\b(?:log(?:ged|s|in)?[- ]?in|sign(?:ed)?[- ]?in|login|access(?:ed)?)\b.{0,60}\b(?:new|unknown|unrecogni[sz]ed|different|foreign|another|two) (?:device|country|countries|location|ip|city|browser)\b/i, "a log-in from a new device or place"],
+    [0.55, /\bsim[- ]?swap\w*|lost (?:signal|service)\b.{0,60}\b(?:bank|account|money)|\b(?:thousands|hundreds|many) of (?:failed )?log-?ins?\b/i, "a phone number or log-in under attack"],
+  ], "A thief gets into a real account, changes its contact details and moves the money.", "freeze the account, end every session, reset the password and call the phone company if the SIM was swapped"),
+  s("rental or marketplace fraud", /\b(?:rental|marketplace|puppy|ticket|online shopping|classified|escrow) (?:scam|fraud)\b/i, [
+    [0.65, /\b(?:deposit|rent|payment|pay|wire|transfer)\b.{0,80}\b(?:before|without|can't|cannot|not) (?:\w+ ){0,3}(?:view\w*|see\w*|visit\w*|inspect\w*|show\w*|tour|meet\w*)\b/i, "money before the thing can be seen"],
+    [0.5, /\b(?:landlord|owner|seller|agent)\b.{0,60}\b(?:abroad|overseas|out of (?:the )?(?:country|town|state)|away|missionary|mail (?:you )?the keys?|won't meet)\b/i, "an owner who is away and can't meet"],
+    [0.5, /\b(?:zelle|cash ?app|venmo|western union|moneygram|wire|friends and family|bank transfer|gift cards?|crypto) (?:only|payment only)|\bonly (?:accepts?|takes?) (?:zelle|cash ?app|wire|western union|crypto|bitcoin|gift cards?|bank transfer)|\boutside (?:of )?(?:the )?(?:platform|site|app|airbnb|ebay)\b/i, "payment that can't be reversed or is off the platform"],
+    [0.45, /\b(?:far below|well below|half (?:the )?(?:market|usual|normal)|too good|unusually (?:low|cheap)|\d0% (?:off|below|cheaper))\b/i, "a price far below the market"],
+    [0.4, /\b(?:never (?:arrived|delivered|shipped)|stopped (?:replying|answering|responding)|blocked me|disappeared|vanished|listing (?:was )?(?:gone|removed|deleted)|fake tracking)\b/i, "the seller went silent"],
+  ], "A listing for something the seller doesn't have collects deposits and then disappears.", "see the thing and check the owner before paying, and use a payment that can be disputed"),
+  s("delivery or toll text fraud", /\b(?:delivery|parcel|package|toll|e-?zpass) (?:scam|fraud|text scam)\b/i, [
+    [0.65, /\b(?:package|parcel|delivery|shipment|courier|usps|dhl|fedex|royal mail|toll|e-?zpass|fastrak)\b.{0,120}\b(?:fee|unpaid|pay|reschedul\w*|held|could not be delivered|undeliver\w*|failed|link|click|update (?:your )?address|https?:)\b/i, "a parcel or toll that needs a small payment"],
+  ], "A text about a parcel or toll asks for a small fee, and its page takes the card number.", "don't use the link, and check the parcel or toll on the company's own site"),
+  s("family emergency fraud", /\b(?:grandparent|family emergency|hi mum|hi mom|voice cloning|kidnapping) ?(?:scam|fraud)?\b/i, [
+    [0.65, /\b(?:hi|hey|hello)?,? ?(?:mum|mom|dad|grandma|grandpa|gran|nana|auntie)\b.{0,120}\b(?:new number|lost my phone|phone (?:is )?broke\w*|bail|accident|arrested|jail|send money|need money|hospital|transfer)\b|\b(?:grandson|granddaughter|nephew|son|daughter)\b.{0,100}\b(?:bail|jail|arrested|accident|kidnapp\w*|lawyer)\b/i, "a relative in trouble who needs money now"],
+  ], "Someone poses as a child or grandchild in trouble, sometimes with a cloned voice, and begs for money.", "call the relative on their old number before doing anything"),
+  s("money mule recruitment", /\bmoney mul\w+\b/i, [
+    [0.75, /\b(?:receive|accept|deposit|get)\b.{0,60}\b(?:money|funds|payments?|transfers?)\b.{0,60}\b(?:your|my|own|personal) (?:bank )?account\b.{0,100}\b(?:forward|send|transfer|withdraw|pass|keep|commission|%|percent)\b/i, "money to be passed through a personal account"],
+  ], "Someone is paid to pass stolen money through their own account, which is a crime even when they don't know.", "move nothing more and tell the bank"),
+  s("identity fraud", /\b(?:identity (?:theft|fraud)|synthetic identit\w+|application fraud)\b/i, [
+    [0.55, /\b(?:loans?|credit cards?|accounts?|tax return|benefits)\b.{0,50}\b(?:opened|taken|filed|applied for|claimed)\b.{0,40}\b(?:in my name|without my|never applied|didn't open)\b/i, "credit opened in someone else's name"],
+    [0.55, /\b(?:same|shared|one) (?:ssn|social security number|address|phone(?: number)?|device|bank account)\b.{0,80}\b(?:applications?|accounts?|identit\w+|names?|customers?)\b|\b(?:several|multiple|many|\d+) (?:applications?|accounts?|identities)\b.{0,60}\b(?:same|one|shared) (?:ssn|address|phone|device|ip|bank account)\b/i, "many identities that share details"],
+    [0.4, /\b(?:forged|fake|altered|edited|photoshopped|doctored) (?:\w+ ){0,2}(?:id|passport|documents?|pay ?slips?|pay ?stubs?|bank statements?|licen[cs]e)\b/i, "a false document"],
+  ], "Real or part-made personal details are used to open credit that is never repaid.", "freeze credit files, dispute the accounts and file an identity theft report"),
+  s("insurance or refund fraud", /\b(?:insurance fraud|refund abuse|return fraud|wardrobing|first[- ]party fraud|warranty fraud|claims? fraud)\b/i, [
+    [0.55, /\b(?:claim\w*|refund\w*|return\w*)\b.{0,100}\b(?:staged|exaggerat\w*|inflat\w*|same (?:photo|receipt|damage|injur\w+)|never (?:happened|owned)|empty box|different (?:item|serial)|days? after (?:the policy|taking out|buying the policy)|duplicate|altered receipt)\b/i, "a claim that doesn't fit the facts"],
+  ], "A claim or return is invented, repeated or made larger than the loss.", "ask for proof, check serial numbers and earlier claims, and refer it to the claims investigators"),
+  s("accounting fraud", /\b(?:accounting fraud|embezzl\w+|cooking the books|payroll fraud|expense fraud|procurement fraud|kickbacks?|bid[- ]rigging|ghost employees?)\b/i, [
+    [0.6, /\b(?:fake|fictitious|ghost|shell|sham|phantom|invented|non-?existent) (?:\w+ )?(?:invoices?|vendors?|suppliers?|employees?|company|companies|sales|revenue|customers|receipts)\b/i, "invented invoices, staff or sales"],
+    [0.55, /\b(?:employee|clerk|bookkeeper|accountant|treasurer|cashier|manager)\b.{0,100}\b(?:own account|himself|herself|themsel\w+|personal account|skim\w*|pocket\w*|missing (?:cash|funds|money)|unauthori[sz]ed (?:checks?|payments?|transfers?))\b/i, "staff paying themselves"],
+    [0.5, /\b(?:overstat\w*|inflat\w*|falsif\w*|backdat\w*|hid(?:ing|den)?)\b.{0,30}\b(?:revenue|earnings|assets|profits?|losses|debt|records|books|invoices?|expenses)\b/i, "figures made to look better than they are"],
+    [0.45, /\b(?:just (?:below|under)|split\w*)\b.{0,50}\b(?:limit|threshold|approval|invoices?|purchase orders?)\b/i, "amounts kept under an approval limit"],
+  ], "Someone inside falsifies records to take money or hide a loss.", "keep the records, split duties so one person can't pay alone, and bring in an auditor"),
+  s("donation fraud", /\bcharity (?:scam|fraud)\b/i, [
+    [0.5, /\b(?:charity|donat\w+|relief fund|disaster|orphan\w*|victims)\b.{0,120}\b(?:gift cards?|wire|crypto|bitcoin|cash ?app|urgent\w*|right now|personal account|western union)\b/i, "a charity that wants untraceable money"],
+  ], "A false charity uses a disaster or illness to collect money for itself.", "give through the charity's own site after finding it in the official register"),
+];
+export const PRESSURE = [
+  [0.3, /\b(?:urgent\w*|immediate(?:ly)?|right (?:now|away)|asap|act (?:now|fast)|within (?:the next )?(?:\d+|an?|two|three) (?:hours?|minutes?)|today only|last (?:chance|warning|notice)|final (?:notice|warning)|before (?:midnight|it's too late)|expires? (?:today|soon|in))\b/i, "it presses for quick action"],
+  [0.25, /\b(?:whats ?app|telegram|signal)\b.{0,30}\b(?:me|us|\+?\d{6,}|only|at)\b/i, "it moves the talk to a private chat"],
+  [0.35, /\b(?:gift ?cards?|western union|moneygram|bitcoin atm|wire (?:it|the money|transfer)|crypto(?:currency)? only)\b/i, "it wants money that can't be traced or reversed"],
+];
+export const CALMS = [
+  [0.6, /\b(?:never|don't|do not) (?:share|give|tell)\b.{0,40}\b(?:code|password|pin|otp|anyone)\b|\b(?:we will|we'll) never ask\b/i, "it warns against sharing codes"],
+  [0.5, /\bif (?:you (?:didn't|did not)|this wasn't you).{0,60}\b(?:ignore|disregard|no action|contact us (?:through|in|via) (?:the|our) (?:app|website))\b/i, "it needs no action"],
+  [0.45, /\b(?:open|check|use|log ?in (?:to|through|via)|visit) (?:the|our|your) (?:official )?(?:\w+ )?(?:app|branch|website)\b(?!.{0,20}https?:)/i, "it points to the official app or branch"],
+  [0.5, /\b(?:appointment|meeting|dinner|lunch|homework|birthday|see you|thanks? for (?:your order|coming|the)|order (?:has )?(?:shipped|arrived)|reminder|receipt for|salary|payroll) \b/i, "it reads like an everyday message"],
+  [0.6, /\b(?:confirmed (?:by|with) (?:phone|a call|the (?:cardholder|customer|supplier))|3-?d ?secure (?:passed|completed)|matches? (?:the|their|my|his|her) (?:usual|history|order|records?)|i (?:recogni[sz]e|made) (?:it|this))\b/i, "it was confirmed"],
+];

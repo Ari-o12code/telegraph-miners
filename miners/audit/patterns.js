@@ -21,19 +21,25 @@ export function findWeaknesses(code) {
     const open = /\b(?:public|external)\b/.test(head) && !/\b(?:view|pure)\b/.test(head);
     const guarded = GUARD.test(head) || GUARD.test(body);
     const paid = body.search(/\.call(?:\.value\s*\(|\s*\{\s*value)|\.call\.value/);
-    if (paid !== -1 && /\b\w*(?:balance|deposit|share|stake|credit)\w*\s*\[[^\]]+\]\s*(?:-=|=)/i.test(body.slice(paid)) && !/nonReentrant|\block\b/.test(head)) add("critical", "reentrancy: money is sent before the balance is updated", name);
+    if (paid !== -1 && /(?:\b\w*(?:balance|deposit|share|stake|credit|token|reward|bonus|claimed|withdraw)\w*\s*\[[^\]]+\](?:\.\w+)?|\b\w+\.(?:balance|amount|deposit)\w*)\s*(?:-=|=)(?!=)/i.test(body.slice(paid)) && !/nonReentrant|\block\b/.test(head)) add("critical", "reentrancy: money is sent before the balance is updated", name);
     if (open && !guarded && /\bselfdestruct\s*\(|\bsuicide\s*\(/.test(body)) add("critical", "anyone can destroy the contract", name);
     if (open && !guarded && /^(?:mint|issue)/i.test(name) && /\b_mint\s*\(|totalSupply\s*\+=|balances?\w*\[[^\]]+\]\s*\+=/i.test(body)) add("critical", "anyone can mint tokens", name);
     if (open && !guarded && /^(?:setOwner|transferOwnership|changeOwner|initialize|init|setAdmin|setImplementation|upgradeTo)/i.test(name)) add("critical", "anyone can take control", name);
     if (open && !guarded && /^(?:withdrawAll|emergencyWithdraw|sweep|drain|rescue|withdrawFunds)/i.test(name) && !/\[\s*msg\.sender\s*\]/.test(body)) add("critical", "anyone can take the funds", name);
     if (open && !guarded && /\.delegatecall\s*\(/.test(body)) add("critical", "delegatecall open to anyone", name);
     if (/\btx\.origin\b/.test(body)) add("high", "access check by tx.origin", name);
-    if (/(?:^|[;{}])\s*(?:payable\s*\([^)]*\)|\w[\w.[\]]*)\.(?:call|send)\s*(?:\{[^}]*\})?\s*\([^;]*\)\s*;/.test(body) && !/\(\s*bool\s+\w+/.test(body)) add("medium", "the result of a low-level call is ignored", name);
-    if (/\b(?:random|winner|lottery|seed|roll)\w*/i.test(name + body) && /block\.(?:timestamp|number|difficulty|prevrandao)|blockhash\s*\(|\bnow\b/.test(body)) add("high", "randomness from block data can be predicted", name);
+    if (/(?:^|[;{})]|\belse)\s*(?:payable\s*\([^)]*\)|address\s*\([^)]*\)|\w[\w.]*(?:\[[^\]]*\])*(?:\.\w+)*)\.(?:call|send|callcode|delegatecall)\s*(?:\{[^}]*\}|\.(?:value|gas)\s*\([^;]*?\))*\s*\([^;]*\)\s*;/.test(body)) add("medium", "the result of a low-level call is ignored", name);
+    if (/random|winner|lottery|seed|roll|lucky|deal|card|dice|jackpot|gamble|\bbet/i.test(name + body) && /block\.(?:timestamp|number|difficulty|prevrandao)|blockhash\s*\(|\bnow\b/.test(body)) add("high", "randomness from block data can be predicted", name);
     if (/getReserves\s*\(|slot0\s*\(/.test(body) && /price|value|amount/i.test(name + body)) add("high", "price read from a pool's spot state can be moved by a flash loan", name);
-    if (/\bfor\s*\([^)]*\.length/.test(body) && /\.transfer\s*\(|\.call|\.send\s*\(/.test(body)) add("medium", "a loop that pays many addresses can run out of gas", name);
+    if (/\b(?:for|while)\s*\(/.test(body) && /\.transfer\s*\(|\.call|\.send\s*\(|\.length|\.push\s*\(/.test(body)) add("medium", "a loop over many entries can run out of gas and block the function", name);
+    if (/=\s*new\s+\w+\s*\[\]\s*\(\s*0\s*\)/.test(body)) add("medium", "clearing a long list can run out of gas and block the function", name);
+    if (/\brequire\s*\(\s*\w[\w.[\]]*\.send\s*\(|\bif\s*\(\s*!\s*\w[\w.[\]]*\.send\s*\([^;]*\)\s*\)\s*(?:\{\s*)?(?:throw|revert)/.test(body)) add("medium", "a receiver that refuses payment can block the function", name);
+    if (open && /(?:keccak256|sha3|sha256)\s*\(/.test(body) && /\.transfer\s*\(|\.send\s*\(|\.call/.test(body) && /==/.test(body)) add("medium", "front-running: an answer sent in the open can be copied by others", name);
+    if (/\b(?:now|block\.timestamp)\b/.test(body) && /\.transfer\s*\(|\.send\s*\(|\.call|\brequire\b|\bif\b/.test(body)) add("low", "it depends on block.timestamp, which a block producer can shift slightly", name);
   }
-  if (old < 8 && !/SafeMath/.test(code) && /[-+*]=?\s*\w/.test(code) && /balance|amount|supply/i.test(code)) add("high", "integer overflow: compiled before Solidity 0.8 with no SafeMath");
+  if (old < 8 && !/SafeMath/.test(code) && (/[-+*]=\s*\w/.test(code) || /=\s*[\w.[\]]+\s*[-+*]\s*\w/.test(code))) add("high", "integer overflow: compiled before Solidity 0.8 with no SafeMath");
+  if (old < 5 && /function\s+\w*(?:transfer|send)\w*\s*\(\s*address\s+\w+\s*,\s*uint\d*\s+\w+\s*\)/i.test(code) && !/msg\.data\.length/.test(code)) add("low", "short address attack: the length of the call data isn't checked");
+  if (/function\s+approve\s*\(/.test(code) && !/increaseA(?:llowance|pproval)/.test(code) && !/==\s*0/.test(code)) add("low", "front-running: changing an allowance can let the spender use both amounts");
   if (/\becrecover\s*\(/.test(code) && !/address\s*\(\s*0\s*\)/.test(code)) add("medium", "ecrecover's zero address isn't refused");
   return found.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
