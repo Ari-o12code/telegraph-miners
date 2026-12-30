@@ -45,6 +45,6 @@ export async function readContent({ content, fields = "", question = "" }, ai) {
   const pairs = found.map(({ name, value }) => (name === "Answer" ? value : `${name}: ${value}`));
   return {
     title: page?.title || said.title || null, url: page?.url ?? null, content: cut(text.replace(/\s+/g, " ").trim(), 1500), entities: said.entities.length ? said.entities : found.map(({ value }) => cut(value, 100)), values: pairs, brief: cut(pairs.join("; "), 80), judged_by: said.by,
-    answer: `${pairs.length ? `${pairs.join(". ").replace(/\.\./g, ".")}.` : "None of what was asked for is stated there."}${missing.length ? ` Not stated: ${missing.join(", ")}.` : ""}${page ? ` Read from ${page.title ? `"${page.title}", ` : ""}${page.url}.` : ""}`,
+    answer: `${pairs.length ? `${pairs.join(". ")}.`.replace(/\.{2,}(?=\s|$)/g, ".") : "None of what was asked for is stated there."}${missing.length ? ` Not stated: ${missing.join(", ")}.` : ""}${page ? ` Read from ${page.title ? `"${page.title}", ` : ""}${page.url}.` : ""}`,
   };
 }
