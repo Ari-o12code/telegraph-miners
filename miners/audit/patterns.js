@@ -1,5 +1,8 @@
 // Checks for weaknesses that a pattern can show in Solidity or Vyper source.
 const GUARD = /\bonly\w+|\bhasRole|\b_check(?:Owner|Role)|\brequire\s*\(\s*(?:msg\.sender|_msgSender\(\)|owner|isOwner|authorized)|\bmsg\.sender\s*(?:==|!=)|\bauth\b|\binitializer\b|\brequiresAuth\b/;
+// A modifier of the contract's own on the function counts as a guard.
+const PLAIN = new Set("public external internal private view pure payable virtual override constant returns nonpayable nonReentrant memory calldata storage".split(" "));
+const modified = (head) => (head.replace(/\breturns\s*\([^)]*\)?/g, " ").replace(/\boverride\s*\([^)]*\)/g, " ").match(/[A-Za-z_]\w*/g) ?? []).some((word) => !PLAIN.has(word));
 const RANK = { critical: 4, high: 3, medium: 2, low: 1 };
 
 const functions = (code) => [...code.matchAll(/\bfunction\s+(\w+)\s*\(([^)]*)\)([^{};]*)\{/g)].map((match) => {
@@ -19,7 +22,7 @@ export function findWeaknesses(code) {
   const old = Number(code.match(/pragma\s+solidity\s*[\^>=~<\s]*0\.(\d+)/)?.[1] ?? 8);
   for (const { name, head, body } of functions(code)) {
     const open = /\b(?:public|external)\b/.test(head) && !/\b(?:view|pure)\b/.test(head);
-    const guarded = GUARD.test(head) || GUARD.test(body);
+    const guarded = GUARD.test(head) || modified(head) || GUARD.test(body);
     const paid = body.search(/\.call(?:\.value\s*\(|\s*\{\s*value)|\.call\.value/);
     if (paid !== -1 && /(?:\b\w*(?:balance|deposit|share|stake|credit|token|reward|bonus|claimed|withdraw)\w*\s*\[[^\]]+\](?:\.\w+)?|\b\w+\.(?:balance|amount|deposit)\w*)\s*(?:-=|=)(?!=)/i.test(body.slice(paid)) && !/nonReentrant|\block\b/.test(head)) add("critical", "reentrancy: money is sent before the balance is updated", name);
     if (open && !guarded && /\bselfdestruct\s*\(|\bsuicide\s*\(/.test(body)) add("critical", "anyone can destroy the contract", name);
@@ -27,7 +30,7 @@ export function findWeaknesses(code) {
     if (open && !guarded && /^(?:setOwner|transferOwnership|changeOwner|initialize|init|setAdmin|setImplementation|upgradeTo)/i.test(name)) add("critical", "anyone can take control", name);
     if (open && !guarded && /^(?:withdrawAll|emergencyWithdraw|sweep|drain|rescue|withdrawFunds)/i.test(name) && !/\[\s*msg\.sender\s*\]/.test(body)) add("critical", "anyone can take the funds", name);
     if (open && !guarded && /\.delegatecall\s*\(/.test(body)) add("critical", "delegatecall open to anyone", name);
-    if (/\btx\.origin\b/.test(body)) add("high", "access check by tx.origin", name);
+    if (/\btx\.origin\s*[=!]=|[=!]=\s*tx\.origin\b/.test(body)) add("high", "access check by tx.origin", name);
     if (/(?:^|[;{})]|\belse)\s*(?:payable\s*\([^)]*\)|address\s*\([^)]*\)|\w[\w.]*(?:\[[^\]]*\])*(?:\.\w+)*)\.(?:call|send|callcode|delegatecall)\s*(?:\{[^}]*\}|\.(?:value|gas)\s*\([^;]*?\))*\s*\([^;]*\)\s*;/.test(body)) add("medium", "the result of a low-level call is ignored", name);
     if (/random|winner|lottery|seed|roll|lucky|deal|card|dice|jackpot|gamble|\bbet/i.test(name + body) && /block\.(?:timestamp|number|difficulty|prevrandao)|blockhash\s*\(|\bnow\b/.test(body)) add("high", "randomness from block data can be predicted", name);
     if (/getReserves\s*\(|slot0\s*\(/.test(body) && /price|value|amount/i.test(name + body)) add("high", "price read from a pool's spot state can be moved by a flash loan", name);

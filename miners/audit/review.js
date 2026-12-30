@@ -7,9 +7,12 @@ import { publishedSource } from "./source.js";
 const RULES = `You audit smart contracts. Report what an attacker, or an owner acting badly, could do with this contract.
 Trace each external function: who can call it, what it checks, what it changes, and what it calls. Look for reentrancy, missing or wrong access control, open initializers, unsafe delegatecall and upgrades, price manipulation and flash loans, unchecked calls and token returns, overflow before Solidity 0.8, signature replay, weak randomness, rounding and share inflation, denial of service, front-running, locked funds, and hidden mint, fee or blocklist powers.
 - Report only what the code or the description shows. Checked arithmetic in 0.8, onlyOwner on an admin function, and tested library code are not findings. A missing receive function, event or way to recover stray coins is "low" at most, and so is trust in the depositor's own choice. Never invent a function or a line.
-- Severity: "critical": funds can be stolen, or control taken, by anyone. "high": the same with some condition, or a badly broken function. "medium": limited loss, or trust placed in one key. "low": hardening. When a question asks about one weakness, deal with it first.
+- Severity: "critical": funds can be stolen, or control taken, by anyone. "high": the same with some condition, or a badly broken function. "medium": limited loss, or trust placed in one key. "low": hardening. A power that only the owner or admin holds is "medium" at most, and a failure that needs years, a faulty deployment or a hostile implementation is "low". A widely used contract is rarely "critical": name the exact call an attacker makes today, or lower it. When a question asks about one weakness, deal with it first.
 Fields: "findings": up to 8 objects, worst first, each with "severity", "title" (at most 12 words, naming the weakness and the function) and "fix" (one short sentence), or []. "risk": "critical", "high", "medium", "low" or "none", the worst finding's severity. "summary": one to three plain sentences: whether it is safe to use, and the deciding reason.`;
 
+// The owner's own powers and far-off failures are never the worst grade.
+const CAPS = [[2, /\b(?:owner|admin|governance|centrali[sz]\w*|privileged|multisig|blacklist\w*|blocklist\w*|upgrade\w*|pause\w*)\b/i], [1, /\b(?:constructor|block (?:number|height)|2\^|event|zero address|timestamp)\b/i]];
+const OPEN = /\b(?:anyone|any (?:user|caller)|unprotected|missing|no access|without access|public|open)\b/i;
 const LEVELS = ["none", "low", "medium", "high", "critical"];
 const CHARS = 14_000;
 const ADDRESS = /\b0x[0-9a-f]{40}\b/i;
@@ -42,7 +45,7 @@ export async function audit({ contract, question = "" }, ai) {
     const found = await askAbout(ai, RULES, text, ({ findings, risk, summary }) => {
       const said = tidy(summary, 700);
       if (!said || !LEVELS.includes(risk) || !Array.isArray(findings)) return null;
-      const list = findings.filter((one) => LEVELS.indexOf(one?.severity) > 0 && one.title).map(({ severity, title, fix }) => ({ severity, title: phrases([title], 1, 140)[0], fix: tidy(fix, 220) })).filter(({ title }) => title).slice(0, 8);
+      const list = findings.filter((one) => LEVELS.indexOf(one?.severity) > 0 && one.title).map(({ severity, title, fix }) => ({ severity: LEVELS[Math.min(LEVELS.indexOf(severity), ...(OPEN.test(title) ? [] : CAPS.filter(([, about]) => about.test(title)).map(([most]) => most)))], title: phrases([title], 1, 140)[0], fix: tidy(fix, 220) })).filter(({ title }) => title).slice(0, 8);
       const worst = list.reduce((most, { severity }) => Math.max(most, LEVELS.indexOf(severity)), 0);
       return { findings: list, risk: LEVELS[worst], summary: said };
     }, { maxTokens: 3000 });
