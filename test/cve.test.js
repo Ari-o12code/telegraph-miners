@@ -80,3 +80,13 @@ test("the endpoint answers and sends the key only to NVD", async () => {
   assert.deepEqual(seen, [[NVD, "test-key"], [CVE, undefined]]);
   assert.doesNotMatch(JSON.stringify(body), /test-key/);
 });
+
+test("says what the flaw is, when it was published and whether it is exploited", async () => {
+  const found = nvd("CVE-2014-0160", { cvssMetricV31: [nvdScore(7.5)] });
+  const long = `The heartbeat code reads past its buffer. ${"More detail follows here. ".repeat(40)}`;
+  Object.assign(found.vulnerabilities[0].cve, { published: "2014-04-07T22:55:03.893", cisaExploitAdd: "2022-05-04", descriptions: [{ lang: "es", value: "No" }, { lang: "en", value: long }] });
+  mockFetch({ [NVD]: () => json(found) });
+  const result = await lookUp("CVE-2014-0160");
+  assert.deepEqual([result.published, result.known_exploited, result.description.length <= 360], ["2014-04-07", "2022-05-04", true]);
+  assert.match(result.answer, /^7\.5\. .* published on 2014-04-07\. CISA has listed it as exploited in attacks since 2022-05-04\. The heartbeat code reads past its buffer\./);
+});

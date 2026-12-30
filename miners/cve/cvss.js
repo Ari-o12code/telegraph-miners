@@ -57,6 +57,15 @@ export function pickProgramScore(record) {
   return null;
 }
 
+// The record's own English description, its opening sentences only.
+function aboutIn(descriptions = []) {
+  const text = String(descriptions.find(({ lang, value }) => /^en/i.test(lang ?? "") && value)?.value ?? "").replace(/\s+/g, " ").trim();
+  if (text.length <= 360) return text;
+  const whole = text.slice(0, 360).match(/^.*[.!?](?=\s)/)?.[0];
+  return whole && whole.length > 80 ? whole : `${text.slice(0, 350).replace(/\s+\S*$/, "")}...`;
+}
+const day = (text) => (/^\d{4}-\d\d-\d\d/.test(text ?? "") ? text.slice(0, 10) : null);
+
 async function fromNvd(id, apiKey) {
   const { data } = await fetchJson(`https://${NVD_HOST}/rest/json/cves/2.0?cveId=${id}`, {
     name: "NVD",
@@ -66,7 +75,7 @@ async function fromNvd(id, apiKey) {
   });
   const cve = data?.vulnerabilities?.[0]?.cve;
   if (!cve || cve.id !== id) return { known: false };
-  return { known: true, rejected: cve.vulnStatus === "Rejected", picked: pickNvdScore(cve.metrics), source: "NVD" };
+  return { known: true, rejected: cve.vulnStatus === "Rejected", picked: pickNvdScore(cve.metrics), about: aboutIn(cve.descriptions), published: day(cve.published), exploited: day(cve.cisaExploitAdd), source: "NVD" };
 }
 
 async function fromProgram(id) {
@@ -76,6 +85,8 @@ async function fromProgram(id) {
     known: true,
     rejected: data.cveMetadata.state === "REJECTED",
     picked: pickProgramScore(data),
+    about: aboutIn(data.containers?.cna?.descriptions),
+    published: day(data.cveMetadata.datePublished),
     source: "CVE Program",
   };
 }
@@ -103,12 +114,14 @@ export async function lookUp(id, apiKey) {
   return describe(id, result);
 }
 
-function describe(id, { rejected, picked, source }) {
+function describe(id, { rejected, picked, about, published, exploited, source }) {
+  const facts = { published: published ?? null, known_exploited: exploited ?? null, description: about || null };
+  const more = `${published ? ` It was published on ${published}.` : ""}${exploited ? ` CISA has listed it as exploited in attacks since ${exploited}.` : ""}${about ? ` ${about}${/[.!?]$/.test(about) ? "" : "."}` : ""}`;
   if (rejected) {
     return { cve_id: id, cvss_score: null, status: "rejected", source, answer: `${id} was rejected, so it has no CVSS v3 score.` };
   }
   if (!picked) {
-    return { cve_id: id, cvss_score: null, status: "not_scored", source, answer: `${id} has no published CVSS v3 base score yet.` };
+    return { cve_id: id, cvss_score: null, status: "not_scored", ...facts, source, answer: `${id} has no published CVSS v3 base score yet.${more}` };
   }
   const severity = severityOf(picked.score);
   return {
@@ -119,7 +132,8 @@ function describe(id, { rejected, picked, source }) {
     vector: picked.vector,
     scored_by: picked.scored_by,
     status: "scored",
+    ...facts,
     source,
-    answer: `${picked.score.toFixed(1)}. ${id} has a CVSS v${picked.version} base score of ${picked.score.toFixed(1)} (${severity.toLowerCase()}), scored by ${picked.scored_by}.`,
+    answer: `${picked.score.toFixed(1)}. ${id} has a CVSS v${picked.version} base score of ${picked.score.toFixed(1)} (${severity.toLowerCase()}), scored by ${picked.scored_by}.${more}`,
   };
 }

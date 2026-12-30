@@ -657,4 +657,6 @@ export const FRESH = [
     ["Lake Victoria", "Which Sentinel-2 bands would you use to map open water, and why?", /\bgreen\b.*near infrared|NDWI/i], ["Kruger National Park", "What would an NDVI fall from 0.65 to 0.25 in two weeks suggest?", /stress|harvest|clear|burn|drought/i], ["Bay of Bengal coast", "How can a flood be mapped while the area is under heavy cloud?", /radar|Sentinel-1/i],
     ["burned area mapping", "How is burn severity calculated from images taken before and after a wildfire?", /NBR|shortwave/i], ["Alps", "What index separates snow from cloud?", /NDSI|shortwave/i], ["parking lots", "Can Sentinel-2 count cars in a car park, and what resolution does it take?", /(?:30|50).{0,20}c(?:m|entimet)|10.{0,3}m/i],
   ].map(([location, question, pattern]) => ["imagery", "/v1/scene", { location, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
+  ...ask("cve", "/v1/cvss", "answer", (answer) => /^\d.*published on \d{4}-.*\. .{40}/s.test(answer))({ cve_id: "CVE-2022-22965" }, { cve_id: "CVE-2023-4863" }, { cve_id: "CVE-2016-5195" }, { cve_id: "CVE-2024-3094" }),
+  ...ask("cve", "/v1/cvss", "answer", (answer) => /exploited in attacks since/.test(answer))({ cve_id: "CVE-2018-13379" }, { cve_id: "CVE-2019-0708" }),
 ];
