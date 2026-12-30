@@ -1,0 +1,78 @@
+version: "1"
+kind: miner
+slug: plain-carrier-coverage
+protocol: generic
+name: Plain Carrier Coverage
+description: >-
+  Whether a parcel or freight carrier delivers to an address, postal code, town or country, and with which services. Covers UPS, FedEx, USPS, DHL, Royal Mail and about 60 more, with PO Boxes, military addresses, islands, remote areas and suspended countries.
+base_url: https://miner-carriers.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/coverage
+    external_path: /v1/coverage
+    method: GET
+    description: Whether one carrier delivers to one address or postal code, and with which services.
+    intents: [CARRIER_SERVICEABILITY_GENERAL]
+    params:
+      query:
+        required:
+          - name: area
+            type: string
+            intents: ["*"]
+            description: The address, postal code, town or country to check.
+        optional:
+          - name: carrier
+            type: string
+            intents: ["*"]
+            description: The carrier, such as UPS or Royal Mail.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CARRIER_SERVICEABILITY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [area]
+  properties:
+    area:
+      type: string
+      description: The address, postal code, town or country to check.
+    carrier:
+      type: string
+      description: The carrier, such as UPS or Royal Mail.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    carrier: { type: [string, "null"] }
+    area: { type: [string, "null"] }
+    serviceable: { type: [boolean, "null"] }
+    services: { type: [array, "null"], items: { type: string } }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CARRIER_SERVICEABILITY_GENERAL:
+    endpoint: /v1/coverage
+    input:
+      area: { from: area }
+      carrier: { from: carrier }
+      question: { from: question }
+    output:
+      carrier: { path: carrier }
+      area: { path: area }
+      serviceable: { path: serviceable }
+      services: { path: services }

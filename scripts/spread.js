@@ -74,6 +74,12 @@ const WINDOWS = [
   window("our own truck", "warehouse", "Our contract says delivery between 12 and 16 January 2027. The truck arrives on 18 January. Is it inside the window?", /^No\. .*2 days after it closes/), window("USPS", "any", "Is Saturday a delivery day for USPS?", /^Yes\. /), window("Royal Mail Tracked 48", "Leeds to Bath", "", /2 to 3 business days/), window("Canada Post Xpresspost", "Toronto to Vancouver, BC", "", /1 to 3 business days/),
   window("supplier", "Ningbo to Leeds", "Production takes 20 days, ocean freight 30 days and customs 3 days. What is the total lead time?", /^It adds up to 53 days/), window("USPS", "New York to Hawaii", "Why does ground shipping from New York to Hawaii take so long?", /3 to 7 business days.*barge or ship/), window("courier", "any", "Do weekends count as business days for delivery?", /^Business days are Monday to Friday/), window("LTL freight", "Dallas, TX to Newark, NJ", "", /3 to 5 business days/),
 ];
+const covers = (carrier, area, question, pattern) => ["carriers", "/v1/coverage", { carrier, area, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const COVERAGE = [
+  covers("UPS", "60614", "", /^Yes\. UPS delivers to ZIP 60614, in Illinois/), covers("FedEx", "99501", "Does FedEx deliver to 99501?", /^Yes\. .*Alaska/), covers("USPS", "APO AE 09012", "", /^Yes\. .*APO/), covers("UPS", "PO Box 1200, Austin, TX 78767", "Can UPS deliver there?", /street address.*Ground Saver/), covers("Royal Mail", "HS1 2AA", "", /^Yes\. .*Outer Hebrides/), covers("OnTrac", "59801", "", /^No\. .*Montana/),
+  covers("FedEx", "Moscow, Russia", "", /^No\. .*sanctions/), covers("any", "96815", "Which carriers deliver to 96815?", /UPS, FedEx, USPS.*Hawaii/), covers("Canada Post", "X0A 0H0", "", /^Yes\. .*northern territories/), covers("GIG Logistics", "Kano, Nigeria", "", /^Yes\. .*Kano, Nigeria/), covers("our courier", "30418", "Our courier serves ZIP codes 30000-30399 and 31100-31199. Is 30418 covered?", /^No\. 30418 is outside/),
+  covers("our carrier", "customer address", "The carrier's service area is within 25 miles of the depot. The customer is 32 miles away. Can it deliver?", /^No\. The limit is 25 miles/), covers("carrier", "general", "What is a remote area surcharge?", /surcharge and a day or more/), covers("Yodel", "Paris", "", /^No\. /), covers("UPS and FedEx", "Honolulu, HI", "", /^Yes, both/), covers("Blue Dart", "110001", "", /^Yes\. .*India/),
+];
 const KINDS = [
   across("21500000", "Ethereum, OP Mainnet", "Is Ethereum block 21,500,000 older than OP Mainnet block 130000000?", /^Yes\. Ethereum is the older block/), across("12345678", "Base, Ethereum", "Base (an Ethereum L2) block 12,345,678: what L1 block does it point to, and does its hash match Ethereum's?", /19,520,613.*it equals Ethereum's own hash/),
   across("250000000", "Arbitrum, Ethereum", "Does the L1 block number in Arbitrum block 250000000 equal Ethereum block 20,600,000?", /^No\. .*20,677,287/), across("0x28c6c06298d514db089934071355e5743bf21d60", "Ethereum, Polygon", "What did 0x28C6c06298d514Db089934071355E5743bf21d60 hold in USDC on Ethereum at block 21,000,000 and on Polygon at block 64,000,000?", /525,243,897\.066589 USDC/),
@@ -254,7 +260,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],
