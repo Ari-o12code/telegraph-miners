@@ -50,7 +50,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `holders` | `/v1/holders?token=&chain=` | How many addresses hold a token | Ethplorer, Binplorer, GeckoTerminal and Tronscan |
 | `triage` | `/v1/triage?cve_id=` | How urgent a CVE is, with its score and whether it is used in attacks | NVD, the CVE Program, CISA and FIRST |
 | `imagery` | `/v1/scene?location=` | What the newest clear satellite image shows at a place, and what changed | Copernicus Sentinel-2, Wikipedia, OpenStreetMap |
-| `news` | `/v1/headlines?topic=` | Current headlines on a topic, most widely carried first | [The GDELT Project](https://www.gdeltproject.org/), Wikipedia current events, Hacker News |
+| `news` | `/v1/headlines?topic=` | Current headlines on a topic, most widely carried first | [The GDELT Project](https://www.gdeltproject.org/), Wikipedia current events, Hacker News, NASA |
 | `profile` | `/v1/profile?company=` | A company's industry, headquarters, website and staff | Wikidata, and Wikipedia for staff counts and what the company does |
 | `ledger` | `/v1/reconcile?invoice=&ledger=` | Whether an invoice matches the ledger, and by how much it is out | The records sent, read by a language model and added up in code |
 | `orders` | `/v1/order?po_number=&vendor=` | Whether a purchase order is verified, with its status, amount and vendor | USAspending, a language model |

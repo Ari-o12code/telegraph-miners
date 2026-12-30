@@ -71,9 +71,18 @@ export function readEvents(text, at) {
   }).filter(({ title, url }) => url && title.length > 25);
 }
 
+// NASA's own news, all years, with the first lines of each story.
+export async function nasa(topic) {
+  const { data } = await fetchJson(`https://www.nasa.gov/wp-json/wp/v2/posts?${new URLSearchParams({ search: topic, per_page: "10", _fields: "title,link,date_gmt,excerpt" })}`, { hosts: ["www.nasa.gov"], name: "NASA", timeoutMs: 8000, maxBytes: 200_000, cf: edgeCache(3600) });
+  const clean = (text) => String(text ?? "").replace(/<[^>]*>/g, "").replace(/&#(\d{2,5});/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&nbsp;/g, " ").replace(/\s*\[(?:&hellip;|\u2026)\]|&hellip;/g, "...").replace(/&amp;/g, "&").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, "\u201d").replace(/\s+/g, " ").trim();
+  return (Array.isArray(data) ? data : []).filter(({ link }) => /^https:\/\/www\.nasa\.gov\//.test(link ?? "")).map((post) => ({
+    title: clean(post.title?.rendered).slice(0, 240), more: clean(post.excerpt?.rendered).slice(0, 400), source: "NASA", weight: 3, heat: 4, at: Date.parse(`${post.date_gmt}Z`), url: post.link, feed: "NASA",
+  })).filter(({ title, at }) => title.length > 10 && at > 0);
+}
+
 // Hacker News, for technology topics the outlets barely cover.
-export async function hackerNews(topic, { from, to }) {
-  const { data } = await fetchJson(`https://hn.algolia.com/api/v1/search?${new URLSearchParams({ query: topic, tags: "story", hitsPerPage: "20", numericFilters: `created_at_i>${Math.floor(from / 1000)},created_at_i<${Math.ceil(to / 1000)},points>3` })}`, { hosts: ["hn.algolia.com"], name: "Hacker News", timeoutMs: 6000, cf: edgeCache(900) });
+export async function hackerNews(topic, { from, to }, points = 3) {
+  const { data } = await fetchJson(`https://hn.algolia.com/api/v1/search?${new URLSearchParams({ query: topic, tags: "story", hitsPerPage: "20", numericFilters: `created_at_i>${Math.floor(from / 1000)},created_at_i<${Math.ceil(to / 1000)},points>${points}` })}`, { hosts: ["hn.algolia.com"], name: "Hacker News", timeoutMs: 6000, cf: edgeCache(900) });
   return readHits(data);
 }
 

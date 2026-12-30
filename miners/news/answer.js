@@ -34,7 +34,7 @@ export async function answerNews({ topic, question = "" }, ai, now, table) {
   const today = new Date(now ?? Date.now()).toISOString().slice(0, 10);
   const deep = wanted === "think";
   const [found, notes] = await Promise.all([findHeadlines({ topic, question: deep ? "" : question }, now, table).catch((error) => { if (!deep) throw error; return { headlines: [], urls: [], sources: [], top_headline: null }; }), lookUp(question || topic).catch(() => [])]);
-  const lines = found.headlines.map((line, i) => `${line}, ${found.published?.[i]?.slice(0, 10) ?? "undated"}`);
+  const lines = found.headlines.map((line, i) => `${line}, ${found.published?.[i]?.slice(0, 10) ?? "undated"}${found.details?.[i] ? `: ${found.details[i]}` : ""}`);
   const said = await tell(question || topic, lines, notes, ai, today, deep);
   const busy = "I can't reason about that right now.";
   if (!said && deep && !found.headlines.length) throw unavailable(`${busy} Try again shortly, or ask for the headlines on a topic.`);

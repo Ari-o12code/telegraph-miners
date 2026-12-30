@@ -1,7 +1,7 @@
 import { badInput, unavailable } from "../../lib/errors.js";
 import { readPeriod } from "../../lib/period.js";
 import { DAY_MS } from "../../lib/dates.js";
-import { events, fromTable, hackerNews, TABLE } from "./feeds.js";
+import { events, fromTable, hackerNews, nasa, TABLE } from "./feeds.js";
 
 const PERIOD = /\b(?:in|from|over|during|within|for|since)?\s*(?:the\s+)?(?:last|past|previous)\s+(?:\w+\s+)?(?:hours?|days?|weeks?|months?|years?)\b|\b(?:today|yesterday|this (?:week|month|morning|year)|right now|now|currently|\d+ (?:hours?|days?|weeks?) ago|\d+\s?(?:h|d))\b['’]?s?/gi;
 const ASK = /\b(?:please|what(?:'s|’s| is| are)?|which|give me|show me|list|find|get|fetch|tell me|can you|do you have|is there|are there|any|the|a|some|all|most (?:recent|important|read|notable)|latest|recent|newest|fresh(?:est)?|hottest|top|breaking|current|new|major|main|key|leading|biggest|news|headlines?|stories|story|articles?|updates?|happening|happened|going on|about|on|regarding|concerning|related to|covering|for|in|with|from|of|and their (?:urls?|links?|sources?)|with (?:urls?|links?)|\d{1,2}|three|five|ten)\b/gi;
@@ -41,7 +41,14 @@ const alike = (one, two, limit) => {
 };
 
 // "space" is in spaces and spacecraft, but not in SpaceX.
-const holds = (other, word) => other.startsWith(word) && (word.length < 4 ? other === word : !/^[^adelnrsy]$/.test(other.slice(word.length)));
+// Nor is "Hera" in Herald.
+const holds = (other, word) => {
+  const rest = other.startsWith(word) ? other.slice(word.length) : null;
+  if (rest === null || word.length < 4) return rest === "";
+  return word.length === 4 ? /^(?:|[adelnrsy]|es|ed|er|ers|ing|ings|ly|ian|ians|ful|less|land|craft|\d+)$/.test(rest) : !/^[^adelnrsy]$/.test(rest);
+};
+// "Jane Doe, The Daily Paper" is a byline, and no headline.
+const byline = ({ title, source }) => Boolean(source) && title.toLowerCase().endsWith(source.toLowerCase()) && title.length - source.length < 32 && /^[^,]{3,30}, /.test(title);
 const stem = (word) => (word.length > 6 ? word.replace(/(?:ies|ics?|es|s|y)$/, "") : word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
 
 export function rank(items, topic, { from, to }, newest = false, floor = 0) {
@@ -51,7 +58,7 @@ export function rank(items, topic, { from, to }, newest = false, floor = 0) {
   const weight = (word) => (names.has(word) && names.size < wanted.length ? 2 : 1);
   const whole = wanted.reduce((sum, word) => sum + weight(word), 0);
   const last = items.reduce((most, { at }) => Math.max(most, at), 0);
-  const scored = items.filter(({ at }) => at >= from && at <= to).map((one) => {
+  const scored = items.filter((one) => one.at >= from && one.at <= to && !byline(one)).map((one) => {
     const share = (said) => (wanted.length ? wanted.filter((word) => said.some((other) => holds(other, word))).reduce((sum, word) => sum + weight(word), 0) / whole : 1);
     const match = share([...words(`${one.title} ${one.tags ?? ""}`)]);
     const early = wanted.length && one.title.toLowerCase().slice(0, 45).includes(wanted[0]) ? 1 : 0;
@@ -96,6 +103,15 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
     const mixed = Array.from({ length: 10 }, (_, i) => each.map((list) => list[i])).flat().filter(Boolean);
     for (const one of mixed) if (found.length < 10 && !found.some((other) => alike(one.title, other.title, 0.6))) found.push(one);
   }
+  // No period was asked for and the week has nothing that names the subject: look at all years.
+  let past = false;
+  if (topic && window.label === "the last 7 days" && !/\b(?:7 days|week|latest|newest|today|now)\b/i.test(text) && !(found[0]?.match >= 0.75)) {
+    const years = { from: 0, to: now };
+    const subject = topic.replace(/^NASA(?:['\u2019]s)?\s+/i, "");
+    const older = await Promise.allSettled([hackerNews(subject, years, 1), ...(/\bNASA\b/i.test(text) ? [nasa(subject)] : [])]);
+    const best = rank(older.flatMap(({ value }) => value ?? []), subject, years, false, 0.6);
+    if (best.length && best[0].match > (found[0]?.match ?? 0) + 0.2) { found = [...best, ...found].slice(0, 10); past = true; }
+  }
   // Nothing holds the whole topic: show what comes closest on its name, or its rarest word, and say so.
   let closest = "";
   if (!found.length && keys.length > 1) {
@@ -105,12 +121,12 @@ export async function findHeadlines({ topic: given, question = "" }, now = Date.
   }
   const about = topic ? `on ${topic}` : "in the news";
   const during = /^(?:since|on|\d)/.test(window.label) ? window.label.replace(/^\d/, "from $&") : `for ${window.label}`;
-  const base = { topic: topic || "top stories", window: window.label, as_of: `${new Date(Math.min(now, madeAt || now)).toISOString().slice(0, 16).replace("T", " ")} UTC`, sources: [...new Set(found.map(({ feed }) => feed))] };
+  const base = { topic: topic || "top stories", window: past ? "all years" : window.label, as_of: `${new Date(Math.min(now, madeAt || now)).toISOString().slice(0, 16).replace("T", " ")} UTC`, sources: [...new Set(found.map(({ feed }) => feed))] };
   if (!found.length) return { ...base, headlines: [], urls: [], top_headline: null, answer: `I found no headlines ${about} ${during}.` };
-  const say = ({ title, source, at }) => `"${title}" (${[source, new Date(at).toISOString().slice(0, 10)].filter(Boolean).join(", ")})`;
-  const lead = closest ? `No headline ${during} names all of "${topic}". The closest, on ${closest}, is` : `The top headline ${about} ${during} is`;
+  const say = ({ title, source, at, more }, i) => `"${title}" (${[source, new Date(at).toISOString().slice(0, 10)].filter(Boolean).join(", ")})${more && i === undefined ? `. ${more.replace(/([^.])\.$/, "$1")}` : ""}`;
+  const lead = past ? `The best match on ${topic} is an older headline:` : closest ? `No headline ${during} names all of "${topic}". The closest, on ${closest}, is` : `The top headline ${about} ${during} is`;
   return {
-    ...base, headlines: found.map(({ title, source }) => `${title}${source ? ` (${source})` : ""}`), urls: found.map(({ url }) => url), published: found.map(({ at }) => new Date(at).toISOString()), top_headline: found[0].title,
-    answer: `${lead} ${say(found[0])}.${found.length > 1 ? ` Other headlines: ${found.slice(1, 6).map(say).join("; ")}.` : ""}`,
+    ...base, headlines: found.map(({ title, source }) => `${title}${source ? ` (${source})` : ""}`), urls: found.map(({ url }) => url), details: found.map(({ more }) => more ?? null).some(Boolean) ? found.map(({ more }) => more ?? null) : undefined, published: found.map(({ at }) => new Date(at).toISOString()), top_headline: found[0].title,
+    answer: `${lead} ${say(found[0])}.${found.length > 1 ? ` Other headlines: ${found.slice(1, 6).map((one, i) => say(one, i)).join("; ")}.` : ""}`,
   };
 }
