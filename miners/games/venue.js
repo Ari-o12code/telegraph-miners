@@ -27,5 +27,5 @@ async function venueOf({ home_team: home, date, answer }) {
 export async function withVenue(out, { game = "", question = "" }) {
   if (!ASKS.test(`${game} ${question}`) || out.home_score == null || /It was played (?:in|at) /.test(out.answer)) return out;
   const place = await venueOf(out).catch(() => null);
-  return place ? { ...out, answer: `${out.answer} The venue was ${place}.` } : out;
+  return place ? { ...out, answer: out.answer.replace(/(?= The day before,|$)/, ` The venue was ${place}.`) } : out;
 }

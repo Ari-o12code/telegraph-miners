@@ -10,7 +10,7 @@ const clock = (start) => (/T\d\d:\d\d/.test(start ?? "") ? ` at ${start.slice(11
 const teamIn = (text) => text.replace(/\?/g, "").match(/\b(?:the |did |do |are |is |for |of )?((?:[\p{Lu}\d][\p{L}\d.&'-]*)(?: (?:[\p{Lu}\d][\p{L}\d.&'-]*|of|and|de))*)(?=\s*(?:'s)?\s*(?:game|match|score|play|playing|win|won|lose|lost|doing|leading|right|now|live|latest|last|next|$|,))/u)?.[1] ?? null;
 
 const placed = (game) => (game.home || game.neutral || !game.league ? game : { ...game, home: /^(?:NBA|NFL|NHL|MLB|WNBA|college|women)/.test(game.league) ? game.names[1] : game.names[0] });
-const scheduled = (found) => { const game = placed(found); return { status: "scheduled", home_team: game.home, away_team: game.home === game.names[0] ? game.names[1] : game.home ? game.names[0] : null, home_score: null, away_score: null, date: game.date, answer: `${game.names[0]} against ${game.names[1]} hasn't started. It is set for ${longDay(game.date)}${clock(game.start)}${game.league ? `, ${game.league}` : ""}.` }; };
+const scheduled = (found) => { const game = placed(found); return { status: "scheduled", home_team: game.home, away_team: game.home === game.names[0] ? game.names[1] : game.home ? game.names[0] : null, home_score: null, away_score: null, date: game.date, answer: `${game.names[0]} against ${game.names[1]} hasn't started. It is set for ${longDay(clock(game.start) ? game.start.slice(0, 10) : game.date)}${clock(game.start)}${game.league ? `, ${game.league}` : ""}.` }; };
 
 export async function scoreNow(input, env, now = new Date()) {
   const out = await find(input, env, now);
