@@ -48,7 +48,10 @@ export function sameName(asked, registered) {
   if (!registered) return null;
   const [mine, theirs] = [words(asked), words(registered)];
   if (mine.length === 0 || theirs.length === 0 || /[^\p{Script=Latin}\p{N}/]/u.test(theirs.join(""))) return null;
-  return mine.every((word) => theirs.includes(word)) || theirs.every((word) => mine.includes(word));
+  const close = (one, other) => one === other || (Math.min(one.length, other.length) > 3 && (one === `${other}S` || other === `${one}S`));
+  // A note in brackets, such as "Representative of VAT Group", is no part of the name.
+  const core = words(registered.replace(/\([^)]*\)/g, " "));
+  return mine.every((word) => theirs.some((one) => close(one, word))) || theirs.every((word) => mine.includes(word)) || (core.length > 0 && core.every((word) => mine.some((one) => close(one, word))));
 }
 
 const shown = (text) => (typeof text === "string" && !/^[-\s]*$/.test(text) ? text.replace(/\s*\n\s*/g, ", ").replace(/^[.,\s]+/, "").replace(/\s+/g, " ").trim() : null);

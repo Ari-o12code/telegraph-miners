@@ -64,6 +64,8 @@ test("reads the number from the question when the field can't be read", async ()
 test("compares names without their legal form", () => {
   assert.equal(sameName("Orange Polska S.A.", "ORANGE POLSKA SPÓŁKA AKCYJNA"), true);
   assert.equal(sameName("Danone", "DANONE"), true);
+  assert.equal(sameName("Nordic Operation OÜ", "Nordic Operations OÜ (Representative of VAT Group)"), true);
+  assert.equal(sameName("Nordic Operation OÜ", "Nordic Holdings OÜ (Representative of VAT Group)"), false);
   assert.equal(sameName("Acme GmbH", "Other GmbH"), false);
   assert.equal(sameName("Alpha", "ΑΛΦΑ ΑΕ"), null);
 });
