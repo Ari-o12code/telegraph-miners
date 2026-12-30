@@ -106,3 +106,20 @@ test("reads dates, closures and urgent tickets by rules when the model is out", 
   assert.equal(ticketRules("Someone changed my password and I can't get in").category, "security");
   assert.equal(ticketRules("How do I download last year's receipts?").category, "how to");
 });
+
+test("checks a private order by rules when the model is out", async () => {
+  mockFetch({ "api.usaspending.gov": () => json({ results: [] }) });
+  const of = async (question, vendor = "Birch Ltd") => { const found = await verifyOrder({ po_number: "PO-19", vendor, question }, out, NOW); return [found.verified, found.status, found.amount]; };
+  assert.deepEqual(await of("PO-19 to Birch Ltd: 12 lamps at $30.00, approved on 3 Dec, total $360. Goods receipt shows 12 lamps. The invoice is $360."), [true, "received", 360]);
+  assert.deepEqual(await of("PO-19 to Birch Ltd is for $700. The invoice is $760. Can we pay?"), [false, "mismatch", 700]);
+  assert.deepEqual(await of("PO-19 to Birch Ltd for £410 was cancelled last week."), [false, "cancelled", 410]);
+  assert.deepEqual(await of("PO-19, Birch Ltd: ordered 90 mugs, received 40 so far, value $270, approved."), [true, "partially received", 270]);
+  assert.deepEqual((await of("PO-19 was approved for $900, and the invoice names Birch Trading with a different bank account."))[0], false);
+});
+
+test("works out rates, credit notes and JSON records by rules", () => {
+  assert.equal(match("Design, 10 hours at $90, sales tax 5%", "Posted: $900.00").discrepancy, 45);
+  assert.equal(match("INV-8 $610.00, credit note CN-2 for INV-8 $10.00", "INV-8 payment $600.00").reconciled, true);
+  assert.equal(match("INV-9 NGN 80,000.00", "Transfer received NGN 79,950.00 (bank charge NGN 50 deducted)").discrepancy, 50);
+  assert.equal(match('{"lines":[{"qty":2,"price":10.25},{"qty":1,"price":4.5}],"tax":1}', '[{"debit":26}]').reconciled, true);
+});

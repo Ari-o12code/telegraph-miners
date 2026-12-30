@@ -29,8 +29,37 @@ export function report({ invoice, ledger, currency, issues, explanation, reply, 
 // Matching by rules, for plain amounts only: one total a side, or one amount for each posting.
 const WORKED = /\b(?:each|per|at|hours?|qty|tax|vat|discount|credit note|charge|fee|refund|revers\w*)\b|%/i;
 
+// Records sent as JSON: a stated total, or else the lines, or else what was posted.
+function fromJson(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return null; }
+  const cents = (value) => toCents(typeof value === "number" || typeof value === "string" ? value : 0) || 0;
+  const amount = (row) => {
+    if (row?.total !== undefined) return cents(row.total);
+    const lines = row?.lines ?? row?.items;
+    if (Array.isArray(lines)) return lines.reduce((sum, line) => sum + Math.round((line.amount !== undefined ? cents(line.amount) : cents(line.price ?? line.unit_price) * Number(line.qty ?? line.quantity ?? 1))), 0) + cents(row.tax) + cents(row.shipping) - cents(row.discount);
+    return cents(row?.debit ?? row?.amount ?? row?.paid ?? row?.value) - (row?.debit === undefined ? 0 : cents(row.credit));
+  };
+  const parts = (Array.isArray(data) ? data : [data]).map((row) => amount(row) / 100);
+  return parts.some(Boolean) ? { parts, currency: (Array.isArray(data) ? data[0] : data)?.currency } : null;
+}
+
+// "14 hours at $150, sales tax 8%" as one worked total.
+function fromRate(text) {
+  const [, count, , rate] = text.match(/\b(\d[\d,.]*)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s+(at|@|x)\s+(?:[A-Z]{3}\s?)?[$€£₦]?\s?(\d[\d,]*(?:\.\d+)?)/iu) ?? [];
+  if (!count || /\b(?:total|discount|shipping|credit note)\b/i.test(text)) return null;
+  const tax = Number(text.match(/\b(?:tax|VAT|GST)\b[^\d%]{0,8}(\d+(?:\.\d+)?)\s?%|(\d+(?:\.\d+)?)\s?%\s*(?:sales )?(?:tax|VAT|GST)/i)?.slice(1).find(Boolean) ?? 0);
+  return { parts: [Math.round(toCents(rate) * Number(count.replaceAll(",", "")) * (1 + tax / 100)) / 100], currency: findMoney(text)[0]?.[1] };
+}
+
 export function byRules(invoice, ledger) {
-  const side = (text) => {
+  const side = (given) => {
+    const read = fromJson(given) ?? fromRate(given);
+    if (read) return read;
+    // A fee in brackets explains a gap and isn't a posting of its own.
+    const text = given.replace(/\([^()]*\b(?:charge|fee)\b[^()]*\)/gi, " ");
+    const [, before, credit] = text.match(/^([\s\S]*?),?\s*\bcredit note\b([\s\S]*)$/i) ?? [];
+    if (credit && findMoney(before).length === 1 && findMoney(credit).length === 1) return { parts: [findMoney(before)[0][0], -findMoney(credit)[0][0]], currency: findMoney(before)[0][1] };
     const money = findMoney(text);
     const refs = [...text.matchAll(REF)];
     const total = text.replace(/["{}[\]]/g, " ").match(/\b(?:grand total|total due|amount due|net|total)\b[^\d\n]{0,25}(\d[\d,]*(?:\.\d+)?)/i)?.[1];
@@ -44,7 +73,9 @@ export function byRules(invoice, ledger) {
   if (!billed.parts.length || !posted.parts.length) return null;
   const [first, second] = [addUp(billed.parts), addUp(posted.parts)];
   const other = billed.currency && posted.currency && billed.currency !== posted.currency;
-  const explanation = other ? `The invoice is in ${billed.currency} and the ledger is in ${posted.currency}, so the two can't be matched without a rate.` : first === second ? "The amounts match." : second < first ? "Part of the invoice is unpaid or not posted. Look for a short payment, a missing entry or a deduction." : "More was posted than was invoiced. Look for a duplicate posting or an entry for another invoice.";
+  const digits = (value) => [...String(Math.abs(toCents(value)))].sort().join("");
+  const swapped = !other && first !== second && digits(first) === digits(second);
+  const explanation = swapped ? "Both amounts have the same digits in another order, which points to a transposition: two digits swapped when the figure was typed. Correct the entry against the invoice." : other ? `The invoice is in ${billed.currency} and the ledger is in ${posted.currency}, so the two can't be matched without a rate.` : first === second ? "The amounts match." : second < first ? "Part of the invoice is unpaid or not posted. Look for a short payment, a missing entry or a deduction." : "More was posted than was invoiced. Look for a duplicate posting or an entry for another invoice.";
   return report({ invoice: first, ledger: second, currency: billed.currency ?? posted.currency, issues: other ? ["different currencies"] : [], explanation, blocking: other, judgedBy: "rules" });
 }
 

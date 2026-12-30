@@ -2,6 +2,7 @@ import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { findMoney, sayMoney } from "../../lib/money.js";
 import { findAward, sameVendor } from "./awards.js";
+import { byRules } from "./rules.js";
 
 const RULES = `You verify a purchase order from the details in the request, as an accounts payable clerk would: against any order record, invoice, receipt, approval limit or policy that the request itself gives.
 - "verified": true only when the details given support the order: number, vendor, amount, items and approval agree. False when any of them conflicts, the order is cancelled, closed, expired, not approved or over a limit, or the request gives nothing to check it against.
@@ -53,10 +54,14 @@ export async function verifyOrder({ po_number: given = "", vendor = "", question
   const said = await askAbout(ai, RULES, [number && `PO number: ${number}`, vendor && `Vendor: ${vendor}`, `Request: ${details}`].filter(Boolean).join("\n"), ({ verified, status, amount, currency, vendor: seller, po_number: named, problems, reason }) => {
     const why = tidy(reason, 600);
     if (typeof verified !== "boolean" || !why || typeof status !== "string") return null;
-    return { po_number: number ?? (tidy(named, 60) || null), verified, status: tidy(status, 40).toLowerCase(), amount: amount === null || !Number.isFinite(Number(amount)) ? null : Number(amount), currency: /^[A-Z]{3,4}$/.test(currency ?? "") ? currency : null, vendor: tidy(seller, 120) || vendor || null, problems: phrases(problems, 5), why };
-  }, { model: MODEL_SMALL });
+    return { po_number: number ?? (tidy(named, 60) || null), verified, status: tidy(status, 40).toLowerCase(), amount: amount === null || !Number.isFinite(Number(amount)) ? null : Number(amount), currency: /^[A-Z]{3,4}$/.test(currency ?? "") ? currency : null, vendor: tidy(seller, 120) || vendor || null, problems: phrases(problems, 5), why, by: SMALL_NAME };
+  }, { model: MODEL_SMALL }).catch((error) => {
+    const found = byRules(details, vendor);
+    if (!found) throw error;
+    return { po_number: number ?? null, vendor: vendor || null, ...found, by: "rules" };
+  });
   if (said.general) return explained(said);
-  const { why, reply, ...rest } = said;
+  const { why, reply, by, ...rest } = said;
   const worth = rest.amount === null ? "" : `, for ${sayMoney(rest.amount, rest.currency)}`;
-  return { ...rest, source: `the details in the request, read by ${SMALL_NAME}`, answer: `${reply ? `${reply} ` : ""}${rest.verified ? "Yes, verified" : "No, not verified"}. Purchase order ${rest.po_number ?? "in the request"}${rest.vendor ? ` from ${rest.vendor}` : ""}${worth}: status ${rest.status}. ${why}` };
+  return { ...rest, source: `the details in the request, read by ${by}`, answer: `${reply ? `${reply} ` : ""}${rest.verified ? "Yes, verified" : "No, not verified"}. Purchase order ${rest.po_number ?? "in the request"}${rest.vendor ? ` from ${rest.vendor}` : ""}${worth}: status ${rest.status}. ${why}` };
 }
