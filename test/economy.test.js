@@ -66,3 +66,8 @@ test("gives a sum of money in words and in full, not as a percentage", async () 
   assert.deepEqual([found.rate_pct, found.unit], [null, "US dollars"]);
   assert.match(found.answer, /^-\$1\.23 trillion\. The trade balance in goods and services in Chile was -\$1\.23 trillion \(-1,234,567,890,123\) in 2021/);
 });
+
+test("gives the year before for comparison", async () => {
+  mockFetch({ "api.worldbank.org": () => json([{ page: 1, total: 1, lastupdated: "2026-12-10" }, [row("2021", 5.25, "FP.CPI.TOTL.ZG"), row("2020", 4.5, "FP.CPI.TOTL.ZG")]]) });
+  assert.match((await ask("inflation rate", "Chile", "2021")).answer, /^5\.25%\. .* In 2020 it was 4\.5%\.$/);
+});

@@ -159,8 +159,16 @@ function amount(value, measure) {
 }
 
 async function loadSeries(indicator, place) {
-  const { data } = await fetchJson(`https://${HOST}/v2/country/${place.code}/indicator/${indicator.id}?format=json&per_page=200`, {
-    name: "The World Bank", hosts: [HOST], timeoutMs: 9000, cf: edgeCache(86_400),
+  const ask = (timeoutMs) => fetchJson(`https://${HOST}/v2/country/${place.code}/indicator/${indicator.id}?format=json&per_page=200`, {
+    name: "The World Bank", hosts: [HOST], timeoutMs, cf: edgeCache(86_400),
+  });
+  // One request in ten or so hangs, and the next one is quick.
+  const { data } = await ask(6000).catch((error) => {
+    if (error.status !== 503) throw error;
+    return ask(12_000);
+  }).catch((error) => {
+    if (error.status !== 503) throw error;
+    return ask(12_000);
   });
   const rows = data?.[1];
   if (!Array.isArray(rows)) {
@@ -191,11 +199,13 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
   }
   if (values[year] === undefined) throw notFound(`The World Bank has no ${indicator.title.toLowerCase()} for ${place.name} in ${year}. It covers ${years[0]} to ${years.at(-1)}.`);
   const value = values[year];
+  const before = years.filter((one) => one < year).at(-1);
+  const past = (say) => (before ? ` In ${before} it was ${say(values[before])}.` : "");
   if (indicator.measure && indicator.measure !== PERCENT) {
     const said = amount(value, indicator.measure);
     return {
       rate_pct: null, value, unit: indicator.measure, indicator: indicator.id, country: place.name, country_code: place.code, year: Number(year), source: "World Bank, World Development Indicators", source_updated: updated,
-      answer: `${said}. ${indicator.title} in ${place.name} was ${said}${Math.abs(value) >= 1e6 ? ` (${Math.round(value).toLocaleString("en-US")})` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).`,
+      answer: `${said}. ${indicator.title} in ${place.name} was ${said}${Math.abs(value) >= 1e6 ? ` (${Math.round(value).toLocaleString("en-US")})` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).${past((one) => amount(one, indicator.measure))}`,
     };
   }
   const shown = Number(value.toFixed(3));
@@ -208,6 +218,6 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
     year: Number(year),
     source: "World Bank, World Development Indicators",
     source_updated: updated,
-    answer: `${shown}%. ${indicator.title} in ${place.name} was ${shown}%${indicator.unit ? ` ${indicator.unit}` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).`,
+    answer: `${shown}%. ${indicator.title} in ${place.name} was ${shown}%${indicator.unit ? ` ${indicator.unit}` : ""} in ${year}${wanted === null ? ", the latest year published" : ""}, from the World Bank (${indicator.id}).${past((one) => `${Number(one.toFixed(3))}%`)}`,
   };
 }
