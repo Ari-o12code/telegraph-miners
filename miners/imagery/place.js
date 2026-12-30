@@ -32,7 +32,8 @@ async function pointOf(item) {
 
 // Where a place is, with a sentence about it. Coordinates and known towns need no lookup.
 export async function locate(location) {
-  const text = location.replace(/\s+/g, " ").trim();
+  // "farmland near Kano" is about Kano, and Lake Chad Basin is looked up as the lake.
+  const text = location.replace(/\s+/g, " ").trim().replace(/^(?:the )?[\p{Ll}\s-]{3,40}\b(?:near|around|outside|surrounding|close to|(?:north|south|east|west) of|in)\s+(?=(?:the )?\p{Lu})/u, "").replace(/^(Lake \p{Lu}[\p{L}'-]+)(?: (?:Basin|region|area|shoreline|surface))+\b/u, "$1");
   const digits = /-?\d{1,2}\.\d+\s*°?\s*[NS]?\s*[,; ]\s*-?\d{1,3}\.\d+/i.test(text) || /\d\s*°\s*[NS]/i.test(text);
   if (digits) return { ...findPlace(text), about: "" };
   const wanted = text.replace(FILLER, " ").replace(/\s+/g, " ").trim() || text;

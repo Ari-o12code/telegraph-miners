@@ -110,7 +110,7 @@ export function readWhen(text, today) {
 const TOPICS = [
   ["fire", /\b(?:wild)?fires?\b|\bburn(?:ed|t|ing)?\b|\bscars?\b/i], ["forest", /\bdeforest\w*|\bforests?\b|\blogging\b|\bclearing\b|\btrees?\b|\brainforest\b/i], ["flood", /\bflood\w*|\binundat\w*/i],
   ["water", /\bwater\b|\breservoirs?\b|\blakes?\b|\bshr[iau]nk\w*|\bdrought\b|\bshoreline\b|\bcoast\w*|\briver\b/i], ["building", /\bconstruct\w*|\burban\b|\bbuil[dt]\w*|\bexpan\w*|\bdevelopment\b|\bmin(?:e|es|ing)\b|\bquarry\b|\bfacility\b/i],
-  ["crops", /\bcrops?\b|\bfarm\w*|\bagricultur\w*|\bfields?\b|\bvegetation\b|\bndvi\b|\bharvest\b|\birrigat\w*/i], ["snow", /\bsnow\b|\bice\b|\bglaciers?\b/i], ["cloud", /\bclouds?\b|\bcloudy\b|\bsky\b/i],
+  ["crops", /\bcrop\w*\b|\bvineyards?\b|\borchards?\b|\bplantations?\b|\bpastures?\b|\bhealthy?\b|\bfarm\w*|\bagricultur\w*|\bfields?\b|\bvegetation\b|\bndvi\b|\bharvest\b|\birrigat\w*/i], ["snow", /\bsnow\b|\bice\b|\bglaciers?\b/i], ["cloud", /\bclouds?\b|\bcloudy\b|\bsky\b/i],
   ["ships", /\bships?\b|\bvessels?\b|\bcontainers?\b|\btankers?\b|\baircraft\b|\bplanes?\b|\bcars?\b|\bvehicles?\b|\btrucks?\b/i],
 ];
 
@@ -175,7 +175,9 @@ export function report({ place, size, view, before, text }) {
   if (topics.includes("snow")) lead = `Snow or ice covers ${percent(share("snow"))} of the visible ground`;
   if (topics.includes("cloud")) lead = `Cloud or its shadow hides ${percent(cloudy)} of the square`;
   findings.push(`Cloud or its shadow hides ${percent(cloudy)} of the square in this image`);
-  if (topics.includes("ships")) findings.push("At 10 metres a pixel, single ships, vehicles and aircraft can't be counted reliably");
+  const uncounted = "Single ships, vehicles and aircraft can't be counted reliably in Sentinel-2's images, where one pixel is 10 metres wide";
+  if (topics.includes("ships")) findings.push(uncounted);
+  if (topics.includes("ships") && /\bhow many\b|\bcount\b|\bnumber of\b/i.test(text)) lead = uncounted;
   const at = `${Math.abs(place.lat).toFixed(2)}°${place.lat < 0 ? "S" : "N"}, ${Math.abs(place.lon).toFixed(2)}°${place.lon < 0 ? "W" : "E"}`;
   const main = cover[0];
   const summary = `${lead ? `${lead}. ` : ""}The ${km} km square around ${/^[-\d]/.test(place.label) ? at : `${place.label} (${at})`} is ${main ? `mostly ${main[0]} (${percent(main[1])})` : "hidden by cloud"} in Sentinel-2's image of ${view.date}${cover.length > 1 ? `, with ${cover.slice(1).map(([name, value]) => `${name} ${percent(value)}`).join(", ")}` : ""}.`;

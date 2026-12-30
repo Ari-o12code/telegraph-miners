@@ -65,7 +65,7 @@ test("measures change between two views and leads with what was asked", () => {
   assert.match(water.answer, /^Water cover has shrunk by about 6 hectares since 2025-12-18\. The 10 km square around Lake Test/);
   assert.match(report({ place, size: 10_000, view: now, before, text: "deforestation" }).answer, /^About 19 hectares lost green cover and almost no land gained it since 2025-12-18\./);
   assert.ok(water.brief.length <= 80 && /water: 20%|vegetation: 40%/.test(water.brief));
-  assert.match(report({ place, size: 10_000, view: now, before: null, text: "how many ships" }).answer, /can't be counted reliably/);
+  assert.match(report({ place, size: 10_000, view: now, before: null, text: "how many ships" }).answer, /^Single ships, vehicles and aircraft can't be counted reliably/);
 });
 
 test("keeps one clean sentence about the place", () => {
