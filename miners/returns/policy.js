@@ -80,6 +80,10 @@ function answerOne(shop, text, today) {
     const fact = days === 0 ? `${intro}, so ${time.passed} days is no obstacle.` : `${intro}${end ? `, so something bought on ${longDate(time.bought)} can go back until ${longDate(end)}${extended ? " under the holiday extension" : ""}` : ""}${asksDate && time.open ? "" : `. ${time.back && time.bought && !time.open ? `${longDate(time.back)} is ${span.replace(" after buying it", " after that")}` : time.open ? `Today is day ${time.passed}` : `Day ${time.passed}`}${time.back ? "," : " is"} ${inTime ? "inside" : "past"} the window`.replace(/, inside/, ", inside").replace(", past", ", past")}.`;
     return { ...base, last_return_date: end, answer: `${lead}${fact}${member ? ` Members get longer: ${shop.member}.` : ""}${terms}${!inTime ? " Past the window, a faulty item is still covered by the maker's warranty or consumer law." : cost}` };
   }
+  // "Members get a year": checked against what members get.
+  const forMembers = /\bmembers?\b|\bmembership\b|\bcard ?holders?\b/i.test(text) && shop.member?.match(/(\d+)/)?.[1];
+  const told = text.match(/\b(an?|\d{1,3})[- ](?:extra |more |additional )?(day|week|month|year)s?\b/i);
+  if (forMembers && told) { const said = inDays(told[1], told[2]); const true_ = said === Number(forMembers); return { ...base, answer: `${true_ ? "Yes" : "No"}. ${shop.name}'s members get this: ${shop.member}. Everyone else gets ${spell(shop, window)}${goods}.${terms}${cost}` }; }
   // A claimed window.
   const claim = text.match(new RegExp(`\\b(\\d{1,3}|${WORDS})[- ](days?|weeks?|months?|years?)\\b`, "i"));
   const receipt = /\breceipts?\b|\bproof of purchase\b/i.test(last);

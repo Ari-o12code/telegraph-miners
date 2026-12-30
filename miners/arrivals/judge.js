@@ -1,5 +1,5 @@
 import { addDays, longDate } from "../../lib/dates.js";
-import { DATE, after, dayIn, open, span } from "./calendar.js";
+import { DATE, after, before, dayIn, open, span } from "./calendar.js";
 import { FREIGHT, coastOf, seaDays } from "./services.js";
 
 const NOW_HERE = /\b(?:deliver(?:ed|y)|arriv(?:ed|es)|receiv(?:ed)|came|got (?:it|here|there)|turned up|reached|landed|signed for)\b[^.?!]{0,32}$/i;
@@ -24,7 +24,7 @@ const plural = (count, unit) => `${count} ${unit}${count === 1 ? "" : "s"}`;
 
 // A window given by two dates: "between 12 and 16 January".
 function windowDates(text, today) {
-  const both = text.match(new RegExp(`\\b(?:between|from|window(?: is| of|:)?)\\s+(${DATE}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:and|to|-|–)\\s+(${DATE}|\\d{1,2}(?:st|nd|rd|th)?)`, "i"));
+  const both = text.match(new RegExp(`\\b(?:between|from|window(?: is| of|:)?|(?:promised|due|expected|scheduled|estimated|quoted|delivery)(?: for| between| on|:)?)\\s+(${DATE}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:and|to|-|–)\\s+(${DATE}|\\d{1,2}(?:st|nd|rd|th)?)`, "i"));
   if (!both) return null;
   const month = /[a-z]{3,}/i;
   let [first, last] = [both[1], both[2]];
@@ -87,6 +87,11 @@ const plural_ = ([low, high], unit) => (low === high ? `${plural(high, unit)}` :
 
 // "10 business days from 4 January is what date, or how many calendar days?"
 export function converted(text, today) {
+  const from = text.match(new RegExp(`\\b(\\d{1,3}) (business |working |calendar )?days? (after|from|following|before)\\s+(${DATE})`, "i"));
+  if (from && /\b(?:what|which|when)\b[^?]*\b(?:date|day|is|falls?|end\w*)\b/i.test(text) && !/\bfrom\s+\p{Lu}[\p{L}]+ to\b/u.test(text)) {
+    const base = dayIn(from[4], today, true); const count = Number(from[1]); const working = !/^calendar/i.test(from[2] ?? "calendar"); const earlier = /before/i.test(from[3]);
+    if (base) { const end = earlier ? before(base, count, working) : after(base, count, working); return { transit_days_min: count, transit_days_max: count, latest_date: end, is_estimate: false, answer: `${longDate(end)}. That is ${count} ${working ? "business " : ""}day${count === 1 ? "" : "s"} ${earlier ? "before" : "after"} ${longDate(base)}, counting from the next day${working ? " and leaving out weekends, Christmas Day and New Year's Day" : ""}. Local public holidays would move it.` }; }
+  }
   const ask = text.match(/\b(\d{1,3}) (business|working) days?\b/i);
   if (!ask || !/\bcalendar\b|\bweeks?\b/i.test(text) || !/\bhow (?:many|long)\b|\bconvert|\bequal|\bwhat\b/i.test(text)) return null;
   const count = Number(ask[1]);

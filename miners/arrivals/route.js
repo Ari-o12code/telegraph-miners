@@ -43,6 +43,7 @@ const PATTERNS = [
   new RegExp(`(?:^|\\s)((?:\\p{Lu}[\\p{L}.]*,? ?){1,4})\\s*(?:\\bto\\b|->|→|–|-)\\s*((?:\\p{Lu}[\\p{L}.]*,? ?){1,4})`, "u"),
   /(?<!\d)(\d{5})\s*(?:to|-|->|→)\s*(\d{5})(?!\d)/,
 ];
+const MONTHS = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Christmas|New Year)/;
 const BACK = new RegExp(`\\bto\\s+(.{2,45}?)\\s+from\\s+(.{2,45}?)${STOP}`, "i");
 const INSIDE = /\b(?:within|across|inside|domestic(?:ally)? in|anywhere in|in)\s+(?:the\s+)?((?:contiguous |continental )?(?:US|USA|U\.S\.|United States|UK|United Kingdom|Canada|Germany|France|Australia|India|Nigeria|Japan|China|Italy|Spain|Ireland|Netherlands))\b/i;
 
@@ -52,6 +53,11 @@ export function readRoute(route, text) {
     const tries = [...PATTERNS.map((pattern) => source.match(pattern)), back && [back[0], back[2], back[1]]].filter(Boolean);
     for (const [, a, b] of tries) { const ends = [endOf(a), endOf(b)]; if (ends[0]?.country && ends[1]?.country) return ends; }
   }
+  // The two ends said apart: "leaves New York on Monday ... in Miami".
+  const TOWN = "(\\p{Lu}[\\p{L}'-]+(?: \\p{Lu}[\\p{L}'-]+){0,2}(?:, [A-Z]{2}\\b)?)";
+  const leaves = text.match(new RegExp(`\\b(?:[Ff]rom|[Ll]eaves|[Ll]eaving|[Ll]eft|[Oo]ut of)\\s+${TOWN}`, "u"));
+  const lands = leaves && [...text.matchAll(new RegExp(`\\b(?:[Ii]n|[Tt]o|[Rr]each(?:es)?|[Aa]t)\\s+${TOWN}`, "gu"))].map(([, name]) => name).filter((name) => name !== leaves[1] && !MONTHS.test(name));
+  if (lands?.length) { const pair = [endOf(leaves[1]), lands.map(endOf).find(Boolean)]; if (pair[0]?.country && pair[1]?.country) return pair; }
   const inside = text.match(INSIDE);
   if (inside) { const end = endOf(inside[1].replace(/\b(?:contiguous|continental)\s+/i, "").replace(/\bU\.S\./, "US")); if (end) return [end, end]; }
   const only = text.match(new RegExp(`\\b(?:to|reach|into|from)\\s+(.{2,45}?)${STOP}`, "i"));

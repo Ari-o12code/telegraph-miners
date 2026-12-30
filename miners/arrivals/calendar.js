@@ -31,9 +31,17 @@ const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\w*";
 export const DATE = `(?:(?:on |this |next |last )?(?:today|tomorrow|yesterday|christmas(?: eve)?|(?:the )?new year(?:'?s(?: day| eve)?)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}(?:,? \\d{4})?|,? ${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?)?|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MONTH}(?:,? \\d{4})?|${MONTH} \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?))`;
 const LEAVES = /\b(?:ship(?:s|ped|ping|ment|_?date)?|sent|sending|send|leav\w+|left|depart\w*|dispatch\w*|mail(?:ed|ing)?|post(?:ed|ing)?|pick(?:ed)? ?up|hand(?:ed)? over|drop(?:ped)? off|order(?:ed)?|sail\w*|collected|tendered)\b/i;
 const WANTED = /\b(?:by|before|deadline(?: is| of)?|arriv\w+ (?:on|by|before)|arrives?|arriving|deliver\w* (?:on|by|before)|in time for|until|due(?: on)?|there (?:on|by)|need\w* it(?: on)?)\s+(?:the )?$/i;
+const NEED = /\b(?:need\w*|want\w*|must|have to have|due|deadline|arriv\w*|get(?:s)? there|be (?:there|here)|event|party|birthday|wedding|meeting)\b/i;
+// How far back in the same sentence a word stands, or -1.
+const back = (lead, pattern) => { const all = [...lead.matchAll(new RegExp(pattern.source, "gi"))]; return all.length ? all.at(-1).index : -1; };
 // The day it ships, and the day it is wanted by.
+const wants = (before) => {
+  if (WANTED.test(before.slice(-26))) return true;
+  const lead = before.split(/[.!?]\s/).at(-1);
+  return back(lead, NEED) > back(lead, LEAVES);
+};
 export function days(text, today) {
-  const dates = [...text.matchAll(new RegExp(`\\b${DATE}`, "gi"))].map((match) => ({ said: match[0], wanted: WANTED.test(text.slice(Math.max(0, match.index - 26), match.index)) }));
+  const dates = [...text.matchAll(new RegExp(`\\b${DATE}`, "gi"))].map((match) => ({ said: match[0], wanted: wants(text.slice(0, match.index)) }));
   const wanted = dates.find((one) => one.wanted);
   const shipped = LEAVES.test(text) ? dates.find((one) => !one.wanted) : null;
   const start = shipped ? dayIn(shipped.said, today, /\bnext\b/i.test(shipped.said) || /\b(?:will|going to|if|when|plan\w*)\b/i.test(text)) : null;

@@ -128,6 +128,10 @@ export function serviceability(asked) {
   // "Someone says UPS doesn't serve Guam. Is that right?" asks about the claim.
   const denied = /\b(?:doesn'?t|does not|don'?t|do not|can'?t|cannot|won'?t|no longer|never|isn'?t|not)\s+(?:\w+ ){0,3}?(?:serv\w*|deliver\w*|ship\w*|cover\w*|reach\w*|go to|available)\b/i.test(said) && /\b(?:is (?:that|this|it) (?:right|true|correct|so|accurate)|true\?|right\?|correct\?|verify|confirm|claims?|says?|told)\b/i.test(said);
   if (/\b(?:remote|extended|rural)\b[^?]*\?/i.test(said) && result.serviceable && place) return { ...result, answer: `${result.answer} ${place.remote || /^(?:AK|HI)$/.test(place.state ?? "") ? "Yes, carriers treat it as a remote area, so expect extra days and often a surcharge." : "I have no sign that it is a remote area, though a carrier's surcharge list decides that by postal code."}` };
+  // A named service that the carrier runs, but not to this place.
+  const network = NETWORKS.filter(({ said: pattern }) => pattern.test(said));
+  const service = network.length === 1 && result.services?.length ? [...network[0].inside, "Ground"].filter((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(said)).sort((a, b) => b.length - a.length)[0] : null;
+  if (service && network[0].inside.includes(service) && !result.services.some((name) => name.includes(service)) && /^Yes\. /.test(result.answer)) return { ...result, serviceable: false, answer: `Not with ${service}. ${result.answer.replace(/^Yes\. /, "")}` };
   if (denied && /^(?:Yes|No)\. /.test(result.answer)) return { ...result, answer: result.answer.replace(/^(?:Yes|No)\. /, result.serviceable ? "No, that isn't right. " : "Yes, that's right. ") };
   return result;
 }
