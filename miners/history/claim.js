@@ -35,17 +35,18 @@ function readRule(input) {
   take(`(?:wet|dry|rain|no-rain|threshold|cut-?off)[^.;,\\d]{0,40}?\\b(?:at|threshold(?: of)?|cut-?off(?: of)?|from|>=|≥)\\s*${NUMBER} ?${LENGTH}`, ([, value, unit]) => { rule.wetAt ??= Number(value) * MM[unit]; });
   take(`${NUMBER} ?${LENGTH} (?:threshold|cut-?off)`, ([, value, unit]) => { rule.wetAt ??= Number(value) * MM[unit]; });
   take(`${margin}\\s*${NUMBER} ?${LENGTH}`, ([, value, unit]) => { rule.rain ??= Math.abs(Number(value)) * MM[unit]; });
+  const speed = "(km/h|kmh|kph|mph|m/s|kts?|knots)";
+  const close = "(?:±|\\+/-|\\+-|plus or minus|within|(?:tolerance|margin)(?: of| is|:)?)";
+  take(`(gusts?)[^.;,\\d]{0,30}?${close}\\s*${NUMBER} ?${speed}`, ([, , value, unit]) => { rule.gust ??= Math.abs(Number(value)) * KMH[unit]; });
+  take(`${close}\\s*${NUMBER} ?${speed}`, ([, value, unit]) => { rule.wind ??= Math.abs(Number(value)) * KMH[unit]; });
   rule.none = /\b(?:don'?t|do not|never|without|no need to|avoid)\b[^.;]{0,40}\b(?:tolerance|threshold|pass|verdict|rule)/.test(input);
   return { rule, text };
 }
 
-// The forecast a question states, so that it can be held against the record.
-export function readClaim(question) {
-  if (!SPEAKS_OF_ONE.test(question)) return null;
-  const plain = question.replace(/[−–—]/g, "-").replace(/(?<!or )\bminus (?=\d)/gi, "-")
-    .replace(/\b(?:t_?max|temp(?:erature)?(?:_2m)?_max(?:_c)?)\b\s*[=:]?/gi, " high ").replace(/\b(?:t_?min|temp(?:erature)?(?:_2m)?_min(?:_c)?)\b\s*[=:]?/gi, " low ").replace(/\bprecipitation_(?:sum|mm)\b\s*[=:]?/gi, " rain ").replace(/\b[A-Z]{2}[A-Z0-9]\d{8}\b/g, " ").replace(/-?\d{1,3}\.\d+ ?°? ?[NSns]?\s*,\s*-?\d{1,3}\.\d+ ?°? ?[EWew]?/g, " ");
-  const { rest } = findDates(plain, () => 2000);
-  const { rule, text } = readRule(rest.toLowerCase().replace(/\s+/g, " ").replace(/\b(\d+) ?(?:h|hr|hrs|hours?|days?|weeks?|am|pm|%|percent)\b|\d+(?:\.\d+)? ?%/g, " "));
+const OBSERVED = /\b(?:for reference|observed|actual(?:ly)?|recorded|measured|observations?(?: were| was|:))(?=[^;?]*\d)(?:(?!\.(?:\s|$)|[;?]).)*/g;
+
+// Each figure in a piece of text, by what it measures.
+function figures(text, fahrenheit) {
   const claim = {};
   let left = text;
   const take = (pattern, read) => { left = left.replace(new RegExp(pattern, "g"), (...parts) => (read(parts, left.slice(0, parts.at(-2)), left.slice(parts.at(-2) + parts[0].length)) === false ? parts[0] : " ".repeat(parts[0].length))); };
@@ -75,7 +76,6 @@ export function readClaim(question) {
     claim.low = Math.min(...two);
     left = left.replace(pair[0], " ");
   }
-  const fahrenheit = /°f\b|\bfahrenheit\b|\d ?f\b/.test(rest.toLowerCase()) && !/°c\b|\bcelsius\b|\d ?c\b/.test(rest.toLowerCase());
   const scale = (unit) => unit ?? (fahrenheit ? "f" : "c");
   const loose = [];
   take(`${NUMBER} ?(?:${SCALE})`, ([, value, unit], before, after) => {
@@ -94,5 +94,22 @@ export function readClaim(question) {
     else if (new RegExp(`\\b${said}(?: of| that)? (?:some |heavy |light |moderate |scattered )?(?:${RAIN}|(?:thunder)?storms?)\\b(?! (?:total|amount|fell|sum))`).test(left)) claim.wet = true;
     else if ((claim.high ?? claim.low) !== undefined && new RegExp(`(?:\\band|\\bwith|,) (?:some |heavy |light |moderate |scattered )?(?:${RAIN}|(?:thunder)?storms?)\\b(?! (?:total|amount|fell|sum|did|was|were))\\s*(?:[.,;?]|on\\b|for\\b|in\\b|$)`).test(left)) claim.wet = true;
   }
-  return Object.keys(claim).length > 0 ? { ...claim, rule } : null;
+  return claim;
+}
+
+// The forecast a question states, so that it can be held against the record.
+export function readClaim(question) {
+  if (!SPEAKS_OF_ONE.test(question)) return null;
+  const plain = question.replace(/[−–—]/g, "-").replace(/(?<!or )\bminus (?=\d)/gi, "-")
+    .replace(/\b(?:t_?max|temp(?:erature)?(?:_2m)?_max(?:_c)?)\b\s*[=:]?/gi, " high ").replace(/\b(?:t_?min|temp(?:erature)?(?:_2m)?_min(?:_c)?)\b\s*[=:]?/gi, " low ").replace(/\bprecipitation_(?:sum|mm)\b\s*[=:]?/gi, " rain ").replace(/\b[A-Z]{2}[A-Z0-9]\d{8}\b/g, " ").replace(/-?\d{1,3}\.\d+ ?°? ?[NSns]?\s*,\s*-?\d{1,3}\.\d+ ?°? ?[EWew]?/g, " ");
+  const { rest } = findDates(plain, () => 2000);
+  const { rule, text: ruled } = readRule(rest.toLowerCase().replace(/\s+/g, " ").replace(/\b(\d+) ?(?:h|hr|hrs|hours?|days?|weeks?|am|pm|%|percent)\b|\d+(?:\.\d+)? ?%/g, " "));
+  const fahrenheit = /°f\b|\bfahrenheit\b|\d ?f\b/.test(rest.toLowerCase()) && !/°c\b|\bcelsius\b|\d ?c\b/.test(rest.toLowerCase());
+  // The day's figures, when the question gives them: "Observed: 31.2 °C and 0 mm".
+  let given = "";
+  const text = ruled.replace(OBSERVED, (piece) => { if (/forecast|predict|expect/.test(piece)) return piece; given += `${piece} , `; return " , "; });
+  const claim = figures(text, fahrenheit);
+  if (Object.keys(claim).length === 0) return null;
+  const { limit, wet, ...measured } = given ? figures(given, fahrenheit) : {};
+  return { ...claim, rule, ...(Object.keys(measured).length > 0 ? { given: measured } : {}) };
 }
