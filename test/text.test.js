@@ -118,7 +118,7 @@ test("facts: a line of the article settles a claim, or nothing is said", () => {
 
 test("grammar: corrects plain faults without the model, and leaves right text alone", () => {
   const right = (text) => fixGrammar(text)?.corrected ?? text;
-  const pairs = { "He dont know the answer.": "He doesn't know the answer.", "Their waiting at the bus stop.": "They're waiting at the bus stop.", "We should of left sooner.": "We should have left sooner.", "This bag is cheaper then mine.": "This bag is cheaper than mine.", "Your late again": "You're late again.", "She didn't saw the sign.": "She didn't see the sign.", "One of the lights are broken.": "One of the lights is broken." };
+  const pairs = { "He dont know the answer.": "He doesn't know the answer.", "Their waiting at the bus stop.": "They're waiting at the bus stop.", "We should of left sooner.": "We should have left sooner.", "This bag is cheaper then mine.": "This bag is cheaper than mine.", "Your late again": "You're late again.", "She didn't saw the sign.": "She didn't see the sign.", "One of the lights are broken.": "One of the lights is broken.", "I would of went with them.": "I would have gone with them.", "Me and her was at the park.": "She and I were at the park.", "The box of nails are empty.": "The box of nails is empty.", "The plan is ready now, it needs one more vote.": "The plan is ready now; it needs one more vote." };
   for (const [wrong, good] of Object.entries(pairs)) assert.equal(right(wrong), good);
-  for (const text of ["The boys were tired, but the girl was not.", "It's late, so we should go.", "To many voters, the plan made sense.", "If he were taller, he would play."]) assert.equal(fixGrammar(text), null, text);
+  for (const text of ["The boys were tired, but the girl was not.", "It's late, so we should go.", "To many voters, the plan made sense.", "If he were taller, he would play."]) assert.deepEqual(fixGrammar(text).changes, [], text);
 });

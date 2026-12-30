@@ -16,7 +16,8 @@ export async function proofread({ text, question = "" }, ai) {
     if (!fixed || !Array.isArray(changes)) return null;
     return { corrected: fixed, original: tidy(original, 6000), language: tidy(language, 40) || null, changes: changes.filter((one) => one && typeof one === "object" && one.from !== one.to).map(({ from, to, why }) => ({ from: tidy(from, 200), to: tidy(to, 200), why: tidy(why, 100) })).slice(0, 40) };
   }, { model: MODEL_SMALL, maxTokens: 3000, effort: "medium" }).catch((error) => {
-    const found = byRules(text);
+    // A question about grammar needs more than checks.
+    const found = /^\W*(?:when|why|how|what|which|who|should|explain)\b[^:"“]*\?\s*$/i.test(text) ? null : byRules(text);
     if (!found) throw error;
     return { ...found, by: "rules" };
   });
@@ -26,6 +27,6 @@ export async function proofread({ text, question = "" }, ai) {
   const list = same ? [] : said.changes.map(({ from, to, why }) => `"${from}" to "${to}"${why ? ` (${why})` : ""}`);
   return {
     has_errors: !same, error_count: list.length, corrected_text: said.corrected, corrections: list, language: said.language, judged_by: said.by ?? SMALL_NAME,
-    answer: same ? `${lead}No errors found. The text is correct as written: ${said.corrected}` : `${lead}Corrected: ${said.corrected} ${list.length === 1 ? "1 correction" : `${list.length} corrections`}: ${list.join("; ")}.`,
+    answer: same ? `${lead}${said.by ? "No errors found by the standard spelling and grammar checks. The text can stand as written" : "No errors found. The text is correct as written"}: ${said.corrected}` : `${lead}Corrected: ${said.corrected} ${list.length === 1 ? "1 correction" : `${list.length} corrections`}: ${list.join("; ")}.`,
   };
 }
