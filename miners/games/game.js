@@ -169,6 +169,9 @@ export async function gameResult({ game = "", question = "" }, env, now = new Da
     const asked = { teams, text, day, month, year, today };
     const past = teams ? await pastGame(asked, env?.PAST).catch(() => null) : day ? await pastDay(asked, env?.PAST).catch(() => null) : null;
     if (!past) return null;
+    // One game can stand in two records.
+    const card = (one) => one.names.map((name, at) => `${name} ${one.score[at]}`).sort().join();
+    if (day) past.others = past.others.filter((one) => card(one) !== card(past));
     const many = !day && past.count > 1 ? ` That is the latest of ${past.count} meetings ${month ? "that month" : year ? `in ${year}` : "I have on record"}. Before it: ${past.others.reverse().map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]} on ${longDay(one.date)}`).join("; ")}.` : day && past.date !== day ? ` The records give that date, not ${longDay(day)}.` : day && past.others.length ? ` They also met earlier that day: ${past.others.map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]}`).join("; ")}.` : past.eve ? ` The day before, the score was ${past.eve.names[0]} ${past.eve.score[0]}, ${past.eve.names[1]} ${past.eve.score[1]}.` : "";
     return { ...told(past, { teams: teams ?? past.names, question, note: `${past.note}${many}` }), sources: past.sources };
   };
