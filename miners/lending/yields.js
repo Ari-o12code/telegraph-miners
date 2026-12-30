@@ -3,7 +3,7 @@ import { CHAINS, parseChain } from "../chain/chains.js";
 import { readSymbol, sameSymbol } from "../chain/reads.js";
 import { LATEST, read, readBlock } from "../chain/rpc.js";
 import { findOther, otherYield } from "./others.js";
-import { findYield, latest, title, waits } from "../../lib/llama.js";
+import { findYield, latest, nearestYield, ticker, title, waits } from "../../lib/llama.js";
 import { AAVE, COMPOUND, COMPOUND_BASE, MORE, SAVINGS } from "./markets.js";
 
 const YEAR = 31_536_000;
@@ -85,9 +85,17 @@ async function listedYield(listed, asked, pauses) {
 
 // DefiLlama lists most projects. For the few I can read myself, their contracts are the second source.
 // When neither answers, wait longer for DefiLlama.
-export async function supplyYield(params) {
+export async function supplyYield(asked) {
+  const params = { ...asked, symbol: ticker(asked.symbol.trim()) };
   const listed = findYield(params);
-  if (!listed) return contractYield(params);
+  if (!listed) {
+    return contractYield(params).catch(async (error) => {
+      const near = error.status === 422 ? nearestYield(params) : null;
+      if (!near) throw error;
+      const found = await listedYield(near, { symbol: near.symbol }).catch(() => { throw error; });
+      return { ...found, answer: `I find no ${params.symbol} yield for ${TITLES[near.project] ?? title(near.project)} on ${asked.chain.trim()}. The closest is on ${near.chain}. ${found.answer}` };
+    });
+  }
   try {
     return await listedYield(listed, params);
   } catch (error) {

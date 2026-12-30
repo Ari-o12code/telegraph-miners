@@ -4,7 +4,7 @@ import { keccak256 } from "../miners/chain/keccak.js";
 import { patience } from "../miners/chain/rpc.js";
 import service from "../miners/lending/index.js";
 import { parseProject, supplyYield, yearly } from "../miners/lending/yields.js";
-import { findPair, findYield, waits } from "../lib/llama.js";
+import { findPair, findYield, nearestYield, ticker, waits } from "../lib/llama.js";
 import { get, json, mockFetch, openLimits } from "./helpers.js";
 
 patience.pauses = [1, 1];
@@ -54,6 +54,14 @@ test("refuses a wrong token, a missing market and an absurd rate", async () => {
   await assert.rejects(ask("aave", "USDC", "Ethereum"), { status: 503 });
   for (const [project, symbol, chain] of [["uniswap", "USDC", "Ethereum"], ["spark", "USDC", "Base"], ["compound", "DAI", "Ethereum"], ["sky", "USDS", "Base"], ["aave", "NOPE", "Ethereum"], ["aave", "USDC", "Fantom"]]) await assert.rejects(ask(project, symbol, chain), { status: 422 }, project);
   assert.throws(() => parseProject("__proto__"), { status: 422 });
+});
+
+test("reads full coin names, and staking tokens by their coin", () => {
+  assert.deepEqual(["USD Coin", "Tether (USDT)", "Wrapped Bitcoin", "$ETH", "PEPE"].map(ticker), ["USDC", "USDT", "WBTC", "$ETH", "PEPE"]);
+  const found = (project, name, chain) => findYield({ project, symbol: ticker(name), chain })?.symbol;
+  assert.deepEqual([found("Marinade", "Solana", "Solana"), found("Ankr", "Ether", "Ethereum"), found("Stader", "Polygon", "Polygon"), found("Aave", "USD", "Ethereum")], ["MSOL", "ANKRETH", "MATICX", undefined]);
+  assert.equal(nearestYield({ project: "aave", symbol: "USDC" }).chain, "Ethereum");
+  assert.equal(nearestYield({ project: "aave", symbol: "NOPE" }), null);
 });
 
 const chart = (point, at = Date.now()) => json({ status: "success", data: [{ timestamp: "2024-01-01T00:00:00.000Z", apy: 99, apyBase: 99 }, { timestamp: new Date(at).toISOString(), ...point }] });
