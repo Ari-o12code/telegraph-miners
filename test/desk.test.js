@@ -6,6 +6,7 @@ import { byRules as match, reconcile } from "../miners/ledger/reconcile.js";
 import { sameVendor } from "../miners/orders/awards.js";
 import { verifyOrder } from "../miners/orders/verify.js";
 import { delayRisk } from "../miners/shipments/delay.js";
+import { byRules as orderRules } from "../miners/orders/rules.js";
 import { byRules as ticketRules, resolveTicket } from "../miners/tickets/resolve.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -122,4 +123,12 @@ test("works out rates, credit notes and JSON records by rules", () => {
   assert.equal(match("INV-8 $610.00, credit note CN-2 for INV-8 $10.00", "INV-8 payment $600.00").reconciled, true);
   assert.equal(match("INV-9 NGN 80,000.00", "Transfer received NGN 79,950.00 (bank charge NGN 50 deducted)").discrepancy, 50);
   assert.equal(match('{"lines":[{"qty":2,"price":10.25},{"qty":1,"price":4.5}],"tax":1}', '[{"debit":26}]').reconciled, true);
+});
+
+test("orders: does the sums for tax, limits, expiry and part deliveries", () => {
+  assert.equal(orderRules("Subtotal $2,000, VAT 7.5%, total $2,150. Approved.", "Kano Print").verified, true);
+  assert.match(orderRules("Subtotal $2,000, VAT 7.5%, total $2,250. Approved.", "Kano Print").why, /comes to \$2,150/);
+  assert.equal(orderRules("PO valid until 31 October 2026, invoice dated 3 November 2026 for $700, order amount $700.", "Sato").status, "expired");
+  assert.equal(orderRules("The order total is $14,300, and the approver's limit is $10,000.", "Kite").status, "pending approval");
+  assert.equal(orderRules("Order 12 pumps at $400. 8 pumps delivered on March 3 and 4 delivered on March 9.", "Hydra").status, "received");
 });
