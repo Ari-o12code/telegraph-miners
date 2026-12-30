@@ -1,0 +1,80 @@
+version: "1"
+kind: miner
+slug: plain-delivery-window
+protocol: generic
+name: Plain Delivery Window
+description: >-
+  How many business days a parcel or freight shipment takes on a given carrier, service and route, with the likely delivery date. Covers UPS, FedEx, USPS, DHL, Royal Mail and other carriers, plus ocean, air and truck freight, and checks a promised delivery time.
+base_url: https://miner-arrivals.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/window
+    external_path: /v1/window
+    method: GET
+    description: The delivery window for one carrier service on one route, in business days.
+    intents: [DELIVERY_WINDOW_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: route
+            type: string
+            intents: ["*"]
+            description: The origin and destination, with the ship date or the promised delivery time if there is one.
+        optional:
+          - name: carrier
+            type: string
+            intents: ["*"]
+            description: The carrier and service level, such as FedEx Ground or USPS Priority Mail.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [DELIVERY_WINDOW_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [route]
+  properties:
+    route:
+      type: string
+      description: The origin and destination, with the ship date or the promised delivery time if there is one.
+    carrier:
+      type: string
+      description: The carrier and service level, such as FedEx Ground or USPS Priority Mail.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    carrier: { type: [string, "null"] }
+    transit_days_max: { type: [number, "null"] }
+    transit_days_min: { type: [number, "null"] }
+    route: { type: [string, "null"] }
+    is_estimate: { type: [boolean, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  DELIVERY_WINDOW_VERIFY_GENERAL:
+    endpoint: /v1/window
+    input:
+      route: { from: route }
+      carrier: { from: carrier }
+      question: { from: question }
+    output:
+      carrier: { path: carrier }
+      transit_days_max: { path: transit_days_max }
+      transit_days_min: { path: transit_days_min }
+      route: { path: route }
+      is_estimate: { path: is_estimate }

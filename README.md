@@ -61,6 +61,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `state` | `/v1/state?reference=&chains=` | Whether a contract, wallet or token is in the same state on several chains | public blockchain nodes |
 | `wash` | `/v1/wash?subject=` | Signs of wash trading in a token's market or in trades described in words | GeckoTerminal |
 | `shipments` | `/v1/delay?shipment=` | How likely a shipment is to arrive late, and why | A language model, with rules behind it |
+| `arrivals` | `/v1/window?carrier=&route=` | How long a parcel or freight shipment takes, and whether it kept its date | carriers' published service times, GeoNames (CC BY 4.0) for distances |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
