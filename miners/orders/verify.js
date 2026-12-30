@@ -1,6 +1,7 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
 import { findMoney, sayMoney } from "../../lib/money.js";
+import { orderAdvice } from "./advice.js";
 import { findAward, sameVendor } from "./awards.js";
 import { byRules } from "./rules.js";
 
@@ -55,10 +56,11 @@ export async function verifyOrder({ po_number: given = "", vendor = "", question
     const why = tidy(reason, 600);
     if (typeof verified !== "boolean" || !why || typeof status !== "string") return null;
     return { po_number: number ?? (tidy(named, 60) || null), verified, status: tidy(status, 40).toLowerCase(), amount: amount === null || !Number.isFinite(Number(amount)) ? null : Number(amount), currency: /^[A-Z]{3,4}$/.test(currency ?? "") ? currency : null, vendor: tidy(seller, 120) || vendor || null, problems: phrases(problems, 5), why, by: SMALL_NAME };
-  }, { model: MODEL_SMALL }).catch((error) => {
+  }, { model: MODEL_SMALL }).catch(() => {
     const found = byRules(details, vendor);
-    if (!found) throw error;
-    return { po_number: number ?? null, vendor: vendor || null, ...found, by: "rules" };
+    if (found) return { po_number: number ?? null, vendor: vendor || null, ...found, by: "rules" };
+    if (/^\W*(?:how|why|what|which|when|should|explain)\b/i.test(details) || !/\d/.test(details)) return { general: orderAdvice(details), by: "rules" };
+    return { po_number: number ?? null, vendor: vendor || null, verified: false, status: "not confirmed", amount: findMoney(details)[0]?.[0] ?? null, currency: findMoney(details)[0]?.[1] ?? null, problems: ["the details given don't settle it"], why: `The request doesn't show enough to pass it: I need the approved amount, what was received and what was invoiced. ${orderAdvice(details)}`, by: "rules" };
   });
   if (said.general) return explained(said);
   const { why, reply, by, ...rest } = said;

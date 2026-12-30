@@ -1,5 +1,7 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
+import { advice } from "./advice.js";
+import { reconcileThree, reconcileWorked, wayRound } from "./worked.js";
 import { addUp, figuresIn, findMoney, sayMoney, toCents } from "../../lib/money.js";
 
 const RULES = `You reconcile an invoice, or a set of invoices, with ledger, bank or payment records, as a careful accountant would.
@@ -165,9 +167,24 @@ export function byRules(invoice, ledger) {
   return report({ invoice: first, ledger: second, currency: billed.currency ?? posted.currency, issues: other ? ["different currencies"] : [], explanation, blocking: other, judgedBy: "rules" });
 }
 
-export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
+// The gap carries a sign when the question says which side to take from which.
+function signed(found, text) {
+  const way = wayRound(text);
+  return way && Number.isFinite(found?.difference) ? { ...found, discrepancy: way === "ledger" ? found.difference : -found.difference } : found;
+}
+
+export async function reconcile(given, ai) {
+  return signed(await compare(given, ai), Object.values(given).join(" "));
+}
+
+const REASONS = /^\W*(?:how|why|what (?:is|are|does|do|usually|should|kind)|which|when|should|explain)\b/i;
+const ORDERS = /\b(?:purchase order|p\.?o\.?|order(?:ed)?|goods receipt|received|receipt|grn|delivered)\b/i;
+
+async function compare({ invoice, ledger = "", question = "" }, ai) {
   const whole = `${invoice}\n${ledger}\n${question}`;
   if (!/\d/.test(whole) && !/\b(?:how|why|what|which|when|should|explain)\b/i.test(whole)) throw badInput("Send the invoice and the ledger or payment records, with their amounts.");
+  const counted = REASONS.test(question) ? null : reconcileWorked(invoice, ledger, question, report);
+  if (counted) return counted;
   const parts = [`Invoice: ${invoice}`, ledger && `Ledger: ${ledger}`, question && question !== invoice && `The whole request: ${question}`].filter(Boolean);
   const known = figuresIn(whole);
   const read = (said) => {
@@ -188,6 +205,14 @@ export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;
     const plain = (found?.reconciled && !/\b(?:debit|credit)\b/i.test(whole)) || found?.issues.length || ledger ? found : told(whole.replace(/\n+/g, " ").trim()) ?? found;
     if (plain) return plain;
-    throw error;
+    const text = question.includes(invoice) ? `${question} ${ledger}` : whole;
+    const three = ORDERS.test(text) ? reconcileThree(text, findMoney(text)[0]?.[1] ?? text.match(/\b(USD|EUR|GBP|NGN|CHF|CAD|AUD|INR|KES|GHS|ZAR|SGD)\b/)?.[1], report) : null;
+    if (three) return three;
+    // No model and no clear pair of figures: say what was read, and how to settle it.
+    const [billed, posted] = [findMoney(invoice), findMoney(ledger)];
+    const known = advice(whole);
+    if (!billed.length && !posted.length) { if (known) return { judged_by: "rules", answer: known }; throw error; }
+    const seen = [billed.length && `on the invoice side ${billed.slice(0, 6).map((one) => sayMoney(...one)).join(", ")}`, posted.length && `on the ledger side ${posted.slice(0, 6).map((one) => sayMoney(...one)).join(", ")}`].filter(Boolean).join(", and ");
+    return { reconciled: null, discrepancy: null, issues: [], judged_by: "rules", answer: `I can't settle this from what was sent. I read ${seen}, with no matching figure on the other side. Send the posted or paid amount for the same invoice.${known ? ` ${known}` : ""}` };
   }
 }

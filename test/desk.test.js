@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { afterEach, mock, test } from "node:test";
 import { addUp, findMoney, sayMoney } from "../lib/money.js";
+import { checkDocument } from "../miners/documents/check.js";
 import { evaluate, ratingOf } from "../miners/grade/evaluate.js";
 import { byRules as match, pairs, reconcile, told } from "../miners/ledger/reconcile.js";
 import { sameVendor } from "../miners/orders/awards.js";
@@ -155,4 +157,38 @@ test("tickets and shipments: more kinds are told apart without the model", async
   assert.equal(await risk("ETA 3 May 2026, still at sea on 9 May 2026"), "critical");
   assert.equal(await risk("Parcel in transit, customs cleared, no exceptions"), "low");
   assert.equal(await risk("Held at Santos customs because the packing list is missing"), "high");
+});
+
+test("ledger: works out quantities, tax and retention without a model, and signs the gap as asked", async () => {
+  const ask = (given) => reconcile(given, out);
+  const taxed = await ask({ invoice: "INV-88 (Office chairs: qty 14 x $89.50, tax 7.25%)", ledger: "$1343.84", question: "Work out subtotal, tax, total and the gap (ledger minus invoice)." });
+  assert.deepEqual([taxed.reconciled, taxed.discrepancy, taxed.invoice_total], [true, 0, 1343.84]);
+  assert.equal((await ask({ invoice: "qty 6 x €410.00, tax 19%", ledger: "€2,460.00", question: "Gap, ledger minus invoice?" })).discrepancy, -467.4);
+  const contract = "Contract C-12 is GBP 48,000.00 gross with 5% contractual retention (GBP 2,400.00).";
+  assert.equal((await ask({ invoice: contract, ledger: "Paid 45,600.00 GBP. Retention payable GBP 2,400.00." })).reconciled, true);
+  assert.match((await ask({ invoice: contract, ledger: "AP payment GBP 45,600.00" })).answer, /retention payable until it is released/);
+  const three = await ask({ invoice: "Invoice: 40 units at $12.00. Purchase order: 40 units at $12.00. Goods receipt: 36 units." });
+  assert.deepEqual([three.reconciled, three.discrepancy, three.issues], [false, 48, ["40 billed against 36 received"]]);
+  assert.match((await ask({ invoice: "What is three-way matching?" })).answer, /purchase order and the goods receipt/);
+  assert.equal((await ask({ invoice: "INV-5 total $300.00", ledger: "nothing yet" })).reconciled, null);
+});
+
+test("documents: compares fingerprints in code, and never leaves a thin question without an answer", async () => {
+  const print = (text, kind = "sha256") => createHash(kind).update(text).digest("hex");
+  const ask = (document, question) => checkDocument({ document, question }, out);
+  const other = print("b").replace(/^./, (first) => (first === "0" ? "1" : "0"));
+  const list = await ask(`Expected: ${print("a")} setup.exe; ${print("b")} notes.md. Computed: ${print("a")} setup.exe; ${other} notes.md;`, "Which files pass?");
+  assert.equal(list.verdict, "forged");
+  assert.match(list.answer, /^setup\.exe verifies, and notes\.md does not\./);
+  assert.equal((await ask(`Published SHA-1: ${print("p", "sha1")}. Our copy: ${print("p", "sha1")}.`)).authentic, true);
+  assert.equal((await ask(`Published MD5 ${print("p", "md5")}, ours ${print("q", "md5")}`)).authentic, false);
+  assert.equal((await ask(`SHA-256 ${print("x", "sha1")} is on the notice`)).verdict, "suspicious");
+  const thin = await ask("passport scan", "Genuine?");
+  assert.deepEqual([thin.verdict, thin.authentic], ["inconclusive", null]);
+  assert.match((await ask("Which security features tell a real banknote from a copy?")).answer, /watermark/);
+});
+
+test("orders: answers without a model even when the details don't settle it", async () => {
+  assert.match((await verifyOrder({ po_number: "What does a blanket purchase order cover?" }, out)).answer, /limit and an end date/);
+  assert.equal((await verifyOrder({ po_number: "PO-9", question: "PO-9 is for 30 lamps from Oru Light. Can it be paid?" }, out)).verified, false);
 });
