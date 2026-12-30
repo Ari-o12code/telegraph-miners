@@ -28,6 +28,10 @@ export function readArea(area, text) {
     if (/\bindia\b|\bpin(?:code)?\b|\b[1-8]\d{5}\b/i.test(source)) { const pin = source.match(/\b([1-8]\d{5})\b/); if (pin && (/\bindia\b|\bpin(?:code)?\b/i.test(all) || /\bblue ?dart|\bdelhivery|\bdtdc|\bekart|\bindia post|\bxpressbees|\becom express/i.test(all))) return { ...extra, country: "IN", remote: /^(?:19|79|74[4])/.test(pin[1]), label: `PIN ${pin[1]}, in India` }; }
     const zip = source.match(/(?<![\d-])(\d{5})(?:-\d{4})?(?!\d)/);
     const other = findCountry(plain(source.replace(/\d+/g, " "))) ?? null;
+    // "10115 Berlin" and "75011 Paris": the town after the digits says which country's code it is.
+    const town = zip && source.slice(zip.index + zip[0].length).match(/^\s*,?\s*(\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?)/u)?.[1];
+    const end = town && !/^(?:USA?|United)$/.test(town) ? endOf(town) : null;
+    if (end?.country && end.country !== "US") return { ...extra, country: end.country, state: null, lat: end.lat, label: `${zip[1]} ${end.name}` };
     if (zip && !/\b(?:germany|france|spain|italy|mexico|turkey|thailand|malaysia|indonesia|finland|sweden|poland|ukraine|kenya|saudi|korea|egypt)\b/i.test(source) && !(other && other !== "US")) {
       const state = stateOfZip(zip[1]);
       if (!state) return { ...extra, country: "US", invalid: true, label: `ZIP ${zip[1]}` };
@@ -39,7 +43,7 @@ export function readArea(area, text) {
   }
   const tries = [area, area.split(",").slice(-2).join(","), area.split(",").at(-1), text.match(/\b(?:to|in|at|serve[sd]?|cover[sed]*|reach\w*|near|around|for|within|into)\s+(?:the |a |my )?((?:\p{Lu}[\p{L}'.-]*,? ?){1,4})/u)?.[1], text.match(/\b(?:to|in|serve[sd]?|cover[sed]*|reach\w*)\s+(?:the )?([a-z ]{3,30}?)(?=[?.,]|$| for | with | by )/i)?.[1]].filter(Boolean);
   if (/\b(?:scottish )?highlands\b/i.test(all) && /\bscot|\buk\b|\bbrit/i.test(all)) return { ...extra, country: "GB", remote: true, label: "the Scottish Highlands" };
-  for (const one of tries.map((part) => part.replace(/\bp\.?\s?o\.?\s?box\w*\s*\d*|\b(?:rural|remote|parts? of|outer|downtown|central)\b|\b\d{4,6}\b/gi, " ").trim()).filter((part) => part.length > 1 && !/^p\.?o\.?$/i.test(part))) {
+  for (const one of tries.map((part) => part.replace(/\bp\.?\s?o\.?\s?box\w*\s*\d*|\b(?:rural|remote|parts? of|outer|downtown|central)\b|\b\d{4,6}\b|\b[A-Z]\d{2}(?: [A-Z\d]{4})?\b/gi, " ").trim()).filter((part) => part.length > 1 && !/^p\.?o\.?$/i.test(part))) {
     const end = endOf(one);
     if (end?.country) return { ...extra, country: end.country, state: end.state ?? null, lat: end.lat, label: end.name };
   }

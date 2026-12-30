@@ -2,6 +2,7 @@ import { DAYS, addDays } from "../../lib/dates.js";
 import { badInput, unavailable } from "../../lib/errors.js";
 import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 import { findCountry } from "../../lib/countries.js";
+import { readPeriod } from "../../lib/period.js";
 import { placeIn } from "../forecast/where.js";
 import { readWindow } from "../forecast/window.js";
 import { atHours, focused, hoursIn } from "./detail.js";
@@ -44,7 +45,7 @@ async function at(place, asked, now) {
   const { rows, offsetMs } = await read(place, `past_days=2&forecast_days=${REACH}`);
   const here = now + offsetMs;
   const today = iso(here);
-  const timed = TIMED.test(text) || (named.hours.length > 0 && /\btoday\b/i.test(text));
+  const timed = TIMED.test(text) || /\b(?:january|february|march|april|june|july|august|september|october|november|december)\b|\b(?:in|of|during) may\b|\b20\d\d\b/i.test(text) || (named.hours.length > 0 && /\btoday\b/i.test(text));
   if (!timed) {
     const row = rows.filter((one) => one.at <= here && Number.isFinite(one.us_aqi)).at(-1);
     if (!row) throw unavailable("Open-Meteo has no air figures for that place yet. Try again shortly.");
@@ -53,6 +54,14 @@ async function at(place, asked, now) {
   const window = readWindow(text.replace(/\blast night\b/gi, "yesterday night").replace(/\blast (sun|mon|tues|wednes|thurs|fri|satur)day\b/gi, (_, name) => { const day = DAYS.findIndex((one) => one.startsWith(name.toLowerCase())); return addDays(today, -((new Date(here).getUTCDay() - day + 6) % 7) - 1); }), 0, here, { past: true, offsetMs });
   const back = text.match(/\b(?:last|past|previous)\s+(\d+|two|three|seven|few)?\s*(day|week|month)s?\b/i);
   if (back) { const days = back[2][0] === "w" ? 7 * (Number(back[1]) || 1) : back[2][0] === "m" ? 30 : Number(back[1]) || { two: 2, three: 3, seven: 7, few: 3 }[back[1]?.toLowerCase()] || 1; Object.assign(window, { from: Date.parse(`${addDays(today, -days)}T00:00:00Z`), to: here, label: `the past ${days === 1 ? "day" : `${days} days`}` }); }
+  // "The first week of November 2026", "in March 2025", "summer months" and other whole stretches.
+  const months = !back && /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,? (?:of )?\d{4})?\b|\bq[1-4]\b|\b(?:19|20)\d\d\b/i.test(text) && !/\b\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}\b(?!\d)|\d{4}-\d\d-\d\d/i.test(text) ? readPeriod(text, today) : null;
+  if (months) {
+    const which = text.match(/\b(first|second|third|fourth|last) week\b/i)?.[1].toLowerCase();
+    const first = which ? (which === "last" ? addDays(months[1], -6) : addDays(months[0], 7 * ["first", "second", "third", "fourth"].indexOf(which))) : months[0];
+    const last = which ? (addDays(first, 6) < months[1] ? addDays(first, 6) : months[1]) : months[1];
+    Object.assign(window, { from: Date.parse(`${first}T00:00:00Z`), to: Math.min(here, Date.parse(`${addDays(last, 1)}T00:00:00Z`)), label: `${first} to ${last}` });
+  }
   let pool = rows;
   if (window.from < rows[0].at) pool = [...(await read(place, `start_date=${iso(window.from)}&end_date=${iso(Math.min(window.to - HOUR_MS, rows[0].at - HOUR_MS))}`)).rows, ...rows];
   // A UTC day starts and ends at other local hours.
@@ -188,7 +197,7 @@ export async function airQuality({ location, question = "" }, now = Date.now()) 
   const own = fromGiven(text) ?? given(text);
   const bare = strip(location.length < 80 && !/\?/.test(location) ? location : text);
   // "Lagos has an AQI over 200 now, right?" is checked against the place's own reading.
-  const claim = own && !new RegExp("µg|μg|ug/|ppb|ppm", "i").test(text) && /\b(?:now|today|currently|right now|at the moment)\b/i.test(text) && /\?/.test(text);
+  const claim = own && /\?/.test(text) && (/\b(?:now|today|currently|right now|at the moment|yesterday|last (?:night|week|month))\b/i.test(text) || TIMED.test(text)) && !/\b(?:my|our|a|the) (?:\w+ )?(?:sensor|monitor|reading|station|device|meter)\b/i.test(text);
   const there = claim ? (() => { try { return placeIn(bare); } catch { return null; } })() : null;
   if (own && !there && !/\bin [A-Z][a-z]{2}/.test(text)) return own;
   const several = await compared(text, now);

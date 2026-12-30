@@ -116,7 +116,7 @@ export function serviceability({ carrier = "", area = "", question = "" }) {
   const topic = TOPICS.find(([pattern]) => pattern.test(question || text));
   const found = (source) => NETWORKS.filter(({ said }) => said.test(source));
   let networks = found(carrier);
-  if (!networks.length) networks = found(text);
+  if (!networks.length || (/\b(?:or|and|both|vs|versus|which)\b/i.test(question) && found(question).length > networks.length)) networks = found(text);
   // "DHL" alone is the express company, except beside a German address.
   if (networks.length > 1 && networks.some(({ name }) => /^DHL (?:Paket|eCommerce)/.test(name))) networks = networks.filter(({ name }) => name !== "DHL Express");
   const place = readArea(area, question || text);

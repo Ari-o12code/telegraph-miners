@@ -118,7 +118,8 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const both = await sideBySide(text, when, now);
   if (both) return both;
   // "Vendor X says it had 100% uptime in May. True?" is checked against the record, not taken as the result.
-  const claimed = vendor && !lengths(text).length && [...text.matchAll(/\d\s*%/g)].length === 1 && /\b(?:claim\w*|says?|said|true|correct|accurate|right|really|actually)\b/i.test(question || asked);
+  const outage = vendor && lengths(text).length === 1 && !/\d\s*%/.test(text) && /\b(?:down|offline|outage|unavailable)\b/i.test(text) ? lengths(text)[0].seconds : null;
+  const claimed = vendor && (outage !== null || (!lengths(text).length && [...text.matchAll(/\d\s*%/g)].length === 1)) && /\b(?:claim\w*|says?|said|true|correct|accurate|right|really|actually)\b/i.test(question || asked);
   const brought = claimed ? null : fromFigures(text, { target, steps, service: name ?? (asked.length < 60 && !/[?%]/.test(asked) ? asked : null), period: when && when.length < 60 ? when : null });
   if (brought) return brought;
   if (!vendor) {
@@ -141,6 +142,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   // "Is its SLA 99.99%?" asks about the promise itself.
   const stated = /\b(?:is|does|do|has|have|offer\w*|promis\w*|guarante\w*)\b[^?]*\bsla\b[^?]*%|%[^?]*\bsla\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|violat\w*|did|was|kept|keep\w*|hit|honou?r\w*|deliver\w*|maintain\w*)\b/i.test(text) ? figures(text, []).lone : null;
   const opens = stated === null ? "" : stated === target ? "Yes. " : "No. ";
+  const heard = claimed && outage !== null ? outage : null;
   const aim = (stated === null ? figures(text, []).lone : null) ?? target;
   const base = { service: name, sla_target_pct: aim, period: span(range), credit_tiers: steps.map(([below, credit]) => `${credit}% below ${below}%`) };
   const wantsTerms = /^\W*(?:what|which|how much|how many)\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|actual\w*|violat\w*|within|was|were|did|kept|stay\w*)\b/i.test(text);
@@ -156,7 +158,9 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const biggest = [...serious].sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
   const seen = `${partial ? `Its page lists incidents only from ${day(new Date(start).toISOString().slice(0, 10))}. ` : ""}${lost ? `${history.own ? "Its report" : "Its status page"} adds up to ${sayLength(lost)} of downtime${worst.name === who || !named ? "" : " that counts"}, so uptime was about ${percent(uptime)}.` : `${history.own ? "Its report" : "Its status page"} shows no outage${named && name !== vendor.name ? " there" : ""} in that time, so uptime was 100% by that record.`}${where}${biggest ? ` ${serious.length === 1 ? "The one serious incident" : `The longest of ${serious.length} serious incidents`} was "${biggest.title}" on ${day(new Date(biggest.start).toISOString().slice(0, 10))}.` : inside.length ? ` It lists ${inside.length} smaller ${inside.length === 1 ? "incident" : "incidents"}.` : ""}`;
   const credit = met === false && aim === target ? creditFor(uptime, steps) : null;
-  const judged = met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `${claimed ? "the claimed" : "a"} ${aim}%${claimed ? "" : " target"}`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by ${by}.`;
+  const bigger = heard === null ? null : lost >= heard * 0.98;
+  const less = /\b(?:less|under|fewer|below|at most|no more) than\b|\bunder\b/i.test(text);
+  const judged = heard !== null ? `${bigger !== less ? "Yes" : "No"}, by ${by}: ${who} had ${lost ? sayLength(lost) : "no"} downtime from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, against the ${sayLength(heard)} claimed.` : met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `${claimed ? "the claimed" : "a"} ${aim}%${claimed ? "" : " target"}`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by ${by}.`;
   return {
     ...base, uptime_pct: Number(uptime.toFixed(4)), compliant: met, downtime_minutes: Number((lost / 60).toFixed(1)), incidents: serious.slice(0, 6).map(({ title, start: at }) => `${new Date(at).toISOString().slice(0, 10)}: ${title}`), checked_at: new Date(now).toISOString(),
     answer: `${wantsTerms || opens ? `${opens}${promise}.${terms} ` : ""}${judged} ${seen}${credit ? ` That level earns a ${credit}% credit.${claim}` : ""}${wantsTerms || opens || aim !== target || !target ? "" : ` ${promise}.`} Your own contract and monitoring decide a claim.`,

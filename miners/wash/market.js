@@ -29,7 +29,15 @@ async function readListed(pool) {
 }
 
 const quotesOn = (chain) => [MARKETS[chain].coin, CHAINS[chain].tokens.USDC, CHAINS[chain].tokens.USDT, CHAINS[chain].tokens.WETH].filter((one, i, all) => one && all.indexOf(one) === i);
-const contractOf = (chain, symbol) => { const { tokens } = CHAINS[chain]; return tokens[symbol] ?? tokens[`W${symbol}`] ?? (symbol === CHAINS[chain].coin || symbol === `W${CHAINS[chain].coin}` ? MARKETS[chain].coin : null); };
+// Busy tokens that the shared list leaves out.
+const MORE = {
+  base: { AERO: "0x940181a94a35a4569e4529a3cdfb74e38fd98631", CBBTC: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", DEGEN: "0x4ed4e862860bed51a9570b96d89af5e1b0efefed", BRETT: "0x532f27101965dd16442e59d40670faf5ebb142e4", VIRTUAL: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b" },
+  bsc: { CAKE: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82", BTCB: "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c", XRP: "0x1d2f0da169ceb9fc7b3144628db156f3f6c60dbe", DOGE: "0xba2ae424d960c26247dd6c32edc70b295c744c43" },
+  optimism: { OP: "0x4200000000000000000000000000000000000042", VELO: "0x9560e827af36c94d2ac33a39bce1fe78631088db" },
+  arbitrum: { GMX: "0xfc5a1a6eb076a2c7ad06ed22c90d7e710e35ad0a", MAGIC: "0x539bde0d7dbd336b79148aa742883198bbf60342" },
+  ethereum: { CRV: "0xd533a949740bb3306d119cc777fa900ba034cd52", MKR: "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2", ENA: "0x57e114b691db790c35207b2e685d4a43181e6061", ONDO: "0xfaba6f8e4a5e8ab82f62fe7c39859fa577269be3", MOG: "0xaaee1a9723aadb7afa2810263653a34ba2c21c7a", SPX: "0xe0f63a424a4439cbe457d80e4f4b51ad25b2c56c", FLOKI: "0xcf0c122c6b73ff809c693db761e7baebe62b6a2e" },
+};
+const contractOf = (chain, symbol) => { const { tokens } = CHAINS[chain]; return tokens[symbol] ?? MORE[chain]?.[symbol] ?? tokens[`W${symbol}`] ?? (symbol === CHAINS[chain].coin || symbol === `W${CHAINS[chain].coin}` ? MARKETS[chain].coin : null); };
 
 // The deepest pool, by what its quote token is worth. A coin counts as many dollars.
 async function deepest(chain, token, quotes) {

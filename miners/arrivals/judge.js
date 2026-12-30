@@ -52,6 +52,14 @@ export function kept(text, today, stated, published, who) {
     const latest = after(gone.iso, published.range[1], published.working);
     return { transit_days_min: published.range[0], transit_days_max: published.range[1], latest_date: latest, is_estimate: true, answer: `It was due by ${longDate(latest)}. ${who} takes ${span(published.range, published.working ? "business day" : "day")}, counted from ${longDate(gone.iso)}.` };
   }
+  const vow = dates.find((one) => one.kind === "promise" && one !== came) ?? null;
+  if (came && !gone && vow) {
+    const [late, soon] = [came.iso > vow.iso, came.iso < vow.iso];
+    const [all, open_] = late ? [between(vow.iso, came.iso, false), between(vow.iso, came.iso, true)] : [between(came.iso, vow.iso, false), between(came.iso, vow.iso, true)];
+    const asked = text.split(/[.!]\s/).at(-1);
+    const lead = /\?/.test(text) && !/\b(?:how|what|when|by how)\b/i.test(asked) ? (/\b(?:late|overdue|miss\w*|breach\w*|delayed)\b/i.test(asked) === late ? "Yes. " : "No. ") : "";
+    return { transit_days_min: null, transit_days_max: null, latest_date: vow.iso, is_estimate: false, answer: `${lead}${late || soon ? `It was ${plural(all, "day")} ${late ? "late" : "early"}${open_ !== all ? `, or ${plural(open_, "business day")}` : ""}` : "It came on the promised day"}: promised for ${longDate(vow.iso)} and ${came === still ? "still out on" : "delivered on"} ${longDate(came.iso)}.` };
+  }
   if (!came || !gone || came === gone || came.iso < gone.iso) return null;
   const due = dates.find((one) => one.kind === "promise" && one !== came && one !== gone) ?? null;
   const promise = stated ?? (due ? null : published);

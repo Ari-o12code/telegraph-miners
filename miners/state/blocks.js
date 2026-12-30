@@ -104,6 +104,7 @@ export async function compareBlocks(text, keys) {
     if (/\bhash(?:es)?\b|\bstate ?roots?\b/i.test(text)) said.push(`Their hashes are ${read.map(({ key, block }) => `${block.hash} on ${nameOf(key)}`).join(" and ")}${/\bstate ?roots?\b/i.test(text) ? `; their state roots are ${read.map(({ key, block }) => `${block.root} on ${nameOf(key)}`).join(" and ")}` : ""}. They differ, as they always do between chains.`);
     said.push("Each chain numbers its own blocks, so compare them by time and not by height.");
   }
+  if (read.length === 1 && /\bhash\b|\bstate ?root\b/i.test(text)) said.push(`Its hash is ${read[0].block.hash}${/\bstate ?root\b/i.test(text) ? `, and its state root is ${read[0].block.root}` : ""}.`);
   if (gone) said.push(gone);
   const gap = read.length > 1 ? Math.max(...read.map(({ block }) => block.time)) - Math.min(...read.map(({ block }) => block.time)) : 0;
   const same = /\bsame (?:state|root|hash|height|number)\b|\b(?:heights?|hash(?:es)?|roots?)\b[^?]*\b(?:match|agree|equal|identical)\b/i.test(text) ? read.every(({ block }) => (/\broots?\b/i.test(text) ? block.root === read[0].block.root : /\bhash/i.test(text) ? block.hash === read[0].block.hash : block.number === read[0].block.number)) : null;

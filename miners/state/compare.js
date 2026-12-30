@@ -11,6 +11,7 @@ import { backing, reconcile } from "./figures.js";
 import { pins } from "./heights.js";
 import { NAMED } from "./named.js";
 import { comparePinned, wantsPinned } from "./pinned.js";
+import { SYMBOLS, tokensOn } from "./tokens.js";
 
 const MAIN = ["ethereum", "base", "arbitrum", "optimism", "polygon", "bsc", "avalanche", "gnosis"];
 const SAID = NAMED;
@@ -130,7 +131,7 @@ async function readings(text, asked, found, hash) {
   const keys = asked.length ? asked : ["ethereum", "base", "arbitrum"];
   if (aboutBlocks(text, found) && !(hash && /\b(?:tx|txn|transaction)\b/i.test(text))) return compareBlocks(text, keys);
   if (hash) return null;
-  const symbols = [...new Set(Object.values(CHAINS).flatMap(({ tokens }) => Object.keys(tokens)))].filter((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
+  const symbols = SYMBOLS.filter((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
   if (wantsPinned(text, found)) { const pinned = await comparePinned(text, keys, symbols); if (pinned) return pinned; }
   return reconcile(text, asked);
 }
@@ -149,7 +150,7 @@ export async function compareState({ reference, chains = "", question = "" }) {
   let address = text.match(ADDRESS)?.[0] ?? null;
   const name = address ? null : text.match(NAME)?.[0] ?? null;
   if (name) address = (await findWallet(name)).address;
-  const symbol = address ? null : [...new Set(Object.values(CHAINS).flatMap(({ tokens }) => Object.keys(tokens)))].find((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
+  const symbol = address ? null : SYMBOLS.find((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
   const advice = !address && !asked.length && general(question || reference) ? stateAdvice(text) : null;
   if (advice) return { answer: advice };
   if (symbol) return tokenAcross(symbol, asked, text, skipped);
@@ -174,10 +175,10 @@ export async function compareState({ reference, chains = "", question = "" }) {
 // A token by name: its contract and supply on each chain that is asked about.
 async function tokenAcross(symbol, asked, text, skipped) {
   const keys = (asked.length ? asked : MAIN).filter((key) => CHAINS[key]);
-  const have = keys.filter((key) => CHAINS[key].tokens[symbol]);
-  const lack = keys.filter((key) => !CHAINS[key].tokens[symbol]).map((key) => CHAINS[key].name);
+  const have = keys.filter((key) => tokensOn(key)[symbol]);
+  const lack = keys.filter((key) => !tokensOn(key)[symbol]).map((key) => CHAINS[key].name);
   const rows = (await Promise.all(have.map(async (key) => {
-    const address = CHAINS[key].tokens[symbol];
+    const address = tokensOn(key)[symbol];
     return lookAt(key, address).then((row) => ({ ...row, address })).catch(() => null);
   }))).filter(Boolean);
   if (!rows.length) return { address: null, status: "not_known", chains: keys.map((key) => CHAINS[key].name), consistent: null, answer: `I have no checked ${symbol} contract on ${list(lack)}. Send the contract address and I'll compare it across chains.${skipped}` };

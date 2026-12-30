@@ -125,6 +125,7 @@ Schuh;\\bschuh\\b;365;;;unworn with proof of purchase;Free;;GB
 TK Maxx;tk ?maxx;28;;;unworn with tags and a receipt|gift card after 28 days;Free in store;2026-09-29 2026-12-24 2027-01-24;GB
 George at Asda;\\basda\\b;100;;;unworn with tags and proof of purchase;Free in store;;GB
 Primark;primark;28;;;original receipt needed|unworn with tags|earrings, opened beauty items and underwear or swimwear without its hygiene seal can't come back|only in the country where it was bought;Free, in store only;2026-10-15 2026-12-25 2027-01-31;GB
+Decathlon;decathlon;30;;up to 365 days for members in the UK;unused and clean in the original packaging|personalised items, food and safety gear such as helmets can't come back;Free for most items online in the US;
 Mountain Warehouse;mountain warehouse;60;;;unused with proof of purchase;£2 by post, free in store;2026-10-22 2026-12-24 2027-01-31;GB
 Boohoo;boohoo;28;;;unworn with tags;£1.99 a parcel;2026-10-29 2026-12-24 2027-01-05;GB
 Farfetch;farfetch;14;;;unworn with tags;Free;

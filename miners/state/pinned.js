@@ -5,6 +5,7 @@ import { inUnits } from "../chain/rpc.js";
 import { readSymbol } from "../chain/reads.js";
 import { nameOf, pins } from "./heights.js";
 import { big, blockAt, hex, readOld, readOnce } from "./nodes.js";
+import { tokensOn } from "./tokens.js";
 
 const ADDRESS = /(?<![0-9a-zA-Z])0x[0-9a-f]{40}(?![0-9a-zA-Z])/gi;
 const stamp = (time) => `${new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -57,7 +58,7 @@ async function look(key, height, { addresses, symbols, text, functions }) {
   const values = {};
   const slot = text.match(/\bslot\s*(?:#\s*)?(0x[0-9a-f]+|\d+)/i)?.[1];
   const holders = addresses.filter((_, i) => !metas[i]);
-  const tokens = [...metas.filter(Boolean), ...await Promise.all(symbols.filter((symbol) => chain.tokens[symbol]).map((symbol) => metaOf(chain.tokens[symbol])))].filter(Boolean);
+  const tokens = [...metas.filter(Boolean), ...await Promise.all(symbols.filter((symbol) => tokensOn(key)[symbol]).map((symbol) => metaOf(tokensOn(key)[symbol])))].filter(Boolean);
   if (slot !== undefined && addresses.length) {
     const held = await one(["eth_getStorageAt", [addresses[0], hex(BigInt(slot)), at]], (answer) => (typeof answer === "string" ? answer : null));
     if (held !== null) { said.push(`slot ${slot} holds ${held}${big(held) > 0n && big(held) < 10n ** 30n ? ` (${comma(big(held))})` : ""}`); values.slot = held; }

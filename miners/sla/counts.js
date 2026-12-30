@@ -147,7 +147,7 @@ export function clocks(text) {
 
 // A list of times against one limit.
 export function manyTimes(text) {
-  if (!/\b(?:respon\w*|resol\w*|repair\w*|answer\w*|deliver\w*|repl\w*|restor\w*)\b/i.test(text) || /\b(?:down(?:time)?|outages?|offline)\b/i.test(text)) return null;
+  if (!/\b(?:respon\w*|resol\w*|repair\w*|answer\w*|deliver\w*|repl\w*|restor\w*|fix\w*|clos\w*|took|tickets?|calls?|cases?|incidents?)\b/i.test(text) || /\b(?:down(?:time)?|outages?|offline)\b/i.test(text)) return null;
   const spans = lengths(text.replace(/,\s*(?:and\s+)?(?=\d)|\s+and\s+(?=\d)/gi, " ; "));
   if (spans.length < 3) return null;
   const words = [...text.replace(/,\s*(?:and\s+)?(?=\d)|\s+and\s+(?=\d)/gi, " ; ").matchAll(/\b(?:sla|slo|target|limit|within|against|agreed|promis\w*|allow\w*|must)\b/gi)].map(({ index }) => index);
@@ -243,7 +243,20 @@ export function officeHours(text) {
   return { service: null, uptime_pct: null, sla_target_pct: null, compliant: met, period: null, answer: `${lead(met, text)} SLA was ${met ? "met" : "breached"}. It took ${sayLength(took * 60)} of working time against a limit of ${sayLength(allowed * 60)}, ${met ? `with ${sayLength((allowed - took) * 60)} to spare` : `${sayLength((took - allowed) * 60)} over`}. That counts Monday to Friday, ${show(open)} to ${show(close)}${frame ? "" : ", the usual hours, since none were given"}, and leaves out nights, weekends and any public holiday.` };
 }
 
-export const fromCounts = (text) => officeHours(text) ?? twoPromises(text) ?? eachOne(text) ?? onTimeInFull(text) ?? otherFigures(text) ?? clocks(text) ?? creditOnly(text) ?? shares(text) ?? manyTimes(text);
+// Several readings in milliseconds against one limit.
+export function latencies(text) {
+  const all = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:ms|milliseconds?)\b/gi)].map((match) => ({ value: Number(match[1]), at: match.index, end: match.index + match[0].length }));
+  if (all.length < 3) return null;
+  const isLimit = ({ at, end }) => /\b(?:against|under|below|within|target|limit|objective|slo|sla|threshold|less than)\b[^,;.]{0,20}$/i.test(text.slice(0, at)) || /^\s*(?:sla|slo|target|limit|objective|threshold)\b/i.test(text.slice(end));
+  const limit = all.find(isLimit);
+  if (!limit) return null;
+  const rows = all.filter((one) => one !== limit).map(({ value, at, end }, i) => ({ value, label: text.slice(end).match(/^\s*(?:in|for|on|during|at)\s+((?:week|month|day|region|zone|q)\s*\w+|[A-Z][\w-]+)/i)?.[1] ?? text.slice(0, at).match(/((?:week|month|day|region|zone)\s*\w+|[A-Z][\w-]+)\s*(?:was|had|:|=|at)?\s*$/i)?.[1] ?? `reading ${i + 1}` }));
+  const [over, kept] = [rows.filter(({ value }) => value > limit.value), rows.filter(({ value }) => value <= limit.value)];
+  const show = (list) => list.map(({ label, value }) => `${label} at ${value} ms`).join(", ");
+  return { service: null, uptime_pct: null, sla_target_pct: null, compliant: over.length === 0, period: null, answer: over.length ? `${show(over).replace(/^\w/, (letter) => letter.toUpperCase())} missed the ${limit.value} ms limit, by ${over.map(({ value }) => `${Number((value - limit.value).toFixed(2))} ms`).join(" and ")}${kept.length ? `, while ${show(kept)} met it` : ""}.` : `All ${rows.length} met the ${limit.value} ms limit: ${show(rows)}.` };
+}
+
+export const fromCounts = (text) => latencies(text) ?? officeHours(text) ?? twoPromises(text) ?? eachOne(text) ?? onTimeInFull(text) ?? otherFigures(text) ?? clocks(text) ?? creditOnly(text) ?? shares(text) ?? manyTimes(text);
 
 const QUARTERS = [90, 91, 92, 92];
 // Leave out maintenance that the question says doesn't count, and give a quarter its real length.
