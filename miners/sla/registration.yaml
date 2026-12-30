@@ -1,0 +1,80 @@
+version: "1"
+kind: miner
+slug: plain-sla-check
+protocol: generic
+name: Plain SLA Check
+description: >-
+  Whether a service kept its uptime agreement over a period. Works out uptime, allowed downtime and credits from the figures given, or from the vendor's own status page and published commitment.
+base_url: https://miner-sla.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/sla
+    external_path: /v1/sla
+    method: GET
+    description: Whether one service met its SLA in a period, with uptime, target and downtime.
+    intents: [SLA_COMPLIANCE_GENERAL]
+    params:
+      query:
+        required:
+          - name: service
+            type: string
+            intents: ["*"]
+            description: The service or vendor to check, such as GitHub or Amazon S3, with any uptime, downtime or target figures given.
+        optional:
+          - name: period
+            type: string
+            intents: ["*"]
+            description: The period to judge, such as last month or November 2026.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SLA_COMPLIANCE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [service]
+  properties:
+    service:
+      type: string
+      description: The service or vendor to check, such as GitHub or Amazon S3, with any uptime, downtime or target figures given.
+    period:
+      type: string
+      description: The period to judge, such as last month or November 2026.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    service: { type: [string, "null"] }
+    uptime_pct: { type: [number, "null"] }
+    sla_target_pct: { type: [number, "null"] }
+    compliant: { type: [boolean, "null"] }
+    period: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SLA_COMPLIANCE_GENERAL:
+    endpoint: /v1/sla
+    input:
+      service: { from: service }
+      period: { from: period }
+      question: { from: question }
+    output:
+      service: { path: service }
+      uptime_pct: { path: uptime_pct }
+      sla_target_pct: { path: sla_target_pct }
+      compliant: { path: compliant }
+      period: { path: period }
