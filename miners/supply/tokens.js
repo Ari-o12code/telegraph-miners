@@ -3,6 +3,7 @@
 export const TOKENS = `
 1INCH|arbitrum|0x6314c31a7a1652ce482cffe247e9cb7c3f4bb9af|1inch
 AAVE|arbitrum|0xba5ddd1f9d7f570dc94a51479a000e3bce967196|Aave
+AMPL|ethereum|0xd46ba6d942050d489dbd938a2c909a5d5039a161|Ampleforth
 ACX|arbitrum|0x53691596d1bce8cea565b84d4915e69e03d9c99d|Across Protocol Token
 AEVO|arbitrum|0x377c1fc73d4d0f5600cd943776ced07c2b9783cd|Aevo
 agEUR|arbitrum|0xfa5ed56a203466cbbc2430a43c66b9d8723528e7|agEur

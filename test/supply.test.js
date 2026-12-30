@@ -8,6 +8,7 @@ import { parseTicker, share } from "../miners/stocks/share.js";
 import { minedAt, parseToken, totalSupply } from "../miners/supply/count.js";
 import supply from "../miners/supply/index.js";
 import { TOKENS } from "../miners/supply/tokens.js";
+import { whySupply } from "../miners/supply/why.js";
 import { call, get, json } from "./helpers.js";
 
 patience.pauses = [1, 1];
@@ -106,4 +107,16 @@ test("reads the chain from the question when the token doesn't name one", async 
   assert.equal((await totalSupply({ token: "CAKE", question: "How much CAKE is there on Ethereum?" })).chain, "Ethereum");
   assert.equal(parseToken("CAKE").chain.name, "BNB Smart Chain");
   assert.equal(parseToken("CAKE on Ethereum").chain.name, "Ethereum");
+});
+
+test("says why a supply or a balance moves, by how the token works", async () => {
+  token({ units: 10n ** 24n });
+  assert.match(whySupply("stETH", "Why did my balance go up on its own?"), /rebasing token from Lido.*shares/);
+  assert.match(whySupply("wstETH", "Why doesn't my balance grow?"), /does not rebase/);
+  assert.match(whySupply("UNI", "How does circulating supply differ from total supply?"), /Circulating supply leaves out/);
+  assert.match(whySupply("WETH", "Why does the supply of WETH change every hour?"), /minted when ETH is deposited/);
+  assert.equal(whySupply("UNI", "Why is it called UNI?"), null);
+  assert.match((await totalSupply({ token: "ETH", question: "Why does the supply of ETH fall in some weeks?" })).answer, /EIP-1559/);
+  // "Balance" is also the name of a token.
+  assert.throws(() => parseToken("why can my balance change overnight"), { code: "not_covered" });
 });

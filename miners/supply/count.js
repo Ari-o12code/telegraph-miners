@@ -1,4 +1,6 @@
 import { badInput, notCovered, notFound, unavailable } from "../../lib/errors.js";
+import { asksWhy } from "../../lib/explain.js";
+import { ETHER, whySupply } from "./why.js";
 import { fetchJson, whenFree } from "../../lib/upstream.js";
 import { CHAINS, parseChain } from "../chain/chains.js";
 import { readSymbol } from "../chain/reads.js";
@@ -80,7 +82,7 @@ export function parseToken(text) {
 
   if (/\b(?:bitcoin|btc)\b/i.test(asked) && !symbol) return { chain: "bitcoin", symbol: "BTC" };
   if (!symbol && /\b(?:solana|sol)\b/i.test(asked) && !words.some((word) => usable(word) && !/^sol$/i.test(word) && known(word.toUpperCase()))) return { chain: "solana", symbol: "SOL" };
-  const byName = symbol ? null : [...BY_NAME.keys()].filter((key) => key.length > 2 && inside(key) && usable(key)).sort((a, b) => b.length - a.length)[0];
+  const byName = symbol ? null : [...BY_NAME.keys()].filter((key) => key.length > 2 && inside(key) && usable(key) && (words.length < 4 || key.includes(" ") || words.some((word) => /^[A-Z]/.test(word) && plain(word) === key))).sort((a, b) => b.length - a.length)[0];
   const lower = symbol ? null : words.filter((word) => usable(word) && word.length > 1).map((word) => word.toUpperCase()).find(known);
   const wanted = symbol ?? lower;
   if (chain === "solana" && wanted && Object.hasOwn(MINTS, wanted)) return { chain, address: MINTS[wanted], symbol: wanted };
@@ -203,6 +205,7 @@ async function ofBitcoin() {
 export async function totalSupply({ token: asked, question = "" }) {
   // The chain can stand in the question alone.
   const chain = namedChain(asked.replace(/0x[0-9a-f]+/gi, " ")) ? null : namedChain(question.replace(/0x[0-9a-f]+/gi, " "));
+  if (/^(?:eth|ether|ethereum)$/i.test(asked.trim()) && asksWhy(question)) return { token: "ETH", chain: "Ethereum", total_supply: null, answer: ETHER };
   let token = parseToken(asked);
   if (chain && token.chain !== chain && token.chain !== "bitcoin") {
     try { token = parseToken(`${asked} on ${chain.name ?? chain}`); } catch (error) { if (token.symbol) throw error; }
@@ -210,5 +213,7 @@ export async function totalSupply({ token: asked, question = "" }) {
   token = { ...token, text: `${asked} ${question}` };
   if (token.chain === "bitcoin") return ofBitcoin();
   if (token.chain === "solana") return onSolana(token);
-  return token.chain ? fromContract(token) : anywhere(token);
+  const found = await (token.chain ? fromContract(token) : anywhere(token));
+  const reason = asksWhy(question) ? whySupply(found.token, question) : null;
+  return reason ? { ...found, answer: `${reason} ${found.answer}` } : found;
 }
