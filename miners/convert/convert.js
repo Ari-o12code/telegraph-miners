@@ -133,12 +133,14 @@ export async function convert(params, { spot = loadSpot, daily = loadDaily, toda
   let source;
   let when;
   let reference = null;
+  let referenceDay = null;
   if (from === to) [rate, source, when] = [1, "same currency", day ?? new Date().toISOString()];
   else {
     const [live, listed] = await Promise.all([day ? null : table(spot), table(() => daily(day))]);
     const cross = (units) => { const [a, b] = [from, to].map((code) => (code === "USD" ? 1 : units(code) ?? null)); return a && b ? b / a : null; };
     const now = live && cross((code) => live.rates.get(code));
     reference = listed && cross((code) => listed.get(code)?.rate);
+    if (reference) referenceDay = legs.map((code) => listed.get(code).day).sort()[0];
     if (!now && !reference) {
       if (day && listed) throw notFound(`I have no ${legs.find((code) => !listed.has(code)) ?? from} rate for ${longDate(day)}.`);
       throw unavailable("Neither rate source has both currencies right now. Try again shortly.");
@@ -147,13 +149,15 @@ export async function convert(params, { spot = loadSpot, daily = loadDaily, toda
     const spotWins = now && !apart;
     rate = spotWins ? now : reference;
     source = spotWins ? "Coinbase spot rates" : "Central bank rates, through Frankfurter";
-    when = spotWins ? live.at : legs.map((code) => listed.get(code).day).sort()[0];
+    when = spotWins ? live.at : referenceDay;
   }
   const result = tidy(amount * rate);
+  // The daily rate most accountants use, beside a live one.
+  const beside = source.startsWith("Coinbase") && reference !== null && !legs.some((code) => COIN_CODES.has(code)) ? ` The central banks' daily rate for ${longDate(referenceDay)} gives ${said(tidy(amount * reference))} ${to}.` : "";
   const on = when.length > 10 ? `at ${when.slice(0, 16).replace("T", " ")} UTC` : `on ${longDate(when)}`;
   return {
     from_currency: from, to_currency: to, amount, converted_amount: result, rate: Number(rate.toPrecision(8)), inverse_rate: Number((1 / rate).toPrecision(8)),
     from_name: nameOf(from), to_name: nameOf(to), daily_reference_rate: reference === null ? null : Number(reference.toPrecision(8)), as_of: when, source,
-    answer: `${verdict(params.question, to, result)}${said(amount)} ${from} ${day ? "was" : "is"} ${said(result)} ${to} ${on}, at ${Number(rate.toPrecision(6))} ${to} for 1 ${from}. Source: ${source}.`,
+    answer: `${verdict(params.question, to, result)}${said(amount)} ${from} ${day ? "was" : "is"} ${said(result)} ${to} ${on}, at ${Number(rate.toPrecision(6))} ${to} for 1 ${from}. Source: ${source}.${beside}`,
   };
 }

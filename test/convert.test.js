@@ -30,6 +30,7 @@ const daily = (rate) => async () => new Map([["EUR", { rate, day: "2026-12-28" }
 test("converts at the live rate, and at the central bank rate when the two are far apart", async () => {
   const good = await convert({ from_currency: "EUR", to_currency: "JPY", amount: "9" }, { spot, daily: daily(0.9), today: TODAY });
   assert.deepEqual([good.converted_amount, good.rate, good.source], [1500, 166.66667, "Coinbase spot rates"]);
+  assert.match(good.answer, /The central banks' daily rate for .* gives [\d,.]+ JPY\.$/);
   const apart = await convert({ from_currency: "USD", to_currency: "EUR", amount: "100" }, { spot, daily: daily(0.7), today: TODAY });
   assert.deepEqual([apart.converted_amount, apart.as_of], [70, "2026-12-28"]);
   const past = await convert({ from_currency: "USD", to_currency: "EUR", amount: "100", question: "Convert 100 USD to EUR at the rate on 2026-12-24" }, { spot, daily: daily(0.8), today: TODAY });
