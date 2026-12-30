@@ -37,6 +37,8 @@ export async function audit({ contract, question = "" }, ai) {
   const source = read?.code ?? whole;
   const known = findWeaknesses(source);
   const powers = read || code ? ownerPowers(source) : [];
+  if (powers.length) known.push({ severity: "medium", title: `trust in one key: the owner can ${powers.join(", ")}`, where: null });
+  known.sort((a, b) => LEVELS.indexOf(b.severity) - LEVELS.indexOf(a.severity));
   const about = read ? `${read.name} at ${address} on ${read.chainName}` : "";
   const hints = known.length ? `\n[Patterns matched, to confirm or dismiss: ${known.map(({ title, where }) => `${title}${where ? ` in ${where}` : ""}`).join("; ")}]` : "";
   const text = `${about ? `${about}, compiled with ${read.compiler || "an unknown compiler"}.\n${question ? `Request: ${question}\n` : ""}` : ""}${source.slice(0, CHARS)}${hints}`;
