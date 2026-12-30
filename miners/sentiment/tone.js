@@ -30,14 +30,15 @@ function hits(text, groups, sign) {
 
 export function byWords(text) {
   // A problem that was solved, or a feeling only expected, isn't a complaint.
-  const said = text.replace(/\byeah,? right\b/gi, "yeah right").replace(/\b(solved|resolved|fixed|sorted(?: out)?)\s+((?:[\p{L}'’]+\s+){0,3})(?:problems?|issues?|bugs?|complaints?|errors?)\b/giu, "$1 $2matter").replace(/\b(?:expected|thought|was going|was ready|prepared) (?:to|i['’]d|i would) \p{L}+/giu, "expected");
+  const said = text.replace(/\byeah,? right\b/gi, "yeah right").replace(/\b(?:drains?|dies|gone|empty)\b([^.!?]{0,30})\b(?:fast|faster|quickly|quick)\b/gi, (whole) => whole.replace(/\b(?:fast|faster|quickly|quick)$/i, "")).replace(/\b(solved|resolved|fixed|sorted(?: out)?)\s+((?:[\p{L}'’]+\s+){0,3})(?:problems?|issues?|bugs?|complaints?|errors?)\b/giu, "$1 $2matter").replace(/\b(?:expected|thought|was going|was ready|prepared) (?:to|i['’]d|i would) \p{L}+/giu, "expected");
   const found = [...hits(said, PRAISE, 1), ...hits(said, COMPLAINT, -1), ...(MONEY.test(said) ? [...hits(said, RISE, 1), ...hits(said, SLIDE, -1)] : [])].sort((a, b) => a.index - b.index);
   // What follows the last "but" is what the writer settles on.
   const turn = Math.max(...[...said.matchAll(/\b(?:but|however|although|though|yet|mais|pero|aber)\b/gi)].map(({ index }) => index), -1);
   for (const one of found) if (turn >= 0 && one.index < turn && said.slice(turn).length > 12) one.mark *= 0.6;
   if (/^\W*(?:oh,? )?(?:great|brilliant|fantastic|wonderful|perfect|lovely|nice|thanks)\b[,.!]/i.test(text) && found.some(({ mark }) => mark < 0)) for (const one of found) if (one.mark > 0 && SARCASM.test(one.word)) one.mark = -0.5 * one.mark;
   const [up, down] = [1, -1].map((sign) => found.filter(({ mark }) => mark * sign > 0).reduce((sum, { mark }) => sum + Math.abs(mark), 0));
-  const smile = (text.match(/[😀-😆😊😍🥰😘🤩👍❤🎉💯]/gu)?.length ?? 0) - (text.match(/[😠-😣😞😢😭😡🤬👎💔🤮😤]/gu)?.length ?? 0);
+  // Tears next to a party are tears of joy.
+  const smile = (/[🎉🥳🎊]/u.test(text) ? 3 : 0) + (text.match(/[😀-😆😊😍🥰😘🤩👍❤🎉💯]/gu)?.length ?? 0) - (text.match(/[😠-😣😞😢😭😡🤬👎💔🤮😤]/gu)?.length ?? 0);
   const total = up - down + smile * 2;
   const polar = Math.round((total / Math.sqrt(total * total + 6)) * 100) / 100 || 0;
   const label = up && down && Math.min(up, down) / Math.max(up, down) >= 0.32 ? "mixed" : polar > 0.25 ? "positive" : polar < -0.25 ? "negative" : "neutral";
@@ -45,6 +46,9 @@ export function byWords(text) {
   const why = words.length ? `The deciding ${words.length > 1 ? "words are" : "word is"} ${words.map((word) => `"${word}"`).join(", ")}.` : "It states facts, with no word of praise or complaint.";
   return { label, score: label === "mixed" ? Math.max(-0.25, Math.min(0.25, polar)) : polar, emotions: [], why, by: "word lists" };
 }
+
+// The text to judge, out of a request such as "What is the sentiment of: '...'".
+const quoted = (text) => (/\b(?:sentiment|tone|feel\w*|positive|negative|classify|analy[sz]e)\b/i.test(text) ? text.match(/(?:^|[\s:])["'“‘]([\s\S]{8,})["'”’]\W*$/u)?.[1] ?? text.match(/^[^:?]{0,90}\b(?:sentiment|tone|review|tweet|text|feel\w*|neutral)\b[^:?]{0,40}[:?]\s*([\s\S]{8,})$/i)?.[1] ?? text : text);
 
 export async function sentiment({ text, question = "" }, ai) {
   if (!/\p{L}{2}|\p{Emoji_Presentation}/u.test(text)) throw badInput("Send the text to judge.");
@@ -54,7 +58,7 @@ export async function sentiment({ text, question = "" }, ai) {
     if (!LABELS.includes(label) || score === null || !(Math.abs(mark) <= 1) || !why) return null;
     const agrees = (label === "positive" && mark > 0) || (label === "negative" && mark < 0) || label === "mixed" || label === "neutral";
     return agrees ? { label, score: Math.round(mark * 100) / 100, emotions: (Array.isArray(emotions) ? emotions : []).map((one) => tidy(one, 30).toLowerCase()).filter(Boolean).slice(0, 3), why, by: SMALL_NAME } : null;
-  }, { model: MODEL_SMALL }).catch(() => byWords(text));
+  }, { model: MODEL_SMALL }).catch(() => byWords(quoted(text)));
   if (found.general) return explained(found);
   return { sentiment: found.label, score: found.score, emotions: found.emotions, reason: found.why, judged_by: found.by, answer: `${found.reply ? `${found.reply} ` : ""}${found.label.replace(/^./, (letter) => letter.toUpperCase())}, with a score of ${found.score} on a scale from -1 to 1. ${found.why}${found.emotions.length ? ` Feelings shown: ${found.emotions.join(", ")}.` : ""}` };
 }

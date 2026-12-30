@@ -29,21 +29,25 @@ const FIRST = [
   [/\bDNA (?:test|result|profile)\b/i, 1985, "DNA tests date from the 1980s"],
   [/\bphotocop\w+|\blaser[- ]print\w*/i, 1949, "office copiers and laser printers came after that date"],
   [/\bNaira\b|₦/i, 1973, "the naira was introduced in 1973"],
+  [/\bWhats ?App\b/i, 2009, "WhatsApp was launched in 2009"],
+  [/\b(?:Facebook|Instagram|Twitter|TikTok)\b/i, 2004, "that social network is newer than the date"],
+  [/\b(?:smartphone|iPhone)\b/i, 2007, "smartphones came after that date"],
   [/\bUSB\b|\bWi-?Fi\b/i, 1996, "that technology is newer than the date"],
 ];
 
 const SIGNS = [
-  [/\b(?:photoshop|(?:edited|altered|modified|changed) (?:in|with|after|\w+ days?)|tampered|pasted (?:over|in)|white-?out|correction fluid|overwritten|erased)\b/i, "it was edited after it was made", 3],
+  [/\b(?:photoshop|(?:edited|altered|modified|changed) (?:in|with|after|by hand|\w+ days?)|tampered|pasted (?:over|in)|white-?out|correction fluid|overwritten|erased)\b/i, "it was edited after it was made", 3],
   [/\b(?:doesn't|does not|don't|do not|didn't|did not) (?:add up|match|agree|reconcile)\b|\bmismatch\w*|\binconsisten\w*/i, "its details don't agree with each other", 3],
   [/\b(?:another|different|second|wrong|two|several|mixed|multiple) (?:different )?(?:font|typeface|ink|paper|colou?r)s?\b/i, "part of it is in a different type or material", 2],
   [/\b(?:misspel\w*|(?:spelled|spelt) (?:wrong\w*|incorrectly)|wrong(?:ly)? spel\w+|typos?|spelling (?:mistakes?|errors?)|untied states|goverment|recieve|ministy)\b/i, "it has spelling faults an issuer wouldn't make", 2],
   [/\b(?:no|missing|without (?:an? )?|lacks? (?:an? )?)\s*(?:signature|seal|stamp|watermark|serial number|hologram)\b|\b(?:signature|seal|stamp|watermark|serial number|hologram) (?:is|are) (?:missing|blurr\w*|absent)\b/i, "a mark it should carry is missing", 2],
   [/\bpixelat\w*|\bblurr(?:y|ed)\b|\blow[- ]resolution\b|\bpoor(?:ly)? (?:print\w*|cop\w+)\b/i, "its logo or print is of poor quality, as in a copy", 2],
   [/\b(?:no record|not (?:on|in) (?:the |its |their )?(?:register|registry|record|list|database)|never issued|issuer (?:denies|denied|says it (?:didn't|did not|never))|couldn't be found|does not exist|doesn't exist)\b/i, "the issuer or its register doesn't have it", 3],
+  [/\b(?:wrong|invalid|incorrect|impossible) (?:number of digits|check digit|format|length|serial|iban|number)\b|\btoo (?:many|few) digits\b/i, "a number in it isn't valid", 3],
   [/\bidentical signatures?\b|\bsame signature image\b|\bsignature\b[^.]{0,40}\bto the pixel\b/i, "the signature is a copied image", 3],
   [/\b(?:pay|send|transfer)\b[^.]{0,60}\b(?:fee|charge|tax|deposit)\b[^.]{0,80}\b(?:release\w*|unlock\w*|claim|receive)\b/i, "it asks for a fee before money is released, as advance-fee fraud does", 3],
 ];
-const OFFICIAL = /\b(?:central bank|ministry|government|embassy|police|court|tax (?:office|authority)|revenue service|immigration|federal|department of|university)\b/i;
+const OFFICIAL = /\b(?:(?:central|world) bank|united nations|ministry|government|embassy|police|court|tax (?:office|authority)|revenue service|immigration|federal|department of|university|unit|commission|lottery|compensation)\b/i;
 const FREE_MAIL = /@(?:gmail|yahoo|hotmail|outlook|aol|proton(?:mail)?)\.\w+/i;
 const MARKS = /\b(?:sign(?:ed|ature)|witness\w*|stamp\w*|seal\w*|registrar|notari\w*|serial|reference|ref\.?|invoice|receipt|certificate no|account)\b/i;
 
@@ -75,7 +79,7 @@ const DAY = "(sunday|monday|tuesday|wednesday|thursday|friday|saturday)";
 // Two dates the wrong way round, by the words in front of them.
 const ORDER = [
   [/\b(?:issued?|starts?|from|valid from|effective|commenc\w+|began|begins)\b[^.]{0,15}$/i, /\b(?:expir\w+|ends?|until|valid (?:to|until|through)|terminat\w+)\b[^.]{0,15}$/i, "it expires or ends before it starts"],
-  [/\b(?:born|birth)\b[^.]{0,20}$/i, /\b(?:registered|issued?|graduat\w+|married|died|employed|signed)\b[^.]{0,20}$/i, "it was issued before the person was born"],
+  [/\b(?:born|birth)\b[^.]{0,20}$/i, /\b(?:registered|issued?|printed|graduat\w+|married|died|employed|signed)\b[^.]{0,20}$/i, "it was issued before the person was born"],
   [/\b(?:created|creation date|edited|modified)\b[^.]{0,20}$/i, /\bdated\b[^.]{0,15}$/i, "the file was made after the date it carries"],
 ];
 
@@ -84,7 +88,7 @@ export function byRules(text) {
   const signs = [];
   const dates = datesIn(text);
   for (const date of dates) if (!real(date)) signs.push([`${date[0]} is not a real date`, 3]);
-  const years = [...dates.map(([, , , year]) => year), ...[...text.matchAll(/\b(?:in|from|dated|issued)\b[^.\d]{0,20}(19\d\d|20\d\d)\b/gi)].map(([, year]) => Number(year))].filter((year) => year >= 1900);
+  const years = [...dates.map(([, , , year]) => year), ...[...text.matchAll(/(?:\b(?:in|from|dated|issued|made)\b[^.\d]{0,20}|\b(?:an?|the) )(1[89]\d\d|20\d\d)\b(?!\s*(?:%|people|items|units))/gi)].map(([, year]) => Number(year))].filter((year) => year >= 1800);
   for (const [pattern, since, why] of years.length ? FIRST : []) if (pattern.test(text) && Math.max(...years) < since) signs.push([`${why}, after its date of ${Math.max(...years)}`, 3]);
   for (const [pattern, why, weight] of SIGNS) if (pattern.test(text)) signs.push([why, weight]);
   const time = ([, day, month, year] = []) => (year ? Date.UTC(year, month - 1, day) : NaN);
@@ -103,19 +107,34 @@ export function byRules(text) {
   const died = dates.find(([said]) => /\b(?:death|died|deceased)\b[^.]*$/i.test(text.slice(0, text.indexOf(said))));
   const signed = dates.find(([said]) => /\b(?:signed|executed|made)\b[^.]{0,20}$/i.test(text.slice(0, text.indexOf(said))));
   if (time(died) < time(signed)) signs.push([`it was signed on ${signed[0]}, after the death on ${died[0]}`, 3]);
+  const [, gone, given] = text.match(/\bexpired? (?:in|on)?\s*(\d{4})\b[\s\S]{0,60}\bissued?(?: date)?(?: of| in)?\s*(\d{4})\b/i) ?? [];
+  if (given && given > gone) signs.push([`it was issued in ${given}, after it expired in ${gone}`, 3]);
+  const cited = text.match(/\b(?:cites?|refers? to|mentions?|quotes?|under)\b[^.]{0,60}\b(?:passed|adopted|enacted|signed|issued|published|of)\b[^.\d]{0,10}(\d{4})\b/i)?.[1];
+  if (cited && dates.length && Number(cited) > Math.max(...dates.map(([, , , one]) => one))) signs.push([`it cites something from ${cited}, later than its own date`, 3]);
   if (OFFICIAL.test(text) && FREE_MAIL.test(text)) signs.push(["an official body doesn't write from a free mail address", 3]);
   const sum = sumFault(text);
   if (sum?.fault) signs.push([sum.fault, 3]);
   const next = "Confirm it with the issuer, using contact details from the issuer's own site.";
   const by = "rules";
+  // Net pay is gross pay less what is taken off.
+  const pay = (pattern) => findMoney(text.match(pattern)?.[1] ?? "")[0]?.[0];
+  const [gross, net] = [pay(/\bgross(?: pay| salary)?\b([^,;.]*(?:,\d{3})*[^,;]*)/i), pay(/\bnet(?: pay| salary)?\b([^;]*)/i)];
+  if (gross && net) {
+    const off = [...text.matchAll(/\b(?:tax|pension|insurance|deductions?|national insurance|ni|loan|union dues)\b([^,;]*(?:,\d{3})*)/gi)].map(([, one]) => findMoney(one)[0]?.[0] ?? 0);
+    const due = gross - addUp(off);
+    if (off.some(Boolean) && Math.abs(due - net) > 0.5) signs.push([`net pay should be ${sayMoney(due, findMoney(text)[0][1])}, not ${sayMoney(net, findMoney(text)[0][1])}`, 3]);
+  }
+  const [, courses, each, credits] = text.match(/\b(\d+) (?:courses|modules|subjects|items)\b[^.]*?\b(\d+) credits? each\b[^.]*?\btotal(?: credits)?\D{0,5}(\d+)/i) ?? [];
+  if (courses && courses * each !== Number(credits)) signs.push([`${courses} at ${each} credits come to ${courses * each}, not ${credits}`, 3]);
+  if (/\b(?:pay|asks?(?:ing)? for|send|request\w*)\b[^.]{0,30}\b(?:release|processing|clearance|activation|unlock\w*) fee\b/i.test(text)) signs.push(["it asks for a fee before money is released, as advance-fee fraud does", 3]);
   if (signs.length) {
     const weight = signs.reduce((total, [, one]) => total + one, 0);
     const verdict = weight >= 6 ? "forged" : "suspicious";
     return { verdict, confidence: Math.min(0.95, 0.55 + weight * 0.05), evidence: signs.map(([why]) => why), why: `The deciding point: ${signs[0][0]}.`, next, by };
   }
   if (/\?/.test(text) && !dates.length && !findMoney(text).length) return null;
-  const backed = /(?<!\b(?:not|never|un|be|to be)\s)\b(?:confirmed|verified|matches|matching|found|listed) (?:by|with|in|on|the|its|registry)\b/i.test(text) && "it was confirmed with the issuer or a register";
+  const backed = /(?<!\b(?:not|never|un|be|to be)\s)\b(?:confirmed|verified|matches|matching|match|found|listed) (?:by|with|in|on|the|an?|its|registry)\b/i.test(text) && "it was confirmed with the issuer or a register";
   const facts = [backed, dates.length && `its ${dates.length === 1 ? `date, ${dates[0][0]}, is` : "dates are"} real`, sum?.fits, MARKS.test(text) && "it names a signature, a number or a mark that can be checked"].filter(Boolean);
-  if (facts.length < 2) return { verdict: "inconclusive", confidence: 0.4, evidence: facts.length ? facts : ["no date, sum or mark to check"], why: "There is too little in it to test.", next, by };
+  if (facts.length < 2 && !(backed && /\b(?:number|register|registry|issuer)\b/i.test(text))) return { verdict: "inconclusive", confidence: 0.4, evidence: facts.length ? facts : ["no date, sum or mark to check"], why: "There is too little in it to test.", next, by };
   return { verdict: "authentic", confidence: 0.6, evidence: facts, why: "It agrees with itself and shows no sign of forgery.", next, by };
 }
