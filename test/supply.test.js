@@ -100,3 +100,10 @@ test("takes the newest share price, and allows for a closed exchange but not a d
   await assert.rejects(share({ ticker: "AAPL" }), { status: 503 });
   assert.equal((await call(stocks, get("/v1/share?ticker=zzz&question=How%20much%20is%20IBM%3F"))).body.code, "not_covered");
 });
+
+test("reads the chain from the question when the token doesn't name one", async () => {
+  token({ address: "0x152649ea73beab28c5b49b26eb48f7ead6d4c898", units: 10n ** 24n });
+  assert.equal((await totalSupply({ token: "CAKE", question: "How much CAKE is there on Ethereum?" })).chain, "Ethereum");
+  assert.equal(parseToken("CAKE").chain.name, "BNB Smart Chain");
+  assert.equal(parseToken("CAKE on Ethereum").chain.name, "Ethereum");
+});

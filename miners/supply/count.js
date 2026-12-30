@@ -42,6 +42,9 @@ function namedChain(text) {
   return id ? parseChain(id[1]) : null;
 }
 
+// Tokens whose own chain isn't Ethereum, though a copy of them is there.
+const HOME = { ARB: "arbitrum", CAKE: "bsc", GMX: "arbitrum", JOE: "avalanche", VELO: "optimism", OP: "optimism", AERO: "base" };
+
 export function parseToken(text) {
   const asked = text.trim();
   if (!asked) throw badInput("token must be a token symbol or contract address.");
@@ -59,7 +62,7 @@ export function parseToken(text) {
   if (/^(?:bitcoin|btc)$/i.test(asked)) return { chain: "bitcoin", symbol: "BTC" };
   const chain = namedChain(asked);
   const pick = (tokens) => {
-    if (!chain) return tokens.find((token) => token.symbol === "ARB" && token.chain === "arbitrum") ?? tokens.find((token) => token.chain === "ethereum") ?? tokens[0];
+    if (!chain) return tokens.find((token) => HOME[token.symbol] === token.chain) ?? tokens.find((token) => token.chain === "ethereum") ?? tokens[0];
     return tokens.find((token) => CHAINS[token.chain] === chain) ?? null;
   };
   const words = asked.replace(/['’]s\b/g, "").split(/[^A-Za-z0-9.+₮-]+/).map((word) => word.replace(/[.-]+$/, "")).filter(Boolean);
@@ -198,7 +201,13 @@ async function ofBitcoin() {
 }
 
 export async function totalSupply({ token: asked, question = "" }) {
-  const token = { ...parseToken(asked), text: `${asked} ${question}` };
+  // The chain can stand in the question alone.
+  const chain = namedChain(asked.replace(/0x[0-9a-f]+/gi, " ")) ? null : namedChain(question.replace(/0x[0-9a-f]+/gi, " "));
+  let token = parseToken(asked);
+  if (chain && token.chain !== chain && token.chain !== "bitcoin") {
+    try { token = parseToken(`${asked} on ${chain.name ?? chain}`); } catch (error) { if (token.symbol) throw error; }
+  }
+  token = { ...token, text: `${asked} ${question}` };
   if (token.chain === "bitcoin") return ofBitcoin();
   if (token.chain === "solana") return onSolana(token);
   return token.chain ? fromContract(token) : anywhere(token);
