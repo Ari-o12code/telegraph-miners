@@ -84,6 +84,7 @@ function finish(ecosystem, [, rawName, version]) {
 }
 
 const RANK = { UNKNOWN: 0, LOW: 1, MODERATE: 2, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
+const NAMED = 12;
 const LABEL = ["unrated", "low", "medium", "high", "critical"];
 
 function rankOf(entry) {
@@ -111,10 +112,25 @@ export function groupFindings(entries) {
     groups.push(merged);
   }
   const best = (ids) => [...ids].sort((a, b) => (/^CVE-/.test(b) - /^CVE-/.test(a)) || (/^GHSA-/.test(b) - /^GHSA-/.test(a)) || a.localeCompare(b))[0];
-  return groups.map(({ ids, rank }) => ({ id: best(ids), ids: [...ids], rank })).sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+  return groups.map(({ ids, rank }) => ({ id: best(ids), other: [...ids].find((id) => /^GHSA-/.test(id) && id !== best(ids)) ?? null, ids: [...ids], rank })).sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
 }
 
-export async function reviewPackage({ ecosystem, name, version }, advisory) {
+const COUNTED = "(?:\\s+(?:known|open|osv|osv\\.dev|matching|listed))*(?:\\s+(?:advisor(?:y|ies)|vulnerabilit(?:y|ies)|flaws?|findings?|issues?|cves?|ids?|records?))?";
+const VERDICT = "secure|safe|clean|pass|fail|insecure|vulnerable|unsafe|needs? (?:changes|work|review|fix(?:es|ing)?)|(?:low|medium|moderate|high|critical)(?: risk)?|approved?|reject(?:ed)?|warn(?:ing)?|block(?:ed)?";
+const RULE = new RegExp(`(?<![\\w.@-])(?:(no|none|zero)|(?:between\\s+)?(\\d{1,3})\\s*(?:to|-|\\u2013|and|through)\\s*(\\d{1,3})|(?:at least\\s+)?(\\d{1,3})\\s*(?:or (?:more|above|over)|\\+|and (?:up|above|over))|(at least|more than|over|up to|fewer than|less than)\\s+(\\d{1,3})|(\\d{1,3}))${COUNTED}\\s*(?:=|:|->|=>|\\u2192|means|is|are|gives|makes it|counts as)\\s*["'\\u201c]?(${VERDICT})\\b`, "gi");
+
+// The caller's own rule for the verdict, such as "0 = Secure; 1 to 4 = Needs changes; 5 or more = Insecure".
+export function verdictBy(question, count) {
+  const steps = [...question.matchAll(RULE)].map(([, none, from, to, least, word, edge, exact, label]) => {
+    const size = Number(edge);
+    const [low, high] = none ? [0, 0] : from ? [Number(from), Number(to)] : least ? [Number(least), Infinity] : exact ? [Number(exact), Number(exact)]
+      : /at least/i.test(word) ? [size, Infinity] : /more|over/i.test(word) ? [size + 1, Infinity] : /up to/i.test(word) ? [0, size] : [0, size - 1];
+    return { low, high, label: label[0].toUpperCase() + label.slice(1).toLowerCase() };
+  });
+  return steps.length > 1 ? steps.find(({ low, high }) => count >= low && count <= high)?.label ?? null : null;
+}
+
+export async function reviewPackage({ ecosystem, name, version }, advisory, question = "") {
   const entries = [];
   let token;
   for (let page = 0; ; page += 1) {
@@ -135,13 +151,15 @@ export async function reviewPackage({ ecosystem, name, version }, advisory) {
   const found = groupFindings(entries);
   const what = `${name} ${version} (${ecosystem})`;
   const top = found[0]?.rank ?? 0;
-  const verdict = found.length === 0 ? "Secure" : top >= 3 ? "Insecure" : "Needs changes";
+  const ruled = verdictBy(question, found.length);
+  const verdict = ruled ?? (found.length === 0 ? "Secure" : top >= 3 ? "Insecure" : "Needs changes");
+  const records = entries.filter(({ withdrawn }) => !withdrawn).length;
   const summary = found.length === 0
     ? `OSV.dev lists no known vulnerability in ${what}. That covers published advisories only.`
-    : `${what} has ${found.length} known ${found.length === 1 ? "vulnerability" : "vulnerabilities"}, the worst rated ${LABEL[top]}: ${found.slice(0, 3).map(({ id }) => id).join(", ")}${found.length > 3 ? " and others" : ""}.`;
+    : `${what} has ${found.length} known ${found.length === 1 ? "vulnerability" : "vulnerabilities"}, ${found.length > 1 ? "most severe first: " : "rated "}${found.slice(0, NAMED).map(({ id, other, rank }) => (found.length > 1 ? `${id} (${[other, LABEL[rank]].filter(Boolean).join(", ")})` : `${LABEL[rank]}: ${id}${other ? ` (${other})` : ""}`)).join(", ")}${found.length > NAMED ? ` and ${found.length - NAMED} more` : ""}.${records > found.length ? ` OSV.dev lists them under ${records} records, since one flaw can have several.` : ""}`;
   const listed = advisory && found.some(({ ids }) => ids.some((id) => id.toUpperCase() === advisory));
   const named = !advisory ? "" : listed ? ` ${advisory} affects this version.` : ` ${advisory} is not listed for this version.`;
-  return { kind: "package", verdict, vulnerability_count: found.length, issues: found.slice(0, 50).map(({ id }) => id), ...(advisory ? { advisory, affected: listed } : {}), summary: summary + named, source: "OSV.dev", answer: `${found.length}. ${verdict}. ${summary}${named}` };
+  return { kind: "package", verdict, vulnerability_count: found.length, issues: found.slice(0, 50).map(({ id }) => id), advisories: found.slice(0, 50).map(({ id, other }) => other ?? id), ...(advisory ? { advisory, affected: listed } : {}), summary: summary + named, source: "OSV.dev", answer: `${found.length}. ${verdict}. ${summary}${named}${ruled ? ` The verdict follows your rule for ${found.length}.` : ""}` };
 }
 
 const DEPS = "api.deps.dev";
@@ -195,8 +213,8 @@ export function namedPackage(input) {
 }
 
 const WORST = { Secure: 0, "Needs changes": 1, Insecure: 2 };
-export async function reviewPackages(items, advisory) {
-  const done = await Promise.all(items.map((item) => reviewPackage(item, advisory)));
+export async function reviewPackages(items, advisory, question = "") {
+  const done = await Promise.all(items.map((item) => reviewPackage(item, advisory, items.length === 1 ? question : "")));
   if (done.length === 1) return done[0];
   const verdict = done.map((one) => one.verdict).sort((a, b) => WORST[b] - WORST[a])[0];
   const count = done.reduce((sum, one) => sum + one.vulnerability_count, 0);

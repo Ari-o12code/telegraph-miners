@@ -63,7 +63,8 @@ export async function review(target, ai, question = "") {
   }
   const site = repository || BUILD_STEPS.test(target) ? null : parseSite(target);
   const packages = site ? [] : await findPackages(target);
-  if (packages.length > 0) return cache.get(JSON.stringify([packages, advisories[0]]), 60 * MINUTE, () => reviewPackages(packages, advisories[0]?.toUpperCase())).then((found) => (packages.length === 1 ? weighAlert(found, packages[0], `${target} ${question}`) : found));
+  const advisory = (advisories[0] ?? question.match(ADVISORY)?.[0])?.toUpperCase();
+  if (packages.length > 0) return cache.get(JSON.stringify([packages, advisory, question]), 60 * MINUTE, () => reviewPackages(packages, advisory, `${target} ${question}`)).then((found) => (packages.length === 1 ? weighAlert(found, packages[0], `${target} ${question}`) : found));
   if (site) return cache.get(`site ${site}`, 10 * MINUTE, () => reviewSite(site));
   if (advisories.length > 0 && target.length < 200) return cache.get(advisories[0], 60 * MINUTE, () => reviewAdvisory(advisories[0]));
   return cache.get(`text ${target}`, 60 * MINUTE, () => readCode(target, ai));

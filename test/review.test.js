@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { looksLikeCode, reviewCode } from "../miners/review/code.js";
 import { baseScore } from "../miners/review/cvss3.js";
-import { groupFindings, parsePackage, reviewPackage } from "../miners/review/packages.js";
+import { groupFindings, parsePackage, reviewPackage, verdictBy } from "../miners/review/packages.js";
 import { parseSite, readHeaders } from "../miners/review/site.js";
 import service from "../miners/review/index.js";
 import { call, get, json, mockFetch, openLimits } from "./helpers.js";
@@ -209,4 +209,12 @@ test("uses the model for code, and refuses a reply it can't check", async () => 
   assert.deepEqual([judged.body.verdict, judged.body.issues, judged.body.vulnerability_count, /<b>/.test(judged.body.answer)], ["Insecure", ["CWE-89"], 1, false]);
   const bad = await call(service, get(`/v1/review?target=${encodeURIComponent('q = "SELECT * FROM t WHERE id = " + request.args["x"]; db.execute(q)')}`), env({ response: "I can't say" }));
   assert.equal(bad.body.source, "pattern checks");
+});
+
+test("follows the caller's own rule for the verdict", () => {
+  const rule = "0 advisories means safe, 1-2 means needs review and more than 2 means insecure";
+  assert.deepEqual([0, 2, 3].map((count) => verdictBy(rule, count)), ["Safe", "Needs review", "Insecure"]);
+  const listed = "None = Secure; 1 to 3 = Needs changes; 4 or more = Insecure. List the worst first.";
+  assert.deepEqual([0, 3, 4].map((count) => verdictBy(listed, count)), ["Secure", "Needs changes", "Insecure"]);
+  for (const text of ["", "lodash 4.17.11 is safe?", "0 = Secure."]) assert.equal(verdictBy(text, 0), null, text);
 });
