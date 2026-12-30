@@ -43,6 +43,13 @@ const AIR = [
   air("6.45, 3.39", "", /6\.45, 3\.39 is \d+/), air("Jakarta", "Compare air quality in Jakarta and Singapore", /Jakarta, Indonesia.*Singapore|Singapore.*Jakarta, Indonesia/), air("Warsaw, Poland", "What is the European air quality index in Warsaw now?", /European index is \d+/), air("What does an AQI of 165 mean?", "", /^An AQI of 165 is Unhealthy/), air("PM2.5 40 µg/m3", "What AQI does a PM2.5 of 40 µg/m3 give?", /AQI of 112/), air("How is the AQI calculated?", "", /breakpoints/),
   air("Chiang Mai", "Should children with asthma stay indoors in Chiang Mai today?", /^(?:Yes|No)\. /), air("Santiago, Chile", "Average air quality in Santiago, Chile over the past week", /past 7 days.*average is \d+/),
 ];
+const move = (transfer, question, pattern) => ["transfers", "/v1/transfer", { transfer, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const [USDT_MOVE, ETHER_MOVE, COIN_MOVE] = ["0xe06c51efa1b7e2ab0bbc55fe177488aa3b662dbfca01cd174fa00a315baf3923", "0xabaaa842a9f22dde3c871db7ae331544cd334560f34f7ddf2b2c5b773d41104c", "9dad0e92bd38c113942c842b072d5ace12fae0f3cff1f4c717cceacf129701bd"];
+const TRANSFERS = [
+  move(USDT_MOVE, "", /^Yes, the transfer is confirmed: 20,000 USDT/), move(USDT_MOVE, `Verify that 20,000 USDT reached 0xec1d1e684cb6c6ce5dcc5a36fce8f0b08a21bef3 on Ethereum in ${USDT_MOVE}`, /^Yes, .*so it is final/), move(USDT_MOVE, `Did tx ${USDT_MOVE} send 25,000 USDT to 0xec1d1e684cb6c6ce5dcc5a36fce8f0b08a21bef3?`, /^No, .*20,000 USDT, not 25,000/), move(USDT_MOVE, `Was ${USDT_MOVE} a USDC payment?`, /^No, .*it moved USDT, not USDC/),
+  move(USDT_MOVE, `Check transfer ${USDT_MOVE} on Base`, /it is on Ethereum, not Base/), move(ETHER_MOVE, "Has this ETH transfer been confirmed on Ethereum, and how much was it?", /^Yes, .*0\\.6305\d* ETH/), move(COIN_MOVE, "", /^Yes, .*0\\.05778707 BTC.*Bitcoin in block 982291/), move(COIN_MOVE, `Did bc1qxx5uszu7t69zanugkxhmk8x9dq2xkrtsv7xhy7 pay 0.06 BTC in ${COIN_MOVE}?`, /^No, .*0\\.05778707 BTC, not 0\\.06/),
+  move("3LQk6RNVpk18uikB2b3XPSgY8qS92QCfmMdXfZevsbJ4HaqrV7geftxnS8F6YZh4NFBJdp7XxbhEHtrLf31Tmd9j", "Did this Solana USDC transfer succeed?", /^Yes, .*USDC.*Solana/), move(`0x${"ab".repeat(32)}`, "Did this payment go through?", /^No\\. I found no transaction/), move("5000 USDT", "The buyer says they sent me 5000 USDT to 0x00000000219ab540356cbb839cbe05303d7705fa. Did it arrive?", /^I can't confirm that transfer without its transaction hash/), move("Can a confirmed crypto transfer be reversed?", "", /can't be reversed/), move("How many confirmations does a Bitcoin payment need?", "", /6 blocks/),
+];
 const patch = (text, passed) => ["changes", "/v1/patch", { patch: text }, "passed", is(passed)];
 const CHANGES = [
   change("Baseline run: 212 passed, 0 failed. After merging the cache refactor: 209 passed, 3 failed (test_ttl_expiry, test_evict_lru, test_warm_start). Is this a regression?", "fail"),
@@ -205,7 +212,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

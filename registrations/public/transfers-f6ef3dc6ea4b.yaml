@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: plain-transfer-check
+protocol: generic
+name: Plain Transfer Check
+description: >-
+  Whether a crypto transfer really happened, from its transaction hash: status, sender, recipient, token, amount and confirmations, checked against what was claimed. Covers Bitcoin, Ethereum and seven more EVM chains, Solana and Tron, and spots tokens that copy a known name.
+base_url: https://miner-transfers.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/transfer
+    external_path: /v1/transfer
+    method: GET
+    description: Whether one crypto transfer happened as claimed, with its status, parties, token and amount.
+    intents: [CRYPTO_TRANSFER_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: transfer
+            type: string
+            intents: ["*"]
+            description: The transaction hash or signature, with the chain and any sender, recipient, token and amount to check.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [CRYPTO_TRANSFER_VERIFY_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [transfer]
+  properties:
+    transfer:
+      type: string
+      description: The transaction hash or signature, with the chain and any sender, recipient, token and amount to check.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    verified: { type: [boolean, "null"] }
+    status: { type: [string, "null"] }
+    chain: { type: [string, "null"] }
+    from: { type: [string, "null"] }
+    to: { type: [string, "null"] }
+    amount: { type: [number, "null"] }
+    token: { type: [string, "null"] }
+    block_number: { type: [integer, "null"] }
+    confirmations: { type: [integer, "null"] }
+    timestamp: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  CRYPTO_TRANSFER_VERIFY_GENERAL:
+    endpoint: /v1/transfer
+    input:
+      transfer: { from: transfer }
+      question: { from: question }
+    output:
+      verified: { path: verified }
+      status: { path: status }
+      chain: { path: chain }
+      from: { path: from }
+      to: { path: to }
+      amount: { path: amount }
+      token: { path: token }
+      block_number: { path: block_number }
+      confirmations: { path: confirmations }
+      timestamp: { path: timestamp }
