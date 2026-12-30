@@ -48,8 +48,9 @@ export async function resolve(name, type) {
 }
 
 const list = (records) => {
-  const shown = records.slice(0, 3).map((record) => (record.length > 80 ? `${record.slice(0, 77)}...` : record.replace(/\.$/, "")));
-  return shown.join("; ") + (records.length > 3 ? `; and ${records.length - 3} more` : "");
+  const short = records.reduce((sum, { length }) => sum + Math.min(length, 80), 0) <= 700 ? 12 : 5;
+  const shown = records.slice(0, short).map((record) => (record.length > 80 ? `${record.slice(0, 77)}...` : record.replace(/\.$/, "")));
+  return shown.join("; ") + (records.length > short ? `; and ${records.length - short} more` : "");
 };
 
 export async function lookUpRecord(rawName, rawType) {
