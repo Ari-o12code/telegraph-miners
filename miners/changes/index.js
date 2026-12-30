@@ -4,6 +4,7 @@ import { createGitHub } from "./github.js";
 import { gitlabPatch, gitlabRegression, parseGitLab } from "./gitlab.js";
 import { judgePatch, judgeRegression, openPatch, openRegression } from "./judge.js";
 import { patchFromText, regressionFromText } from "./results.js";
+import { faultIn, isStatistics, judgeStatistics, workedOut } from "./stats.js";
 import { parseTarget } from "./target.js";
 import { verifyPatch, verifyRegression } from "./verify.js";
 
@@ -48,7 +49,18 @@ function answer(kind, verify, { gitlab, fromText, judge, open }) {
   };
 }
 const patch = answer("patch", verifyPatch, { gitlab: gitlabPatch, fromText: patchFromText, judge: judgePatch, open: openPatch });
-const regression = answer("regression", verifyRegression, { gitlab: gitlabRegression, fromText: regressionFromText, judge: judgeRegression, open: openRegression });
+const software = answer("regression", verifyRegression, { gitlab: gitlabRegression, fromText: regressionFromText, judge: judgeRegression, open: openRegression });
+
+// "Regression" can also mean the statistical kind.
+async function regression({ change, question = "" }, env) {
+  const text = change.includes(question) ? change : `${change}\n${question}`;
+  if (!isStatistics(text)) return software(change, env);
+  const worked = workedOut(text);
+  if (worked) return worked;
+  const known = faultIn(text);
+  if (!env.AI) return known ?? software(change, env);
+  return cache.get(`statistics ${text}`, 30 * MINUTE, () => judgeStatistics(env.AI, text)).catch((error) => { if (known) return known; throw error; });
+}
 
 export default createService({
   about: {
@@ -60,6 +72,6 @@ export default createService({
   kinds: { github: /github\.com|[\w-]+\/[\w.-]+[@#]/i, gitlab: /gitlab/i, results: /\b(?:pass|fail)/i, code: /[{};]|^[+-]\s/m, metric: /\d(?:\.\d+)?\s*(?:%|ms|s\b|mb)/i, before_after: /before|after|baseline|previous/i, sentence: /\?/ },
   routes: {
     "/v1/patch": { reads: "patch", params: { patch: { required: true, max: 6000, multiline: true } }, handle: (params, env) => patch(params.patch, env) },
-    "/v1/regression": { reads: "change", params: { change: { required: true, max: 6000, multiline: true } }, handle: (params, env) => regression(params.change, env) },
+    "/v1/regression": { reads: "change", params: { change: { required: true, max: 6000, multiline: true } }, handle: (params, env) => regression(params, env) },
   },
 });
