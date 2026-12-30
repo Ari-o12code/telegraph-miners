@@ -7,7 +7,7 @@ const longDay = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.sl
 const FILLER = new Set("who what which when where how did does do was were is are has have had will would the a an of in on at to for by from and or that this it its their as be been than with into about out final finals result results outcome outcomes event events market happen happened happens occur occurred resolve resolved settle settled verify confirm check true false claim whether if please tell me say says said actual actually official officially end ended turn come take place took win won wins winner winners winning champion champions champion's championship title victory beat defeated become became get got year date yet ever".split(" "));
 // Words that make an event a different one when only one side has them.
 const SIDE = /\b(?:january|february|march|april|june|july|august|september|october|november|december|mvp|another|trailer|online|game|games|place|\d+(?:st|nd|rd|th)|pole|matchup|toss|halftime|gatorade|anthem|announcers?|second|third|2nd|3rd|4th|runner|margin|conference|division|region|group|stage|round|seed|ballot|popular|vote|votes|turnout|nominat\w*|nominees?|televote|jury|top|performer|perform|attend|say|women|womens|men|mens|t20|rugby|basketball|club|blitz|rapid|junior|u19|last|first|home|exact|state|states|electoral|governor|senate|house|vice|primary|tipping|unbeaten|sponsor|worn|brand|glove|boot|golden|speech|rigged|parlay|props|song|commercial|ads|athlete)\b/g;
-const NORMAL = [[/\bbig game\b/gi, "super bowl"], [/\bpro football championship\b/gi, "super bowl"], [/\bpro football\b(?=.*champion)/gi, "super bowl"], [/\buefa champions league\b|\bucl\b/gi, "champions league"], [/\bfifa world cup\b/gi, "world cup"], [/\b(winter|summer) games\b/gi, "$1 olympics"], [/\bethereum\b/gi, "eth"], [/\b(?:academy awards?|oscars?)\b/gi, "oscars"], [/\bus presidential\b|\bunited states presidential\b/gi, "presidential"], [/\bformula (?:1|one)\b/gi, "f1"], [/\bafrica cup of nations\b/gi, "afcon"], [/\bfederal reserve\b|\bfomc\b/gi, "fed"], [/\binterest rates?\b/gi, "rates"], [/\bbtc\b/gi, "bitcoin"], [/\bgrand theft auto\b/gi, "gta"]];
+const NORMAL = [[/\bbig game\b/gi, "super bowl"], [/\bpro football championship\b/gi, "super bowl"], [/\bpro football\b(?=.*champion)/gi, "super bowl"], [/\buefa champions league\b|\bucl\b/gi, "champions league"], [/\bfifa world cup\b/gi, "world cup"], [/\b(winter|summer) games\b/gi, "$1 olympics"], [/\beth\b/gi, "ethereum"], [/\b(?:academy awards?|oscars?)\b/gi, "oscars"], [/\bus presidential\b|\bunited states presidential\b/gi, "presidential"], [/\bformula (?:1|one)\b/gi, "f1"], [/\bafrica cup of nations\b/gi, "afcon"], [/\bfederal reserve\b|\bfomc\b/gi, "fed"], [/\binterest rates?\b/gi, "rates"], [/\bbtc\b/gi, "bitcoin"], [/\bgrand theft auto\b/gi, "gta"]];
 const normal = (text) => NORMAL.reduce((said, [from, to]) => said.replace(from, to), text);
 const keys = (text) => [...new Set(plain(normal(text)).split(" ").filter((word) => word.length > 1 && !FILLER.has(word)))];
 const same = (a, b) => a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, -1)) || b.startsWith(a.slice(0, -1))));
@@ -20,7 +20,7 @@ const yearsIn = (text) => [...text.matchAll(/\b((?:19|20)\d{2})(?:\s?[-–/]\s?(
 
 // How well an event answers what is asked, from 0 to 1.
 const NATIONS = /^(?:ukrainian|russian|scottish|welsh|irish|canadian|chinese|indian|german|french|spanish|italian|dutch|turkish|greek|polish|danish|swedish|norwegian|egyptian|saudi|brazilian|mexican|japanese|korean|australian|belgian|portuguese|austrian|swiss|czech|croatian|serbian|romanian|israeli|iranian|bangladesh|pakistani)$/;
-function closeness(event, wanted, years, today, past, amounts = []) {
+function closeness(event, wanted, years, today, past, amounts = [], extremes = []) {
   const title = keys(event.title);
   const markets = keys(event.markets.slice(0, 40).map(({ name, question }) => `${name} ${question}`).join(" "));
   const words = wanted.filter((word) => !/^(?:19|20)\d{2}$/.test(word));
@@ -34,6 +34,7 @@ function closeness(event, wanted, years, today, past, amounts = []) {
   // A figure or a proper word that the event never mentions makes it another event.
   if (amounts.length) score -= amounts.some((size) => sizes(`${event.title} ${event.markets.map(({ name, question }) => `${name} ; ${question}`).join(" ; ")}`).includes(size)) ? 0 : 0.5;
   if (words.length > 2) score -= words.filter((word) => word.length > 3 && !inside(title, word) && !inside(markets, word)).length * 0.12;
+  score -= extremes.filter((word) => !has(event.title, word)).length * 0.3;
   const titleYears = yearsIn(dated(event.title));
   if (years.length === 1 && titleYears.length && !titleYears.includes(years[0])) return score - 0.6;
   const said = yearsIn(`${dated(event.title)} ${event.markets.map(({ name, question }) => `${name} ${question}`).join(" ")}`);
@@ -56,7 +57,8 @@ const titled = (title) => title.replace(/\bBig Game\b/g, "Super Bowl").replace(/
 // The one of several outcomes that the question names.
 const pointed = (event, text) => event.markets.filter((market) => nameOf(market).length > 2 && (has(text, nameOf(market)) || (nameOf(market).split(" ").length > 1 && has(text, nameOf(market).split(" ").at(-1)) && /^\D{4,}$/.test(nameOf(market).split(" ").at(-1))))).sort((a, b) => Number(has(text, nameOf(b))) - Number(has(text, nameOf(a))) || nameOf(b).length - nameOf(a).length)[0] ?? null;
 // Several outcomes, none of them named, can't settle a yes or no question.
-const vague = (event, { question, text }) => isYesNo(question) && event.markets.length > 1 && !pointed(event, text) && !/\b(?:winner|champion|(?:who|which \w+) will win|when|by|before)\b/i.test(event.title) && !MOVES.some(([wanted]) => wanted.test(question));
+const lacks = (event, question) => { const all = plain(normal(`${event.title} ${event.markets.map(({ name, question: asked }) => `${name} ${asked}`).join(" ")}`)); return (normal(question).replace(/['’]s\b/g, "").match(/(?<!^\W*)(?<![.?!]\s)\b\p{Lu}[\p{L}'’]{3,}/gu) ?? []).some((word) => !FILLER.has(plain(word)) && !inside(all.split(" "), plain(word))); };
+const vague = (event, { question, text }) => isYesNo(question) && lacks(event, question) || isYesNo(question) && event.markets.length > 1 && !pointed(event, text) && !/\b(?:winner|champion|(?:who|which \w+) will win|when|by|before)\b/i.test(event.title) && !event.markets.some(({ question: asked }) => /\b(?:by|before)\b/i.test(asked)) && !MOVES.some(([wanted]) => wanted.test(question));
 async function fromEvent(event, { question, text, short }) {
   const closed = event.markets.filter(({ closed: done }) => done);
   const winners = closed.filter(settledYes);
@@ -112,8 +114,9 @@ function open(event, base) {
 // Older events, from the encyclopedia page and the structured record behind it.
 async function fromPages({ question, text }, wanted, years) {
   const words = wanted.join(" ");
-  const pages = (await pagesOn(words, 4)).filter(({ title }) => !/^list of|statistics|broadcast|squads?$|interference|aftermath|opinion poll|campaign|timeline|reactions|controvers|allegations|endorsements/i.test(title));
-  const rated = pages.map((page, at) => { const title = keys(page.title); const body = keys(`${page.title} ${page.text.slice(0, 1500)}`); const rest = wanted.filter((word) => !/^(?:19|20)\d{2}$/.test(word)); return { page, score: (rest.filter((word) => inside(title, word)).length + rest.filter((word) => inside(body, word)).length) / Math.max(1, rest.length * 2) + (years.length ? (years.some((year) => page.title.includes(year)) ? 0.3 : years.some((year) => page.text.includes(year)) ? 0.1 : -0.5) : 0) - at * 0.12 - title.filter((word) => !inside(wanted, word) && !/^(?:19|20)\d{2}$/.test(word)).length * 0.03 }; }).sort((a, b) => b.score - a.score);
+  const found = (await Promise.all([pagesOn(words, 4).catch(() => []), years.length && /\b(?:cup|league|open|championship)\b/i.test(words) ? pagesOn(`${years.at(-1)} ${wanted.filter((word) => !/^\d+$/.test(word)).join(" ")} final`, 3).catch(() => []) : [], text.length < 160 ? pagesOn(text.split("\n").at(-1).replace(/[^\p{L}\p{N}' -]/gu, " "), 3).catch(() => []) : []])).flat();
+  const pages = found.filter(({ title }, at) => found.findIndex((one) => one.title === title) === at).filter(({ title }) => !/^list of|statistics|broadcast|squads?$|interference|aftermath|opinion poll|campaign|timeline|reactions|controvers|allegations|endorsements/i.test(title));
+  const rated = pages.map((page, at) => { const title = keys(page.title); const body = keys(`${page.title} ${page.text.slice(0, 1500)}`); const rest = wanted.filter((word) => !/^(?:19|20)\d{2}$/.test(word)); return { page, score: (rest.filter((word) => inside(title, word)).length + rest.filter((word) => inside(body, word)).length) / Math.max(1, rest.length * 2) + (years.length ? (years.some((year) => page.title.includes(year)) ? (yearsIn(page.title).some((year) => !years.includes(year)) ? -0.1 : 0.3) : years.some((year) => page.text.includes(year)) ? 0.1 : -0.5) : 0) - at * 0.05 - [...new Set(normal(page.title).toLowerCase().match(SIDE) ?? [])].filter((word) => !inside(wanted, word) && !has(text, word)).length * 0.2 - title.filter((word) => !inside(wanted, word) && !/^(?:19|20)\d{2}$/.test(word)).length * 0.03 }; }).sort((a, b) => b.score - a.score);
   const best = rated[0];
   if (!best || best.score < 0.45) return null;
   const { page } = best;
@@ -144,18 +147,23 @@ export async function eventOutcome({ event = "", question = "" }, _env, now = ne
   const years = yearsIn(text);
   const topic = wanted.filter((word) => !/^(?:19|20)\d{2}$/.test(word));
   // The search wants few words, so the topic is tried alone, with "winner" and with the year.
-  const tries = [...new Set([topic.slice(0, 6).join(" "), `${topic.slice(0, 5).join(" ")} champion ${years[0] ?? ""}`.trim(), `${topic.slice(0, 5).join(" ")} winner`, `${topic.slice(0, 5).join(" ")} ${years[0] ?? "champion"}`, ...(/super bowl/.test(normal(short).toLowerCase()) ? ["big game champion", "super bowl champion"] : []), ...(question && question !== event ? [keys(question).slice(0, 6).join(" ")] : [])])].filter((one) => one.trim().length > 2).slice(0, 6);
+  const tries = [...new Set([topic.slice(0, 6).join(" "), `${topic.slice(0, 5).join(" ")} champion ${years[0] ?? ""}`.trim(), `${topic.slice(0, 5).join(" ")} winner`, `${topic.slice(0, 5).join(" ")} ${years[0] ?? "champion"}`, ...(/super bowl/.test(normal(short).toLowerCase()) ? ["big game champion", "super bowl champion"] : []), ...(question && question !== event ? [keys(question).slice(0, 6).join(" "), keys(question).filter((word) => !/^\d{1,3}$|^\d+k$/.test(word)).slice(0, 5).join(" ")] : [])])].filter((one) => one.trim().length > 2).slice(0, 7);
   const old = years.length > 0 && Math.max(...years.map(Number)) < 2021;
   const found = old ? [] : (await Promise.all(tries.map((one) => searchEvents(one, 12).catch(() => [])))).flat();
   const full = keys(text).slice(0, 16);
   const amounts = sizes(text);
-  const past = /^\W*(?:who won|did|was|were|which \w+ won|what won|has|have)\b|\bwon\b/i.test(question);
+  const extremes = [...new Set(text.toLowerCase().match(/\b(?:most|fewest|highest|lowest|youngest|oldest|fastest|biggest|largest)\b/g) ?? [])].filter((word) => !(word === "most" && /most recent/i.test(text)));
+  const past = /^\W*(?:who won|did|was|were|(?:who|what|which(?: \w+)+) (?:was|were|became|got|took)|which \w+ won|what won|has|have)\b|\bwon\b/i.test(question);
   const seen = new Set();
-  const rated = found.filter(({ slug, markets }) => markets.length && !seen.has(slug) && seen.add(slug)).map((one) => ({ one, score: Math.max(closeness(one, wanted, years, today, past, amounts), closeness(one, full, years, today, past, amounts)) })).sort((a, b) => b.score - a.score);
-  const best = rated.filter(({ one }) => !vague(one, { question: question || event, text }))[0];
+  const rated = found.filter(({ slug, markets }) => markets.length && !seen.has(slug) && seen.add(slug)).map((one) => ({ one, score: Math.max(closeness(one, wanted, years, today, past, amounts, extremes), closeness(one, full, years, today, past, amounts, extremes)) })).sort((a, b) => b.score - a.score);
+  const fair = rated.filter(({ one }) => !vague(one, { question: question || event, text }));
+  // Something said to be over is looked for among settled events and pages before open ones.
+  const over = past && /\b(?:won|win|winner|champions?|named|awarded|elected|crowned)\b/i.test(text) && years.length > 0 && Math.max(...years.map(Number)) <= Number(today.slice(0, 4));
+  const best = over && fair[0] && !fair[0].one.closed && !fair[0].one.markets.some(settledYes) ? null : fair[0];
   if (best && best.score >= 0.72) return fromEvent(best.one, { question: question || event, text, short: event });
   const page = await fromPages({ question: question || event, text }, wanted, years).catch(() => null);
   if (page) return page;
+  if (!best && fair[0]?.score >= 0.72 && !yearsIn(dated(fair[0].one.title)).some((year) => !years.includes(year))) return fromEvent(fair[0].one, { question: question || event, text, short: event });
   if (best && best.score >= 0.6) return fromEvent(best.one, { question: question || event, text, short: event });
   throw notFound(`I couldn't find a settled result for ${short.slice(0, 100)}. Name the event and its year.`);
 }

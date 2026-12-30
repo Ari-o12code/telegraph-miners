@@ -57,6 +57,7 @@ function deadline(text, asked) {
 // The rules written out in the request, applied to what is asked.
 export function fromTerms(full, asked) {
   // "Minimum $90" bounds a fee and is not a price of its own.
+  if (/no-?show[^.;\n]{0,40}(?:forfeit\w*|loses?|no refund|non-?refundable|no value)/i.test(full) && /(?:didn.?t|did not|never|not) (?:show|turn) up|missed (?:my|the) flight|no-?show/i.test(asked)) return { refundable: false, change_fee: null, rules: [], answer: "Nothing. The terms say a no-show forfeits the ticket, so no refund is due under the fare. Ask for the unused government taxes back, since many airlines return those." };
   const least = full.match(new RegExp(`\\b(?:min(?:imum)?(?: (?:fee|charge))?(?: of)?|at least|not less than)\\s+${CASH}`, "i"));
   const text = least ? full.replace(least[0], " ") : full;
   const cut = deadline(text, asked);

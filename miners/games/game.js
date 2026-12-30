@@ -40,9 +40,15 @@ const tail = (name) => short(name).split(" ").at(-1);
 const CITY = { washington: ["commanders", "wizards"], dallas: ["cowboys", "mavericks"], philadelphia: ["eagles", "76ers"], "green bay": ["packers"], "kansas city": ["chiefs"], chicago: ["bears", "bulls"], detroit: ["lions", "pistons"], minnesota: ["vikings", "timberwolves"], "tampa bay": ["buccaneers"], "new orleans": ["saints", "pelicans"], atlanta: ["falcons", "hawks"], carolina: ["panthers"], charlotte: ["hornets"], arizona: ["cardinals"], phoenix: ["suns"], seattle: ["seahawks"], "san francisco": ["49ers"], "golden state": ["warriors"], denver: ["broncos", "nuggets"], "las vegas": ["raiders"], buffalo: ["bills"], miami: ["dolphins", "heat"], "new england": ["patriots"], boston: ["celtics"], pittsburgh: ["steelers"], baltimore: ["ravens"], cleveland: ["browns", "cavaliers"], cincinnati: ["bengals"], houston: ["texans", "rockets"], indianapolis: ["colts"], indiana: ["pacers"], jacksonville: ["jaguars"], tennessee: ["titans"], milwaukee: ["bucks"], toronto: ["raptors"], brooklyn: ["nets"], orlando: ["magic"], memphis: ["grizzlies"], "san antonio": ["spurs"], "oklahoma city": ["thunder"], utah: ["jazz"], portland: ["trail blazers"], sacramento: ["kings"] };
 const nicknames = (name) => CITY[plain(name)] ?? [];
 // A team fits by its whole name, or by the nickname at the end of it.
-const ALIAS = { munich: "munchen", psg: "paris saint-germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", wolves: "wolverhampton", "inter milan": "internazionale", inter: "internazionale", usa: "united states", "tottenham": "tottenham hotspur", "spurs fc": "tottenham hotspur", "sporting lisbon": "sporting cp", "ny": "new york" };
-const aliased = (name) => plain(name).replace(/\b(?:man utd|man united|man city|inter milan|sporting lisbon|munich|psg|wolves|inter|usa)\b/g, (one) => plain(ALIAS[one]));
-export const fits = (title, name) => nicknames(name).some((one) => has(title, one)) || has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|women)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
+const ALIAS = { munich: "munchen", psg: "paris saint-germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", wolves: "wolverhampton", "inter milan": "internazionale", inter: "internazionale", usa: "united states", "tottenham": "tottenham hotspur", "spurs fc": "tottenham hotspur", "sporting lisbon": "sporting cp", "ny": "new york", "atletico madrid": "atletico de madrid", "athletic bilbao": "athletic club" };
+const aliased = (name) => plain(name).replace(/\b(?:atletico madrid|athletic bilbao|man utd|man united|man city|inter milan|sporting lisbon|munich|psg|wolves|inter|usa)\b/g, (one) => plain(ALIAS[one]));
+export const fits = (title, name) => nicknames(name).some((one) => has(title, one)) || has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|milan|london|york|jersey|louis|women|hotspur)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
+// A bare nickname means the professional team, unless a college is asked for.
+export const proOnly = (list, text, name = "") => {
+  if (/\b(?:college|ncaa|university|state|cfb|cbb|march madness)\b/i.test(text) || plain(name).split(" ").length > 2) return list;
+  const pro = list.filter((one) => !/^(?:cfb|cbb|cwbb|ncaa)/.test(one.league ?? one.slug ?? ""));
+  return pro.length ? pro : list;
+};
 export const sides = (title) => title.replace(/^[^:]{2,40}:\s*/, "").replace(/^[^–]{3,40}\s–\s/, "").replace(/\?\s*$/, "").replace(/\s*-\s*[^-]*$/, (part) => (EXTRA.test(part) ? "" : part)).split(/\s+vs\.?\s+/i).map((one) => one.trim());
 
 function told(game, { teams, question, note = "" }) {
@@ -162,6 +168,7 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
     const seen = new Set();
     games = found.filter(({ title, slug }) => { if (seen.has(slug) || EXTRA.test(title) || /summer league/i.test(title) || !/\bvs\.?\s/i.test(title) || !teams.every((one) => fits(title, one))) return false; seen.add(slug); return true; }).map((event) => ({ ...event, date: event.slug.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? event.ends }));
   }
+  games = proOnly(games, text);
   // Women's sides, youth sides and the clubs' basketball teams count only when asked for.
   const women = /\bwom[ae]n|\bfemenino\b|\bwsl\b|\(w\)/i.test(text);
   const court = /basketball|euroleague|\bacb\b/i.test(text);

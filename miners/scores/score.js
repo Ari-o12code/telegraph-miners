@@ -1,7 +1,7 @@
 import { addDays, findDates, latestYear, nextYear } from "../../lib/dates.js";
 import { badInput, notFound } from "../../lib/errors.js";
 import { gamesBetween, readMarket, searchEvents } from "../../lib/results.js";
-import { EXTRA, fits, fromMarket, gameResult, longDay, pickDay, short, sides, teamsIn } from "../games/game.js";
+import { EXTRA, fits, fromMarket, gameResult, longDay, pickDay, proOnly, short, sides, teamsIn } from "../games/game.js";
 
 const PERIODS = { Q1: "in the 1st quarter", Q2: "in the 2nd quarter", Q3: "in the 3rd quarter", Q4: "in the 4th quarter", HT: "at half-time", OT: "in overtime", "1H": "in the first half", "2H": "in the second half", P1: "in the 1st period", P2: "in the 2nd period", P3: "in the 3rd period" };
 const NEXT = /\b(?:next|upcoming|when (?:do|does|is|are|will)|schedul\w*|kick[- ]?off|tip[- ]?off|play next|start time)\b/i;
@@ -35,6 +35,7 @@ async function find({ game = "", question = "" }, env, now) {
     const read = await Promise.all(named.slice(0, 3).map(({ slug, markets }) => readMarket(markets[0]?.slug ?? slug).catch(() => null)));
     open = read.filter(Boolean);
     if (!open.length) open = (await gamesBetween(addDays(today, -1), addDays(day ?? today, day ? 1 : 8), undefined, "false").catch(() => [])).filter(({ title }) => !EXTRA.test(title) && sides(title).length === 2 && sides(title).some((one) => fits(one, (teams ?? [team])[0])) && both(title));
+    open = proOnly(open, text);
     open.sort((a, b) => String(a.start ?? a.date).localeCompare(String(b.start ?? b.date)));
   }
   const live = open.find((one) => (one.live || (one.score && !one.ended && one.date <= today)) && one.score);
@@ -62,8 +63,9 @@ async function find({ game = "", question = "" }, env, now) {
 
   // The latest finished one, for a single team: the last days, then the last weeks.
   if (!teams) {
-    for (const [from, to] of day ? [[addDays(day, -1), addDays(day, 1)]] : [[addDays(today, -4), today], [addDays(today, -12), addDays(today, -4)]]) {
-      const found = (await gamesBetween(from, to).catch(() => [])).filter(({ title }) => !EXTRA.test(title) && sides(title).length === 2 && sides(title).some((one) => fits(one, team)));
+    for (const [from, to] of day ? [[addDays(day, -1), addDays(day, 1)]] : [[addDays(today, -4), today], [addDays(today, -12), addDays(today, -4)], [addDays(today, -24), addDays(today, -12)]]) {
+      const all = (await gamesBetween(from, to).catch(() => [])).filter(({ title }) => !EXTRA.test(title) && sides(title).length === 2 && sides(title).some((one) => fits(one, team)));
+      const found = proOnly(all, text);
       const list = day ? pickDay(found, day) : found.sort((a, b) => String(b.start ?? b.date).localeCompare(String(a.start ?? a.date)));
       const last = list.map(fromMarket).find((one) => one?.score);
       if (last) {
