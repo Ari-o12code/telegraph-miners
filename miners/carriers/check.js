@@ -127,7 +127,8 @@ export function serviceability(asked) {
   }
   // "Someone says UPS doesn't serve Guam. Is that right?" asks about the claim.
   const denied = /\b(?:doesn'?t|does not|don'?t|do not|can'?t|cannot|won'?t|no longer|never|isn'?t|not)\s+(?:\w+ ){0,3}?(?:serv\w*|deliver\w*|ship\w*|cover\w*|reach\w*|go to|available)\b/i.test(said) && /\b(?:is (?:that|this|it) (?:right|true|correct|so|accurate)|true\?|right\?|correct\?|verify|confirm|claims?|says?|told)\b/i.test(said);
-  if (/\b(?:remote|extended|rural)\b[^?]*\?/i.test(said) && result.serviceable && place) return { ...result, answer: `${result.answer} ${place.remote || /^(?:AK|HI)$/.test(place.state ?? "") ? "Yes, carriers treat it as a remote area, so expect extra days and often a surcharge." : "I have no sign that it is a remote area, though a carrier's surcharge list decides that by postal code."}` };
+  if (/\b(?:remote|extended|rural)\b[^?]*\?/i.test(said) && result.serviceable && place && !/remote area/i.test(result.answer)) return { ...result, answer: `${result.answer} ${place.remote || /^(?:AK|HI)$/.test(place.state ?? "") ? "Yes, carriers treat it as a remote area, so expect extra days and often a surcharge." : "I have no sign that it is a remote area, though a carrier's surcharge list decides that by postal code."}` };
+  if (/\bsame[- ]day\b/i.test(said) && result.serviceable && !result.services.some((name) => /same[- ]day/i.test(name))) return { ...result, answer: `Not as a standard service. ${result.carrier.split(/,| and /)[0]} has no same-day option on its usual list, so a local courier is the way to get that. ${result.answer.replace(/^Yes(?:, both)?\. /, "")}` };
   // A named service that the carrier runs, but not to this place.
   const network = NETWORKS.filter(({ said: pattern }) => pattern.test(said));
   const service = network.length === 1 && result.services?.length ? [...network[0].inside, "Ground"].filter((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(said)).sort((a, b) => b.length - a.length)[0] : null;
@@ -155,6 +156,13 @@ function covers({ carrier = "", area = "", question = "" }) {
   if (!networks.length) {
     if (carrier && !/^\W*(?:any|all|which|every|the|main|major|carriers?|couriers?|none|unknown|not (?:given|specified)|general|n\/?a|\s)+\W*$/i.test(carrier) && !/\bwhich\b/i.test(question)) { const all = every(place); return { ...all, carrier, serviceable: null, answer: `I have no coverage record for ${carrier.slice(0, 60)}, so I can't confirm it. ${all.answer}` }; }
     return every(place);
+  }
+  // Several ZIP codes at once.
+  const zips = [...new Set((question || text).match(/(?<![\d-])\d{5}(?![\d-])/g) ?? [])].slice(0, 5);
+  if (networks.length === 1 && zips.length > 1 && place.country && /^(?:US|PR|VI|GU|AS|MP)$/.test(place.country)) {
+    const rows = zips.map((zip) => ({ zip, row: one(networks[0], readArea(zip, "")) }));
+    const [yes, no] = [rows.filter(({ row }) => row.serviceable), rows.filter(({ row }) => !row.serviceable)];
+    return { carrier: networks[0].name, area: say(rows.map(({ row }) => row.area)), serviceable: no.length === 0, services: yes[0]?.row.services ?? [], answer: `${no.length === 0 ? `Yes, ${rows.length === 2 ? "both" : "all of them"}` : yes.length ? "Only in part" : "No, none of them"}. ${yes.length ? `${networks[0].name} delivers to ${say(yes.map(({ row }) => row.area))}, with ${say(yes[0].row.services.slice(0, 5))}.` : ""} ${no.map(({ row }) => row.answer.replace(/^No\. /, "")).join(" ")}`.trim() };
   }
   if (networks.length === 1) return one(networks[0], place);
   const rows = networks.slice(0, 4).map((network) => one(network, place));

@@ -57,6 +57,8 @@ export function readRoute(route, text) {
   const TOWN = "(\\p{Lu}[\\p{L}'-]+(?: \\p{Lu}[\\p{L}'-]+){0,2}(?:, [A-Z]{2}\\b)?)";
   const leaves = text.match(new RegExp(`\\b(?:[Ff]rom|[Ll]eaves|[Ll]eaving|[Ll]eft|[Oo]ut of)\\s+${TOWN}`, "u"));
   const lands = leaves && [...text.matchAll(new RegExp(`\\b(?:[Ii]n|[Tt]o|[Rr]each(?:es)?|[Aa]t)\\s+${TOWN}`, "gu"))].map(([, name]) => name).filter((name) => name !== leaves[1] && !MONTHS.test(name));
+  const picked = !leaves && text.match(new RegExp(`\\b(?:pick\\w*|collect\\w*|sent|ship\\w*|post\\w*|drop\\w*|tender\\w*)\\b[^.?!]{0,50}?\\b(?:in|at)\\s+${TOWN}[^.?!]{0,50}?\\bto\\s+${TOWN}`, "u"));
+  if (picked) { const pair = [endOf(picked[1]), endOf(picked[2])]; if (pair[0]?.country && pair[1]?.country) return pair; }
   if (lands?.length) { const pair = [endOf(leaves[1]), lands.map(endOf).find(Boolean)]; if (pair[0]?.country && pair[1]?.country) return pair; }
   const inside = text.match(INSIDE);
   if (inside) { const end = endOf(inside[1].replace(/\b(?:contiguous|continental)\s+/i, "").replace(/\bU\.S\./, "US")); if (end) return [end, end]; }

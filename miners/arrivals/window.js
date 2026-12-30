@@ -93,6 +93,11 @@ export function deliveryWindow({ carrier: given = "", route = "", question = "" 
   const land = Boolean(ends?.[0] && ends[1] && ends[0].country !== ends[1].country && ends.some((end) => /^(?:CN|KZ)$/.test(end.country)) && ends.some((end) => EUROPE.includes(end.country)));
   const modes = byMode(text, ends, ends?.[0] && ends[1] ? milesBetween(...ends) : null, land);
   if (modes) return { carrier: null, route: ends[0] ? `${ends[0].name} to ${ends[1].name}` : null, ...modes };
+  if (/\bsame[- ]day\b/i.test(text) && !carrier && ends?.[0] && ends[1] && ends[0].lat !== null && ends[1].lat !== null) {
+    const apart = milesBetween(...ends);
+    const near = apart <= 100;
+    return { carrier: null, service: "Same-day courier", route: `${ends[0].name} to ${ends[1].name}`, transit_days_min: near ? 0 : 1, transit_days_max: near ? 0 : 2, unit: "days", is_estimate: true, answer: `${near ? "Yes" : "Not with a normal parcel service"}. ${ends[0].name} to ${ends[1].name} is about ${Math.max(1, Math.round(apart))} miles, ${near ? "which a local same-day courier covers when it is booked by about midday. A standard parcel takes 1 to 3 business days." : "so same-day needs a dedicated driver or a parcel sent on the next flight, at a high price. Overnight express is the usual fastest choice."}` };
+  }
   // A parcel that has arrived, or is still out, is judged against the promise, or the published time.
   const quoted = plain.match(/\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business|working|calendar)?[- ]*days?\b(?!\s+(?:late|overdue|ago|after|early))/i);
   const promise = quoted ? { range: [Number(quoted[1]), Number(quoted[2] ?? quoted[1])], working: /business|working/i.test(quoted[3] ?? "") || (!quoted[3] && /\b(?:business|working) days?\b/i.test(text)) } : null;

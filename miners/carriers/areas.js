@@ -25,6 +25,9 @@ export function readArea(area, text) {
   for (const source of [area, text]) {
     const uk = source.match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i) ?? source.match(/\b(?:postcodes?|area)\s+([A-Z]{1,2}\d[A-Z\d]?)\b/i);
     if (uk && !/\bflight\b/i.test(source)) { const code = uk[1].toUpperCase(); const letters = code.match(/^[A-Z]+/)[0]; const far = REMOTE_UK.test(code); return { ...extra, country: /^(?:IM|JE|GY)$/.test(letters) ? letters.replace("GY", "GG") : "GB", remote: far, label: `${code}${uk[2] ? ` ${uk[2].toUpperCase()}` : ""}${far && UK_NAMES[letters] ? `, in ${UK_NAMES[letters]}` : ", in the United Kingdom"}` }; }
+    const states = { NSW: "New South Wales", VIC: "Victoria", QLD: "Queensland", SA: "South Australia", WA: "Western Australia", TAS: "Tasmania", NT: "the Northern Territory", ACT: "Canberra and the ACT" };
+    const aussie = source.match(/\b(NSW|VIC|QLD|SA|WA|TAS|NT|ACT),?\s+(\d{4})(?!\d)/);
+    if (aussie) return { ...extra, country: "AU", remote: aussie[1] === "NT" || extra.rural, label: `${aussie[2]}, in ${states[aussie[1]]}, Australia` };
     const canada = source.match(/\b([ABCEGHJ-NPRSTVXY]\d[A-Z])\s?(\d[A-Z]\d)\b/i);
     if (canada) { const code = canada[1].toUpperCase(); return { ...extra, country: "CA", remote: code[1] === "0" || /^[XY]/.test(code), label: `${code} ${canada[2].toUpperCase()}, in Canada` }; }
     if (/\bindia\b|\bpin(?:code)?\b|\b[1-8]\d{5}\b/i.test(source)) { const pin = source.match(/\b([1-8]\d{5})\b/); if (pin && (/\bindia\b|\bpin(?:code)?\b/i.test(all) || /\bblue ?dart|\bdelhivery|\bdtdc|\bekart|\bindia post|\bxpressbees|\becom express/i.test(all))) return { ...extra, country: "IN", remote: /^(?:19|79|74[4])/.test(pin[1]), label: `PIN ${pin[1]}, in India` }; }

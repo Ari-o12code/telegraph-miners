@@ -75,7 +75,7 @@ export function kept(text, today, stated, published, who) {
   const late = came.iso > latest;
   const over = late ? between(latest, came.iso, false) : 0;
   const overWorking = late ? between(latest, came.iso, true) : 0;
-  const measure = late ? `${plural(over, "calendar day")}${overWorking !== over ? `, or ${plural(overWorking, "business day")}` : ""}` : "";
+  const measure = late ? `${plural(over, "calendar day")}${overWorking && overWorking !== over ? `, or ${plural(overWorking, "business day")}` : ""}` : "";
   const asksLate = /\b(?:late|overdue|miss\w*|breach\w*|delayed)\b/i.test(text.split(/[.!]\s/).at(-1)) && !/\bon[- ]time\b/i.test(text);
   const open_ = /\b(?:how late|how many|by how|how long|when was|what)\b/i.test(text);
   const lead = !/\?/.test(text) || open_ ? "" : asksLate ? (late ? "Yes. " : "No. ") : late ? "No. " : "Yes. ";
@@ -102,6 +102,14 @@ export function converted(text, today) {
   return { transit_days_min: count, transit_days_max: count, is_estimate: true, answer: `About ${count + weeks * 2}${rest ? ` to ${count + weeks * 2 + 2}` : ""} calendar days. ${count} business days is ${weeks ? `${plural(weeks, "week")}${rest ? ` and ${plural(rest, "day")}` : ""}` : plural(rest, "day")} of Monday to Friday, plus the weekends in between and any public holiday.` };
 }
 
+const CLOSED = [
+  [/\bups\b/i, "No. UPS doesn't collect or deliver on Christmas Day, New Year's Day, Thanksgiving and the other main US holidays. Only its Express Critical service runs then."],
+  [/\bfed\s?ex\b/i, "No. FedEx is closed on Christmas Day, New Year's Day, Thanksgiving and the other main US holidays. Only FedEx Custom Critical runs then."],
+  [/\busps\b|\bpostal service\b/i, "Mostly not. USPS doesn't deliver ordinary mail or parcels on federal holidays. Priority Mail Express is the exception, and can arrive on any day of the year."],
+  [/\bamazon\b/i, "Sometimes. Amazon works through most public holidays, with little or no delivery on Christmas Day."],
+  [/\broyal mail\b/i, "No. Royal Mail doesn't collect or deliver on bank holidays, Christmas Day included."],
+  [/\bdhl\b/i, "No. DHL Express doesn't collect or deliver on public holidays in the country concerned, unless a special service is booked."],
+];
 export const WEEKEND = [
   [/\bhome delivery\b/i, "FedEx Home Delivery runs every day of the week, Sundays included, to most US homes."],
   [/\bfed\s?ex ground\b/i, "FedEx Ground delivers to businesses Monday to Friday. Homes are served by Home Delivery, which also runs at weekends."],
@@ -123,6 +131,11 @@ export function plainFacts(text) {
     if (nextDay && /\bfriday\b|\bfri\b/i.test(text)) return { transit_days_min: 1, transit_days_max: 1, is_estimate: true, answer: `Not by default. A next-day parcel sent on a Friday normally arrives on Monday, because standard next-day services count working days. It comes on Saturday only when Saturday delivery is offered for the address and chosen, usually at extra cost.${row ? ` ${row[1]}` : ""}` };
     if (row) { const key = Object.keys(YES_DAY).find((name) => last.includes(name)); const yes = key && YES_DAY[key].test(text) && !(key !== "home delivery" && key !== "amazon" && /sunday/i.test(text)); return { is_estimate: false, answer: `${yes ? "Yes. " : /sunday/i.test(text) && key ? "Mostly not. " : ""}${row[1]}` }; }
     return { is_estimate: true, answer: "It depends on the carrier and service. Most express and freight services count Monday to Friday, postal services often deliver on Saturday, and Amazon and FedEx Home Delivery also run on Sunday in many places. Choose Saturday delivery at booking when the date matters." };
+  }
+  // Public holidays, Christmas above all.
+  if (/\b(?:christmas(?: day)?|thanksgiving|new year'?s day|public holidays?|bank holidays?|federal holidays?|holidays)\b/i.test(text) && /\b(?:do|does|is|are|will|can)\b[^?]*\b(?:deliver\w*|work\w*|run\w*|open|operat\w*|mov\w*|ship\w*|pick\w*|count\w*)\b[^?]*\?/i.test(text) && !new RegExp(`\\b\\d{4}-\\d\\d|\\bfrom\\b`).test(text)) {
+    const row = CLOSED.find(([pattern]) => pattern.test(text));
+    return { is_estimate: false, answer: row ? row[1] : "Mostly not. Carriers don't count public holidays as business days, and most don't collect or deliver on them. Premium express and same-day services are the exception, at extra cost." };
   }
   const zone = text.match(/\bzone\s*([1-9])\b/i);
   if (zone && !/\bfrom\b[^?]*\bto\b\s+[A-Z]/.test(text)) {
