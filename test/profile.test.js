@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { countriesFor } from "../miners/profile/register.js";
 import test from "node:test";
 import { bare, fromTable, plain } from "../miners/profile/find.js";
 import { fromBox } from "../miners/profile/about.js";
@@ -58,4 +59,11 @@ test("takes staff, seat and chief from the page's facts box when they are newer"
   const found = await profile({ company: "Shopify" });
   assert.deepEqual([found.employee_count, found.employees_as_of, found.headquarters, found.chief_executive], [9150, 2031, "Halifax, Canada", "Ada Obi"]);
   assert.deepEqual(fromBox("num employees: 300+; num employees year: 2024; headquarters location: Remote; key people: Ann Lee (Former CEO)"), { staff: { count: 300, year: 2024 }, seat: null, industry: null, chief: null });
+});
+
+test("a small company's country comes from the question, then from its legal form", () => {
+  assert.deepEqual(countriesFor("Acme Tools B.V.", "Who is Acme Tools B.V., NL?"), ["NL"]);
+  assert.deepEqual(countriesFor("Acme Tools Ltd", "Acme Tools Ltd in Ireland"), ["IE"]);
+  assert.deepEqual(countriesFor("Acme Tools GmbH", "Acme Tools GmbH"), ["DE", "AT", "CH"]);
+  assert.deepEqual(countriesFor("Acme Tools", "Who is Acme Tools?"), []);
 });

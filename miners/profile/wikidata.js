@@ -1,13 +1,14 @@
 import { badInput, notFound, unavailable } from "../../lib/errors.js";
 import { whatItDoes } from "./about.js";
 import { bare, fromTable, plain, SIZE } from "./find.js";
+import { fromRegister } from "./register.js";
 import { edgeCache, fetchJson, whenFree } from "../../lib/upstream.js";
 
 const HOST = "www.wikidata.org";
 const DAY = 86_400;
 // Kinds of thing that are businesses or other employers.
 const BUSINESS = /\b(?:compan(?:y|ies)|corporation|business|enterprise|conglomerate|manufacturer|firm|bank|insurer|airline|retailer|chain|startup|developer|publisher|provider|operator|brand|carrier|supermarket|agency|consultancy|brewery|maker|producer|marketplace|exchange|group|fintech|subsidiary|multinational|organi[sz]ation|institution|platform|broker|builder|distributor|studio|utility|telecom\w*|contractor|vendor|processor|software|e-commerce)\b/i;
-const NOT_ONE = /\b(?:family name|given name|surname|film|song|album|village|town in|river|species|genus|footballer|politician|person|library|certification|article|building|episode|novel|ship|asteroid|team|esports|protocol|book)\b/i;
+const NOT_ONE = /\b(?:musical group|(?:rock|pop|metal|punk|folk|girl|boy) (?:band|group)|band|orchestra|family name|given name|surname|film|song|album|village|town in|river|species|genus|footballer|politician|person|library|certification|article|building|episode|novel|ship|asteroid|team|esports|protocol|book)\b/i;
 const ask = (query, seconds = DAY) => whenFree(() => fetchJson(`https://${HOST}/w/api.php?${new URLSearchParams({ format: "json", maxlag: "8", ...query })}`, { hosts: [HOST], name: "Wikidata", timeoutMs: 9000, maxBytes: 8_000_000, cf: edgeCache(seconds) }).then(({ data }) => {
   if (data?.error) throw unavailable("Wikidata is busy. Try again shortly.");
   return data;
@@ -83,14 +84,20 @@ export async function profile({ company, question = "" }) {
   let listed = fromTable(asked);
   if (!listed && question && !asked.domain) try { listed = fromTable(readAsk(question)); } catch { /* the question names no company */ }
   if (listed) return tell({ ...listed, domain: asked.domain && listed.sites.includes(asked.domain) ? asked.domain : listed.sites[0] ?? asked.domain, source: "Wikidata and Wikipedia" });
+  // The register is asked at the same time, since Wikidata can be slow to answer.
+  const register = asked.domain ? Promise.resolve(null) : fromRegister(asked.name, company, question).catch(() => null);
   let found;
   try {
     found = await findCompany(asked);
   } catch (error) {
     if (error.status !== 503) throw error;
+    const recorded = await register;
+    if (recorded) return recorded;
     throw notFound(`I found no company called ${word(asked.domain ?? asked.name, 60)} among the ${SIZE.toLocaleString("en")} I hold, and Wikidata is too busy to search further right now.`);
   }
   if (!found && question) found = await findCompany(readAsk(question)).catch(() => null);
+  const recorded = found ? null : await register;
+  if (recorded) return recorded;
   if (!found) throw notFound(`I found no company called ${word(asked.domain ?? asked.name, 60)} in Wikidata.`);
   const { claims } = found;
   const idsOf = (key, count) => values(claims[key]).map(({ id }) => id).filter(Boolean).slice(0, count);
