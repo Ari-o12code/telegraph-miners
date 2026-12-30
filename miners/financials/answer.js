@@ -149,7 +149,7 @@ const worked = ({ values, parts, quote, currency }) => listed(Object.entries(val
 function sentence(got) {
   const { name, value, unit, currency, label, of, end, before, how, quote } = got;
   const verb = /^(?:.*(?:assets|liabilities|buybacks|costs|shares|expenses|equivalents)|diluted earnings per share|dividends.*)$/.test(label) && !/return on/.test(label) ? (quote || /at the last/.test(of ?? "") ? "are" : "were") : quote || /at the last/.test(of ?? "") ? "is" : "was";
-  const change = before && before > 0 && value < 0 && unit === "$" ? `, against ${money(before, currency)} a year before` : before && before > 0 && unit === "$" ? `, ${value >= before ? "up" : "down"} ${percent(Math.abs((value / before - 1) * 100))} from ${money(before, currency)} a year before` : "";
+  const change = before && (before > 0 ? value < 0 : true) && unit === "$" ? `, against ${money(before, currency)} a year before` : before && before > 0 && unit === "$" ? `, ${value >= before ? "up" : "down"} ${percent(Math.abs((value / before - 1) * 100))} from ${money(before, currency)} a year before` : "";
   const loss = label === "net income" && value < 0 ? ", a net loss" : "";
   const when = quote ? "" : of ? ` ${/^at the/.test(of) ? of : `for ${of}`}${end ? ` (${/^at the/.test(of) ? "" : "period ending "}${longDay(end)})` : ""}` : "";
   return `${own(name)} ${label} ${verb} ${say(value, unit, currency)}${loss}${when}${change}.${how ? ` That is ${how}: ${worked(got)}.` : ""}`;
@@ -164,6 +164,9 @@ function verdict(question, got, more = []) {
   if (bar) { const limit = amountOf(bar[2]); const up = !/under|below|less|lower|fewer|most/i.test(bar[1]); return (up ? value > limit || (/least/i.test(bar[1]) && value >= limit) : value < limit) ? "Yes. " : "No. "; }
   if (/\b(?:grow|grew|grown|increase\w*|rise|rose|risen|higher than (?:the )?(?:year|previous|last))\b/i.test(question) && before !== null && before !== undefined) return value > before ? "Yes. " : "No. ";
   if (/\b(?:fall|fell|fallen|declin\w*|decreas\w*|drop\w*|shr[aiu]nk)\b/i.test(question) && before) return value < before ? "Yes. " : "No. ";
+  if (/\blos\w+ less\b/i.test(question) && before !== null && before !== undefined) return value > before ? "Yes. " : "No. ";
+  if (/\blos\w+ more\b/i.test(question) && before !== null && before !== undefined) return value < before ? "Yes. " : "No. ";
+  if (/\blos\w+ (?:any )?money\b/i.test(question)) return value < 0 ? "Yes. " : "No. ";
   if (/\bprofitable\b|\bmake (?:a |any )?(?:profit|money)\b/i.test(question)) return value > 0 ? "Yes. " : "No. ";
   if (more.length) return "";
   const stated = [...question.replace(/\b(?:19|20)\d{2}\b/g, " ").matchAll(new RegExp(FIGURE, "gi"))].map(([one]) => amountOf(one)).filter((one) => one !== null && (unit !== "$" || one > 1000 || Math.abs(value) < 5000));
@@ -259,6 +262,7 @@ async function overview(company) {
 }
 
 // A company that doesn't report to the SEC: the figures in the box on its encyclopedia page.
+const sized = (text) => text.replace(/&nbsp;/g, " ").replace(/\b(\d{4,})(?:\.\d+)? (million|billion)\b/g, (_, figure, unit) => { const value = Number(figure) * SCALE[unit]; return value >= 1e12 ? `${(value / 1e12).toFixed(2)} trillion` : `${(value / 1e9).toFixed(2)} billion`; }).replace(/(\d)\s?B\b/g, "$1 billion").replace(/\s+\(/, " (");
 const BOX = { revenue: "revenue", operating: "operating_income", net: "net_income", assets: "assets", equity: "equity" };
 async function fromPage(name, asked, years) {
   let title = name.replace(/['’]s\b.*$/, "").trim();
@@ -266,7 +270,7 @@ async function fromPage(name, asked, years) {
   if (!box.revenue) { title = (await pagesOn(`${title} company`, 1).catch(() => []))[0]?.title ?? title; box = await factsBox(title, { money: true }).catch(() => ({})); }
   if (!box.revenue || !title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").includes(name.toLowerCase().split(/\s+/)[0].replace(/['’]s$/, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, ""))) return null;
   const keys = asked.length ? asked.flatMap((one) => (one.ratio ? one.needs : [one.key])).filter((key) => BOX[key]) : Object.keys(BOX);
-  const rows = [...new Set(keys)].filter((key) => /\d/.test((box[BOX[key]] ?? "").replace(/\((?:FY )?(?:19|20)\d{2}\)/g, ""))).map((key) => [METRICS[key].label, box[BOX[key]].replace(/\s+\(/, " (")]);
+  const rows = [...new Set(keys)].filter((key) => /\d/.test((box[BOX[key]] ?? "").replace(/\((?:FY )?(?:19|20)\d{2}\)/g, ""))).map((key) => [METRICS[key].label, sized(box[BOX[key]])]);
   if (!rows.length) return null;
   const old = years.length && !rows.some(([, text]) => text.includes(String(years.at(-1))));
   return { asset: title, market_cap_usd: null, volume_24h_usd: null, metrics: rows.map(([label, text]) => `${label}: ${text}`).join("; "), as_of: rows[0][1].match(/\b(?:19|20)\d{2}\b/)?.[0] ?? null, sources: ["Wikipedia"], answer: `${old ? `I have no figure for ${years.at(-1)}. The latest that I have: ` : ""}${rows.map(([label, text], at) => `${at ? cap(label) : `${own(title)} ${label}`} is ${text}`).join(". ")}. That is from its Wikipedia page, since I found no figure in SEC filings.` };
@@ -307,7 +311,7 @@ export async function financials({ asset = "", question = "" }) {
   const { years, quarter, recent, trailing } = periodIn(text);
   const period = { year: years.at(-1), quarter: years.length ? quarter : null, recent: recent || (quarter !== null && !years.length), trailing };
   let wanted = asked;
-  if (/\bprofitable\b|\bmake (?:a |any )?(?:profit|money)\b/i.test(text) && !wanted.length) wanted = [{ key: "net", ...METRICS.net }];
+  if (/\bprofitable\b|\b(?:mak\w+|los\w+|lost|earn\w*) (?:a |any |less |more |much |so much )*(?:profit|money)\b/i.test(text) && !wanted.length) wanted = [{ key: "net", ...METRICS.net }];
   if (/\b(?:growth|grow|grew)\b/i.test(text) && !wanted.length) wanted = [{ key: "revenue", ...METRICS.revenue }];
   if (!wanted.length) {
     if (companies.length === 1) { const told = await overview(companies[0]); if (told) return told; throw notFound(`I found no reported figures for ${nameOf(companies[0])}.`); }
