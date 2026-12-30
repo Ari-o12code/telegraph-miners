@@ -43,12 +43,29 @@ export function standing(filings, day) {
   return { newest, next, due, kind: foreign ? newest.form : yearEnd ? "10-K" : "10-Q", current: day <= addDays(due, 5), notice: filings.find(({ form, date }) => /^NT 10-?[KQ]|^NT 20-?F/.test(form) && date > newest.date && date <= day) ?? null };
 }
 
+const asksLinks = (question) => /\baccession\b|\burls?\b|\blinks?\b|\bsource\b|\bcit(?:e|ation)s?\b/i.test(question);
+const where = ({ number, url }) => `, accession number ${number}${url ? `, ${url}` : ""}`;
+
+// The newest of each kind of filing asked for, then the dates of the rest.
+function severalForms({ legal, tickers, all, forms, range, now, lead, question }) {
+  const groups = forms.map(([, pattern, code]) => ({ code: code === "4" ? "insider form" : code, found: all.filter((one) => pattern.test(one.form)) }));
+  const kept = groups.filter(({ found }) => found.length > 0);
+  const total = all.filter((one) => forms.some(([, pattern]) => pattern.test(one.form)));
+  const who = `${legal}${tickers.length ? ` (${tickers[0]})` : ""}`;
+  const none = groups.filter(({ found }) => found.length === 0).map(({ code }) => code);
+  if (!kept.length) return body(legal, range, 0, [], `${lead ? "No, " : ""}${who} has made no ${none.join(" or ")} filing with the SEC ${span(range, now)}.`);
+  const parts = kept.map(({ code, found: [newest, ...rest] }) => `The latest ${code} is the ${newest.title.replace(/^\S+(?: \d+\w)? /, "").replace(/^\((.*)\)$/, "$1")} filed on ${newest.date}${newest.covers ? ` for the period ended ${newest.covers}` : ""}${where(newest)}.${rest.length ? ` Earlier: ${rest.slice(0, 6).map((one) => `${one.date}${asksLinks(question) && rest.length < 5 ? ` (${one.number})` : ""}`).join(", ")}${rest.length > 6 ? ` and ${rest.length - 6} more` : ""}.` : ""}`);
+  const first = kept.map(({ found }) => found[0]);
+  return body(legal, range, total.length, [...first, ...total.filter((one) => !first.includes(one))], `${lead ? "Yes, " : ""}${who} has made ${plural(total.length, "such filing")} with the SEC ${span(range, now)}: ${list(kept.map(({ code, found }) => `${found.length} ${code}`)).replaceAll(";", ",")}.${none.length ? ` There is no ${none.join(" or ")}.` : ""} ${parts.join(" ")} All are on SEC EDGAR.`);
+}
+
+const asksNewest = (question) => /\b(?:latest|newest|most recent|last)\b(?! \d+\b(?!-)| (?:few|couple|week|month|quarter|year))/i.test(question);
 const asksWhen = (question) => /\b(?:when|what date|which date|what day|which day)\b[^.?!]*\b(?:latest|last|newest|most recent(?:ly)?)\b|\b(?:date|day) of (?:its|the|their|\S+) (?:latest|last|newest|most recent)\b|\b(?:latest|newest|most recent) [^.?!]*\bwhen\b/i.test(question);
 const asksWhether = (question) => /^\W*(?:did|has|have|is|are|was|were|does|any)\b|[.!?]\s*(?:did|has|have|is|are)\b/i.test(question);
 
 function body(entity, range, count, filings, answer) {
   const shown = filings.slice(0, SHOWN);
-  return { entity, filing_count: count, filings: shown.map(({ title, date }) => `${date} ${title}`), urls: shown.map(({ url }) => url ?? ""), period_start: range[0], period_end: range[1], answer };
+  return { entity, filing_count: count, filings: shown.map(({ title, date }) => `${date} ${title}`), urls: shown.map(({ url }) => url ?? ""), ...(shown.some(({ number }) => number) ? { accession_numbers: shown.map(({ number }) => number ?? "") } : {}), period_start: range[0], period_end: range[1], answer };
 }
 
 export async function searchFilings({ entity, period = "", question = "" }, now = Date.now()) {
@@ -59,7 +76,8 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
   const name = (sentence ? nameIn(entity) : entity.replace(/\b(?:sec|regulatory|edgar)\s+filings?\b|\bfilings?\b/gi, " ").replace(/\s+/g, " ").trim()) || nameIn(question);
   if (!name) throw badInput("Name the company, product or topic to search for.");
   const text = `${question} ${entity} ${period}`;
-  const form = FORMS.find(([pattern]) => pattern.test(text));
+  const forms = FORMS.filter(([pattern]) => pattern.test(text));
+  const [form] = forms;
   const recall = /\brecall/i.test(text);
   let down = null;
   const company = recall ? null : await findCompany(name.replace(/\b(?:10-?k|10-?q|8-?k|s-?1|form \d+)s?\b/gi, " ").replace(/\s+/g, " ").trim()).catch((error) => { down = error; return null; });
@@ -77,6 +95,7 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
   if (company) {
     const { name: legal, tickers, filings: all } = await companyFilings(company, range);
     const topic = form ? null : TOPICS.find(([pattern]) => pattern.test(text));
+    if (forms.length > 1) return severalForms({ legal, tickers, all, forms, range, now, lead, question });
     const main = form ? all.filter((one) => form[1].test(one.form)) : topic ? all.filter(({ title }) => topic[1].test(title)) : all;
     const who = `${legal}${tickers.length ? ` (${tickers[0]})` : ""}`;
     const kind = form ? `${form[3]} filing` : topic?.[2] === "results" ? "results filing" : "filing";
@@ -84,11 +103,12 @@ export async function searchFilings({ entity, period = "", question = "" }, now 
     if (!main.length) return body(legal, range, 0, [], `${lead ? "No, " : ""}${who} has made no ${kind}${about} with the SEC ${span(range, now)}.`);
     const insider = main.filter((one) => INSIDER.test(one.form)).length;
     const own = main.filter((one) => !INSIDER.test(one.form));
-    const said = (one) => `${one.title} on ${one.date}`;
+    const linked = asksLinks(question);
+    const said = (one) => `${one.title} on ${one.date}${linked ? where(one) : ""}`;
     const mixed = !form && !topic && insider > 0 && own.length > 0;
     const newest = mixed ? `The newest is ${said(main[0])}. ${plural(insider, "of them is an insider share form").replace(/s$/, "").replace(/^(\S+) of them is an (.*)$/, insider === 1 ? "$1 of them is an $2" : "$1 of them are $2s")}. ${own.length > 1 ? own.length > 5 ? `The other ${own.length.toLocaleString("en")} are company filings, and the 5 newest are ${list(own.slice(0, 5).map(said))}` : `The other ${own.length}, newest first: ${list(own.map(said))}` : `The other is ${said(own[0])}`}` : main.length > 1 ? `${main.length > 5 ? "The 5 newest" : "Newest first"}: ${list(main.slice(0, 5).map(said))}` : `It is ${/^8/.test(main[0].title) ? "an" : "a"} ${said(main[0])}`;
     // The company's own filings and their links come before insider share forms.
-    return body(legal, range, main.length, mixed ? [...own, ...main.filter((one) => INSIDER.test(one.form))] : main, `${asksWhen(question) ? `The latest was filed on ${main[0].date}: ${main[0].title}. ` : lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
+    return body(legal, range, main.length, mixed ? [...own, ...main.filter((one) => INSIDER.test(one.form))] : main, `${asksWhen(question) || (asksNewest(question) && !lead) ? `The latest${form ? ` ${form[2]}` : ""} was filed on ${main[0].date}: ${main[0].title}${main[0].covers && PERIODIC.test(main[0].form) ? ` for the period ended ${main[0].covers}` : ""}${main[0].number ? where(main[0]) : ""}. ` : lead ? "Yes, " : ""}${who} has made ${plural(main.length, kind)}${about} with the SEC ${span(range, now)}. ${newest}.`);
   }
   const topic = name.replace(/["]/g, "").replace(recall ? /\b(?:products?|recalls?|recalled)\b/gi : /$^/, " ").replace(/\s+/g, " ").trim() || name;
   const steps = await Promise.allSettled([recall ? recalls(topic, range) : registerDocuments(topic, range), recall ? registerDocuments(topic, range) : mentions(topic, range, form?.[2])]);

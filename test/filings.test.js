@@ -68,3 +68,13 @@ test("tells whether a company is up to date with its periodic reports", () => {
   assert.equal(standing([filed("8-K", "", "2026-12-01")], "2026-12-29"), null);
   assert.equal(standing([filed("20-F", "2025-12-31", "2026-03-30")], "2026-12-29").current, true);
 });
+
+test("answers for each kind of filing asked for, with accession numbers and links", async () => {
+  registers();
+  const several = await searchFilings({ entity: "Example", period: "last 12 months", question: "List EXM's 10-K, 10-Q and 8-K filings with accession numbers." }, NOW);
+  assert.match(several.answer, /^Example Corp \(EXM\) has made 4 such filings .*: 1 10-K, 1 10-Q, and 2 8-K\. The latest 10-K is the annual report filed on 2026-02-01, accession number 0000000001-26-000004, https:\/\/www\.sec\.gov\S+\. The latest 10-Q .* Earlier: 2026-06-02 \(0000000001-26-000003\)\./);
+  assert.equal(several.accession_numbers.length, 4);
+  mock.restoreAll();
+  registers();
+  assert.match((await searchFilings({ entity: "Example", period: "2026", question: "What is the newest 10-Q from EXM and its link?" }, NOW)).answer, /^The latest 10-Q was filed on 2026-10-30: .*accession number 0000000001-26-000002, https/);
+});
