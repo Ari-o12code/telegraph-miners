@@ -5,7 +5,8 @@ import { readPeriod } from "../../lib/period.js";
 import { PAGES } from "../../lib/statuspages.js";
 import { percent } from "../uptime/sums.js";
 import { slaAdvice } from "./advice.js";
-import { covered, fromAmazon, fromGoogle, fromSlack, fromStatuspage } from "./history.js";
+import { covered, fromAmazon, fromArchive, fromGoogle, fromSlack, fromStatuspage } from "./history.js";
+import { reported } from "./known.js";
 import { creditFor, figures, fromFigures, leadFor, stepsIn } from "./sums.js";
 import { VENDORS } from "./vendors.js";
 
@@ -28,6 +29,12 @@ function vendorIn(text) {
   const hit = names.find(({ name, vendor }) => words.includes(name) && (!WORDS.has(name.trim()) || text.includes(vendor.name)));
   if (hit) return hit.vendor;
   return VENDORS.filter(({ name }) => BIG.includes(name)).find(({ services }) => services.some(([service]) => [short(service), flat(service)].some((one) => KNOWN.has(one) && words.includes(one)))) ?? null;
+}
+// A service with a public status page and no commitment that I have on file.
+function pageOnly(text) {
+  const words = flat(text);
+  const name = [...Object.keys(MORE), ...Object.keys(ATLASSIAN), ...PAGES.map((one) => one.name)].filter((one) => words.includes(flat(one)) && text.includes(one)).sort((a, b) => b.length - a.length)[0];
+  return name ? { name, uptime: null, tiers: [], services: [], days: null, plan: null } : null;
 }
 function serviceIn(vendor, text) {
   const words = flat(text);
@@ -54,12 +61,18 @@ const span = ([from, to]) => (from === to ? day(from) : `${day(from)} to ${day(t
 const STOP = new Set(["the", "api", "service", "services", "cloud", "amazon", "aws", "azure", "google", "for", "and"]);
 const wordsOf = (name) => flat(name).trim().split(" ").filter((word) => word.length > 1 && !STOP.has(word));
 
-async function record(vendor, now) {
+// Atlassian keeps one status page for each product.
+const ATLASSIAN = { Jira: "jira-software", Confluence: "confluence", "Jira Service Management": "jira-service-management", Bitbucket: "bitbucket", Trello: "trello" };
+async function record(vendor, service, now, from, to) {
   if (vendor.name === "AWS") return fromAmazon(now);
   if (vendor.name === "Slack") return fromSlack(now);
   if (vendor.name === "GCP" || vendor.name === "Google Workspace") return fromGoogle(vendor.name, now);
-  const page = pageOf(vendor.name);
-  return page ? fromStatuspage(page, now) : null;
+  const product = vendor.name === "Atlassian" ? Object.keys(ATLASSIAN).sort((a, b) => b.length - a.length).find((one) => (service ?? "Jira").startsWith(one)) : ATLASSIAN[vendor.name] ? vendor.name : null;
+  const page = product ? `${ATLASSIAN[product]}.status.atlassian.com` : pageOf(vendor.name);
+  if (!page) return null;
+  const recent = await fromStatuspage(page, now);
+  if (!recent.oldest || recent.oldest <= from) return recent;
+  return (await fromArchive(page, from, to, now).catch(() => null)) ?? recent;
 }
 
 // What the vendor's status page adds up to for the named part, or for its worst part.
@@ -80,7 +93,7 @@ function measure(history, { service, vendor, text, from, to }) {
 export async function checkSla({ service: asked, period: when = "", question = "" }, now = Date.now()) {
   const text = [question, ...[asked, when].filter((one) => one && !question.includes(one))].filter(Boolean).join("\n").trim();
   const today = new Date(now).toISOString().slice(0, 10);
-  const vendor = vendorIn(asked) ?? vendorIn(question);
+  const vendor = vendorIn(asked) ?? vendorIn(question) ?? pageOnly(asked) ?? pageOnly(question);
   const service = vendor && (serviceIn(vendor, asked) ?? serviceIn(vendor, question));
   const name = service?.[0] ?? vendor?.name ?? null;
   const target = service?.[1] ?? vendor?.uptime ?? null;
@@ -91,7 +104,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   if (brought) return brought;
   if (!vendor) {
     const known = slaAdvice(text);
-    if (known && (/\?|\b(?:how|what|why|explain|difference)\b/i.test(text) && !/\b(?:did|does|is|was|has)\s+(?!an? |the sla|a )[A-Z]/.test(text))) return { answer: known };
+    if (known && (/\?|\b(?:how|what|why|explain|difference)\b/i.test(text) && !/\b(?:did|does|is|was|has)\s+(?!an? |the sla|a )[A-Z]/.test(text))) return { answer: /^\W*(?:is|does|do|did|has|have|are|was|were)\b/i.test(question || asked) && /\b(?:our|my|its|their|the)\b/i.test(text) && !/\bsame as\b/i.test(text) ? `I can't tell from here, because no figures came with the question and I have no public record for that service. Send the promise and what happened, such as the target, how many cases met it or the minutes of downtime, and I'll say whether it was met. ${known}` : known };
     if (!/[a-z]{3}/i.test(text)) throw badInput("Name the service, or give its promised uptime and what it achieved.");
     return { service: asked.slice(0, 80), uptime_pct: null, sla_target_pct: figures(text, stepsIn(text)).lone, compliant: null, period: when || null, answer: `I can't judge ${asked.length < 60 ? asked : "that service"}: I have no published uptime commitment or public incident record for it. Send the promised uptime and either the uptime achieved or the downtime, and I'll work out whether the SLA was met and by how much.` };
   }
@@ -99,7 +112,9 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const [from, to] = [Date.parse(`${range[0]}T00:00:00Z`), Math.min(now, Date.parse(`${range[1]}T00:00:00Z`) + 86_400_000)];
   if (from > now) throw badInput("That period hasn't started yet.");
   let failed = false;
-  const history = await record(vendor, now).catch(() => { failed = true; return null; });
+  let history = await record(vendor, service?.[0], now, from, to).catch(() => { failed = true; return null; });
+  if (!history || history.oldest > from) history = reported(vendor.name, from, to) ?? history;
+  const by = history?.own ? "its own incident report" : "its own status page";
   const plan = { enterprise: "the enterprise plan", premium: "the premium plan", business: "the business plan", pro: "the pro plan", paid: "paid plans" }[BIG.slice(0, 3).includes(vendor.name) ? "" : vendor.plan];
   const promise = target ? `${name} publishes a ${target}% uptime commitment${plan ? ` for ${plan}` : ""}` : `${vendor.name} publishes no uptime commitment`;
   const terms = steps.length ? ` Credits: ${steps.map(([below, credit]) => `${credit}% below ${below}%`).join(", ")}.` : "";
@@ -118,11 +133,11 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const uptime = Math.max(0, 100 - (lost / seconds) * 100);
   const met = aim ? uptime >= aim : null;
   const who = named ? name === vendor.name ? worst?.name ?? name : name : vendor.name;
-  const where = worst && (worst.name !== who) ? ` The part most affected was ${worst.name}.` : "";
+  const where = worst && (worst.name !== who) ? ` The part most affected was ${worst.name.replace(/^(.+) - \1$/, "$1")}.` : "";
   const biggest = [...serious].sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
-  const seen = `${partial ? `Its page lists incidents only from ${day(new Date(start).toISOString().slice(0, 10))}. ` : ""}${lost ? `Its status page adds up to ${sayLength(lost)} of downtime${worst.name === who || !named ? "" : " that counts"}, so uptime was about ${percent(uptime)}.` : `Its status page shows no outage${named && name !== vendor.name ? " there" : ""} in that time, so uptime was 100% by that record.`}${where}${biggest ? ` ${serious.length === 1 ? "The one serious incident" : `The longest of ${serious.length} serious incidents`} was "${biggest.title}" on ${day(new Date(biggest.start).toISOString().slice(0, 10))}.` : inside.length ? ` It lists ${inside.length} smaller ${inside.length === 1 ? "incident" : "incidents"}.` : ""}`;
+  const seen = `${partial ? `Its page lists incidents only from ${day(new Date(start).toISOString().slice(0, 10))}. ` : ""}${lost ? `${history.own ? "Its report" : "Its status page"} adds up to ${sayLength(lost)} of downtime${worst.name === who || !named ? "" : " that counts"}, so uptime was about ${percent(uptime)}.` : `${history.own ? "Its report" : "Its status page"} shows no outage${named && name !== vendor.name ? " there" : ""} in that time, so uptime was 100% by that record.`}${where}${biggest ? ` ${serious.length === 1 ? "The one serious incident" : `The longest of ${serious.length} serious incidents`} was "${biggest.title}" on ${day(new Date(biggest.start).toISOString().slice(0, 10))}.` : inside.length ? ` It lists ${inside.length} smaller ${inside.length === 1 ? "incident" : "incidents"}.` : ""}`;
   const credit = met === false && aim === target ? creditFor(uptime, steps) : null;
-  const judged = met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `a ${aim}% target`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by its own status page.`;
+  const judged = met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `a ${aim}% target`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by ${by}.`;
   return {
     ...base, uptime_pct: Number(uptime.toFixed(4)), compliant: met, downtime_minutes: Number((lost / 60).toFixed(1)), incidents: serious.slice(0, 6).map(({ title, start: at }) => `${new Date(at).toISOString().slice(0, 10)}: ${title}`), checked_at: new Date(now).toISOString(),
     answer: `${wantsTerms || opens ? `${opens}${promise}.${terms} ` : ""}${judged} ${seen}${credit ? ` That level earns a ${credit}% credit.${claim}` : ""}${wantsTerms || opens || aim !== target || !target ? "" : ` ${promise}.`} Your own contract and monitoring decide a claim.`,

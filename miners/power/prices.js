@@ -4,6 +4,7 @@ import { unzip } from "../../lib/zip.js";
 import { local } from "./clock.js";
 import { europe } from "./europe.js";
 import { findPlace, needsAccount, placeIn } from "./places.js";
+import { spanPrice } from "./spans.js";
 import { ercot, isoNe, miso, spp } from "./us.js";
 import { readHour } from "./when.js";
 
@@ -13,8 +14,8 @@ const iso = (time) => new Date(time).toISOString();
 const said = (time) => `${iso(time).slice(0, 16).replace("T", " ")} UTC`;
 
 const NY = "America/New_York";
-async function nyiso(zone, hour) {
-  const { day, stamp } = local(hour, NY);
+async function nyisoFile(day, hour) {
+  const { stamp } = local(hour, NY);
   const options = { name: "NYISO", hosts: ["mis.nyiso.com"], maxBytes: 1_500_000 };
   const base = "https://mis.nyiso.com/public/csv/damlbmp/";
   let { status, text } = await fetchText(`${base}${day}damlbmp_zone.csv`, options);
@@ -25,11 +26,24 @@ async function nyiso(zone, hour) {
     if (!file) throw notFound(`NYISO has no day-ahead prices for ${stamp.slice(0, 10)} yet, or no longer keeps them.`);
     text = file.text;
   }
+  return text;
+}
+async function nyiso(zone, hour) {
+  const { day, stamp } = local(hour, NY);
+  const text = await nyisoFile(day, hour);
   const rows = text.split("\n").filter((line) => line.replaceAll('"', "").startsWith(`${stamp},${zone},`));
   // When clocks go back, one local hour comes twice: summer time first.
   const row = rows.length === 2 ? rows[local(hour, NY).offset === local(hour - HOUR, NY).offset ? 0 : 1] : rows[0];
   if (!row) throw notFound(`NYISO lists no ${zone} price for ${stamp} Eastern.`);
   return { price: Number(row.split(",")[3]), currency: "USD", source: "NYISO" };
+}
+
+async function nyisoDay(zone, starts) {
+  const { day } = local(starts[0], NY);
+  const text = await nyisoFile(day, starts[0]);
+  const prices = text.split("\n").filter((line) => line.split(",")[1]?.replaceAll('"', "") === zone).map((line) => Number(line.split(",")[3]));
+  if (prices.length < starts.length) throw notFound("NYISO has no full day of prices for that date yet.");
+  return starts.map((hour, i) => ({ hour, price: prices[i] }));
 }
 
 const CAL = "America/Los_Angeles";
@@ -75,6 +89,8 @@ function verdict(question, price) {
 export async function dayAheadPrice({ node_or_zone = "", interval_start, question }, keep = (key, work) => work(), now = Date.now()) {
   const place = findPlace(node_or_zone) ?? placeIn(node_or_zone) ?? (needsAccount(node_or_zone) ? null : placeIn(question ?? ""));
   if (!place) throw notCovered(needsAccount(`${node_or_zone} ${question ?? ""}`) ?? "I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones. Try TH_NP15_GEN-APND, HB_NORTH, N.Y.C. or DE-LU.");
+  const span = await spanPrice({ node_or_zone, interval_start, question }, place, { nyisoDay, caisoDay }, keep, now);
+  if (span) return span;
   const { hour, zone, assumedUtc } = readHour(interval_start, question, place.market, now);
   const found = await keep(`${place.market} ${place.id} ${hour}`, async () => {
     if (place.market !== "CAISO") return MARKETS[place.market].read(place.id, hour);

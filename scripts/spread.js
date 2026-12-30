@@ -66,6 +66,24 @@ const WASHES = [
   wash("Milady", "Is there wash trading in the Milady NFT collection?", /wallet-to-wallet transfers/), wash("CBBTC/USDC on Base", "", /on Base, at .*wallet by wallet/), wash("0x6982508145454ce325ddbe47a25d4ec3d2311933", "Does this token's volume look organic?", /on Ethereum, at /),
   wash("maker", "A market maker quotes both sides all day and trades with thousands of different customers. Is that wash trading?", /^No\. There is no clear sign/), wash("ring", "Wallet A sold an NFT to B for 5 ETH, B sold it to C for 6 ETH, and C sold it back to A for 7 ETH within a day. Is it wash trading?", /^Yes\. Wash trading is likely/),
 ];
+const KINDS = [
+  across("21500000", "Ethereum, OP Mainnet", "Is Ethereum block 21,500,000 older than OP Mainnet block 130000000?", /^Yes\. Ethereum is the older block/), across("12345678", "Base, Ethereum", "Base (an Ethereum L2) block 12,345,678: what L1 block does it point to, and does its hash match Ethereum's?", /19,520,613.*it equals Ethereum's own hash/),
+  across("250000000", "Arbitrum, Ethereum", "Does the L1 block number in Arbitrum block 250000000 equal Ethereum block 20,600,000?", /^No\. .*20,677,287/), across("0x28c6c06298d514db089934071355e5743bf21d60", "Ethereum, Polygon", "What did 0x28C6c06298d514Db089934071355E5743bf21d60 hold in USDC on Ethereum at block 21,000,000 and on Polygon at block 64,000,000?", /525,243,897\.066589 USDC/),
+  across("Ethereum and Base heads", "Ethereum, Base", "Which chain has the higher base fee right now, Ethereum or Base?", /has the higher base fee/), across("USDbC", "Base, Ethereum", "Does the USDbC supply on Base match what is locked in the Ethereum bridge?", /covered by the USDC locked/), across("bridge", "Ethereum, Arbitrum", "The bridge locked 1,250,000 USDC on Ethereum but 1,249,300 USDC was minted on Arbitrum. Is that consistent?", /^No\. .*700/),
+  across("0x1f98431c8ad98523631ae4a59f267346ea31f984", "Ethereum, Arbitrum", "Does owner() of the Uniswap V3 factory 0x1f98431c8ad98523631ae4a59f267346ea31f984 return the same address on Ethereum and Arbitrum?", /^No\. .*owner\(\) returns 0x/), across("proxy", "Ethereum, Base", "Our proxy was upgraded on Ethereum but not on Base. What could break?", /implementation/i),
+  ...[
+    ["courier", "", "A courier made 640 deliveries. 21 arrived late, 9 were incomplete and 4 were both. The contract asks for 95% on time in full. Was it met?", /^Yes, .*95\.94%/], ["helpdesk", "", "240 tickets last month, 19 breached the first response SLA. Target is 92%. Pass or fail?", /92\.08%/], ["P1 support", "", "P1 incident opened 09:10, first response at 09:42. The SLA is 30 minutes. Was it breached?", /^Yes, .*32 minutes/],
+    ["Confluence", "March 2025", "Did Confluence Cloud meet 99.9% in March 2025?", /1 Mar 2025 to 31 Mar 2025/], ["GitHub", "June 2025", "", /1 Jun 2025 to 30 Jun 2025, by its own status page/], ["Cloudflare", "November 2025", "Did Cloudflare meet its 100% uptime SLA in November 2025?", /^No, .*18 Nov 2025/], ["Azure", "", "What credit does Azure give when VM uptime falls to 98.5%?", /25%/], ["our helpdesk", "", "Does our helpdesk meet its four hour response SLA?", /^I can't tell from here/],
+  ].map(([service, period, question, pattern]) => ["sla", "/v1/sla", { service, ...(period ? { period } : {}), ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["Daily averages at our monitor: PM2.5 42 µg/m³, PM10 88 µg/m³ and O3 97 µg/m³. What is the overall AQI?", /index is 117/], ["City A hourly PM2.5: 12 14 15 18 22 25 27 24. City B hourly PM2.5: 30 32 35 38 41 44 40 37. Which is worse?", /^City B has the worse air/], ["PM2.5 readings at 06:00, 12:00 and 18:00 UTC in Nairobi on 20 December 2026", /06:00 UTC.*12:00 UTC.*18:00 UTC/],
+    ["Which had cleaner air yesterday: Cairo, Accra or Johannesburg?", /has the cleanest air.*Accra/], ["What was the average PM10 in Riyadh last week?", /^PM10 in Riyadh.*averaged/], ["What PM2.5 concentration corresponds to an AQI of 100?", /35\.4/], ["How many hours was PM2.5 above 35 µg/m³ in Kathmandu yesterday?", /in \d+ of 24 hours/],
+  ].map(([location, pattern]) => ["air", "/v1/air", { location }, "answer", (answer) => pattern.test(answer)]),
+  ...[
+    ["DE-LU", "2026-12-15", "Was the average day-ahead price on 15 December 2026 higher in Germany than in France?", /by \$6\.91/], ["HB_NORTH", "2026-12-20 18:00", "What was the ERCOT North hub day-ahead price for the hour starting 6 pm Central on December 20, 2026?", /America\/Chicago/], ["N.Y.C.", "2026-12-16", "What was the on-peak average (HE8 to HE23) for NYISO Zone J on 16 December 2026?", /\$43\.89/],
+    ["DE-LU", "2026-12-18T17:15:00Z", "What did the 18:15 to 18:30 CET quarter-hour in Germany cost on 18 December 2026, in US dollars?", /185\.37 euros/], ["TH_NP15_GEN-APND", "2026-12-19", "Compare NP15 and SP15 average day-ahead prices for 2026-12-19", /\$15\.49/], ["INDIANA.HUB", "2026-12-17", "Daily average at Indiana Hub, 17 Dec 2026", /\$43\.21/], ["SPPSOUTH_HUB", "2026-12-17", "highest price at SPP South hub on 2026-12-17", /07:00 at \$42\.70/],
+  ].map(([place, start, question, pattern]) => ["power", "/v1/price", { node_or_zone: place, interval_start: start, question }, "answer", (answer) => pattern.test(answer)]),
+];
 const patch = (text, passed) => ["changes", "/v1/patch", { patch: text }, "passed", is(passed)];
 const CHANGES = [
   change("Baseline run: 212 passed, 0 failed. After merging the cache refactor: 209 passed, 3 failed (test_ttl_expiry, test_evict_lru, test_warm_start). Is this a regression?", "fail"),
@@ -228,7 +246,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

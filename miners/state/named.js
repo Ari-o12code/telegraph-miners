@@ -1,0 +1,2 @@
+// How people write each chain's name.
+export const NAMED = [["ethereum", /\b(?:ethereum(?! sepolia| l2| layer| rollup| address| wallet)(?: mainnet)?|eth(?= mainnet)|mainnet|l1)\b/i], ["base", /\bbase\b(?!d|[ -]?fee|[ -]?units?)/i], ["arbitrum", /\barb(?:itrum)?(?: one)?\b/i], ["optimism", /\boptimism\b|\bop (?:mainnet|stack)\b|(?<!-)\bop\b(?!-)/i], ["polygon", /\bpolygon\b|\bmatic\b/i], ["bsc", /\bbsc\b|\bbnb(?: smart)?(?: chain)?\b|\bbinance smart chain\b/i], ["avalanche", /\bavalanche\b|\bavax\b/i], ["gnosis", /\bgnosis\b|\bxdai\b/i], ["sepolia", /\bsepolia\b/i]];

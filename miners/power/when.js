@@ -4,20 +4,20 @@ import { local } from "./clock.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const HOME = { CAISO: "America/Los_Angeles", ERCOT: "America/Chicago", SPP: "America/Chicago", MISO: "Etc/GMT+5", NYISO: "America/New_York", "ISO-NE": "America/New_York", EPEX: "Europe/Berlin" };
+export const HOME = { CAISO: "America/Los_Angeles", ERCOT: "America/Chicago", SPP: "America/Chicago", MISO: "Etc/GMT+5", NYISO: "America/New_York", "ISO-NE": "America/New_York", EPEX: "Europe/Berlin" };
 const ZONES = [
   [/\b(?:UTC|GMT|Zulu)\b/i, "UTC"], [/\b[Pp]acific\b|\bP[SD]T\b|(?:\d|[AaPp]\.?[Mm]\.?)\s*\(?PT\b/, "America/Los_Angeles"], [/\beastern\b|\bE[SD]T\b|(?:\d|[AaPp]\.?[Mm]\.?)\s*\(?ET\b/i, "America/New_York"],
-  [/\bcentral european\b|\bCES?T\b/i, "Europe/Berlin"], [/\bcentral (?:standard |daylight |prevailing )?time\b|\bC[SD]T\b|(?:\d|[AaPp]\.?[Mm]\.?)\s*\(?CT\b/i, "America/Chicago"],
+  [/\bcentral european\b|\bCES?T\b/i, "Europe/Berlin"], [/\bcentral (?:standard |daylight |prevailing )?time\b(?<!european time)|\bC[SD]T\b|(?:\d|[AaPp]\.?[Mm]\.?)\s*\(?C(?:T|entral)\b(?! european)/i, "America/Chicago"],
 ];
-const ISO = /(\d{4}-\d{2}-\d{2})(?:[T ]+(\d{1,2})(?::?(\d{2})(?::?\d{2}(?:\.\d+)?)?)?\s*(Z\b|UTC\b|GMT\b|[+-]\d{2}:?\d{2}\b)?)?/i;
+export const ISO = /(\d{4}-\d{2}-\d{2})(?:[T ]+(\d{1,2})(?::?(\d{2})(?::?\d{2}(?:\.\d+)?)?)?\s*(Z\b|UTC\b|GMT\b|[+-]\d{2}:?\d{2}\b)?)?/i;
 const ENDING = /\b(?:(?:[Hh]our|[Ii]nterval)[- ]?[Ee]nd(?:ing|s|ed)?(?: at)?\s*|HE[- ]?(?=\d))(.{0,40})/;
 
 const pad = (number) => String(number).padStart(2, "0");
-const dayIn = (time, zone) => { const { day } = local(time, zone); return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`; };
+export const dayIn = (time, zone) => { const { day } = local(time, zone); return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`; };
 const real = (day) => { const date = new Date(`${day}T00:00:00Z`); return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day); };
 
 // The moment a wall clock shows this day and hour in a zone.
-function at(day, hour, zone) {
+export function at(day, hour, zone) {
   const wall = Date.parse(`${day}T00:00:00Z`) + hour * HOUR;
   const guess = wall - local(wall, zone).offset;
   return wall - local(guess, zone).offset;
@@ -32,7 +32,7 @@ export function clockIn(text) {
   return /\bnoon\b|\bmidday\b/i.test(text) ? 12 : /\bmidnight\b/i.test(text) ? 0 : null;
 }
 
-const zoneIn = (text) => ZONES.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+export const zoneIn = (text) => ZONES.find(([pattern]) => pattern.test(text))?.[1] ?? null;
 const endOf = (text) => {
   const [, after] = text.match(ENDING) ?? [];
   if (after === undefined) return null;

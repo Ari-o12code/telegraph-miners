@@ -6,9 +6,14 @@ import { readSymbol } from "../chain/reads.js";
 import { inUnits, race, read } from "../chain/rpc.js";
 import { known, mixer } from "../risk/places.js";
 import { general, stateAdvice } from "./advice.js";
+import { aboutBlocks, compareBlocks } from "./blocks.js";
+import { backing, reconcile } from "./figures.js";
+import { pins } from "./heights.js";
+import { NAMED } from "./named.js";
+import { comparePinned, wantsPinned } from "./pinned.js";
 
 const MAIN = ["ethereum", "base", "arbitrum", "optimism", "polygon", "bsc", "avalanche", "gnosis"];
-const SAID = [["ethereum", /\b(?:ethereum(?! sepolia)|eth(?= mainnet)|mainnet|l1)\b/i], ["base", /\bbase\b(?!d)/i], ["arbitrum", /\barb(?:itrum)?(?: one)?\b/i], ["optimism", /\boptimism\b|\bop (?:mainnet|stack)\b|(?<!-)\bop\b(?!-)/i], ["polygon", /\bpolygon\b|\bmatic\b/i], ["bsc", /\bbsc\b|\bbnb(?: smart)?(?: chain)?\b|\bbinance smart chain\b/i], ["avalanche", /\bavalanche\b|\bavax\b/i], ["gnosis", /\bgnosis\b|\bxdai\b/i], ["sepolia", /\bsepolia\b/i]];
+const SAID = NAMED;
 const OUT = /\b(solana|tron|bitcoin|linea|scroll|zksync|blast|mantle|celo|fantom|sonic|near|aptos|sui|cosmos|unichain|berachain|monad|starknet)\b/gi;
 const ADDRESS = /(?<![0-9a-zA-Z])0x[0-9a-f]{40}(?![0-9a-zA-Z])/i;
 const HASH = /(?<![0-9a-zA-Z])0x[0-9a-f]{64}(?![0-9a-zA-Z])/i;
@@ -115,6 +120,19 @@ async function place(hash, keys, text) {
   return { address: null, status: found.length ? "found" : "not_found", chains: read.map(({ chain }) => chain), consistent: found.length === read.length, summary, answer: `${yes(text, found.length === read.length)}${summary}` };
 }
 
+// Questions on blocks, on state at a given block, on a bridge's backing or on figures sent along.
+async function readings(text, asked, found, hash) {
+  if (general(text) && !Object.keys(found).length && !ADDRESS.test(text) && !/\b(?:latest|current|now|today|right now|finali[sz]ed)\b/i.test(text)) return null;
+  const backed = asked.length ? await backing(text, asked) : null;
+  if (backed) return backed;
+  const keys = asked.length ? asked : ["ethereum", "base", "arbitrum"];
+  if (aboutBlocks(text, found) && !(hash && /\b(?:tx|txn|transaction)\b/i.test(text))) return compareBlocks(text, keys);
+  if (hash) return null;
+  const symbols = [...new Set(Object.values(CHAINS).flatMap(({ tokens }) => Object.keys(tokens)))].filter((one) => new RegExp(`\\b${one}\\b`, "i").test(text));
+  if (wantsPinned(text, found)) { const pinned = await comparePinned(text, keys, symbols); if (pinned) return pinned; }
+  return reconcile(text, asked);
+}
+
 export async function compareState({ reference, chains = "", question = "" }) {
   const text = [question, reference, chains].filter((part, i, all) => part && !all.slice(0, i).some((before) => before?.includes(part))).join("\n");
   const asked = chainsIn(chains).length ? chainsIn(chains) : chainsIn(text.replace(ADDRESS, " ").replace(HASH, " "));
@@ -122,6 +140,9 @@ export async function compareState({ reference, chains = "", question = "" }) {
   const skipped = outside.length ? ` I read EVM chains only, so ${list(outside)} ${outside.length === 1 ? "isn't" : "aren't"} covered.` : "";
   const hash = text.match(HASH)?.[0].toLowerCase();
   const keys = asked.length ? asked : MAIN;
+  const all = [...new Set([...asked, ...chainsIn(text.replace(ADDRESS, " ").replace(HASH, " "))])];
+  const special = await readings(text, all, pins(text, all), hash);
+  if (special) return { address: null, chains: (all.length ? all : MAIN).map((key) => CHAINS[key].name), checked_at: new Date().toISOString(), ...special, answer: `${special.plain ? "" : yes(text, special.consistent)}${special.summary}${skipped}` };
   if (hash) { const found = await place(hash, asked.length ? asked : MAIN, text); return { ...found, answer: `${found.answer}${skipped}` }; }
   let address = text.match(ADDRESS)?.[0] ?? null;
   const name = address ? null : text.match(NAME)?.[0] ?? null;
@@ -133,6 +154,7 @@ export async function compareState({ reference, chains = "", question = "" }) {
   if (!address) {
     const known = stateAdvice(text);
     if (known) return { answer: known };
+    if (/\?|\b(?:how|what|why|explain)\b/i.test(text) && (asked.length || /\b(?:chains?|contract|token|state|block)\b/i.test(text))) return { answer: stateAdvice("across chains") };
     throw badInput("Send a contract or wallet address, a token such as USDC, or a transaction hash, with the chains to compare.");
   }
   const mistyped = !hasGoodChecksum(address);

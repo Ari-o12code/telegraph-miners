@@ -1,9 +1,10 @@
 import { lengths, sayLength } from "../../lib/duration.js";
 import { sayMoney } from "../../lib/money.js";
+import { disagree, fromCounts, plainRate, tidied } from "./counts.js";
 import { percent, periodOf, workOut } from "../uptime/sums.js";
 
 const TARGET = /\b(?:sla|slo|targets?|commit\w*|promis\w*|guarante\w*|agreed|contract\w*|requir\w*|must|at least|threshold|minimum|standard|obligation|goal)\b/i;
-const MEASURED = /\b(?:actual\w*|achiev\w*|measur\w*|deliver\w*|record\w*|report\w*|was|were|had|reached|came|hit|observed|showed|logged|got|ran|stood|availability of|uptime of|managed)\b/i;
+const MEASURED = /\b(?:actual\w*|achiev\w*|measur\w*|deliver\w*|record\w*|report\w*|was|were|had|reached|came|hit|observed|showed|logged|got|ran|stood|availability of|uptime of|managed|falls? to|fell to|drops? to|dropped to|dips? to|at only)\b/i;
 const PERCENT = /(?<![\d.])((?:[5-9]\d|100)(?:\.\d+)?)\s*(?:%|percent\b)/gi;
 const LIMIT = `${TARGET.source}|\\b(?:within|under|below|less than|limit|max\\w*|at most|no more than)\\b`;
 const near = (text, at, pattern) => { const before = text.slice(0, at).match(/[^.;!?\n]*$/)[0].slice(-60); const hits = [...before.matchAll(new RegExp(pattern, "gi"))]; const after = text.slice(at).slice(0, 34); const next = after.match(new RegExp(pattern, "i")); return Math.min(hits.length ? before.length - hits.at(-1).index : 99, next ? next.index + 4 : 99); };
@@ -32,6 +33,7 @@ const BROKEN = /\b(?:breach\w*|violat\w*|miss(?:ed)?|broken?|broke|fail(?:ed)?|n
 export function leadFor(met, text) {
   const asked = text.match(/[^.!?\n]*\?/g)?.at(-1) ?? (/\b(?:check|verify|confirm) (?:whether|if)\b/i.test(text) ? text : "");
   if (!asked || /^\W*(?:what|how|which|when|who)\b/i.test(asked) || /\bhow (?:much|many|long|far)\b/i.test(asked)) return "";
+  if (/\b(?:penalt\w*|credits?|refunds?|compensation|owed?|entitled|due|claim)\b/i.test(asked) && !/\b(?:met|meet|comply|compliant|kept)\b/i.test(asked)) return met ? "No, " : "Yes, ";
   if (/\bor\b/i.test(asked) && BROKEN.test(asked) && /\b(?:met|meet\w*|compli\w+|kept|pass\w*|within)\b/i.test(asked.replace(/non-?complian\w*/gi, ""))) return "";
   return met !== BROKEN.test(asked) ? "Yes, " : "No, ";
 }
@@ -41,8 +43,8 @@ export function verdict({ uptime, target, steps, text, span, service = null, per
   const credit = met ? 0 : creditFor(uptime, steps);
   const bill = billIn(text);
   const amount = `${credit}%${bill ? `, or ${sayMoney(Math.round(bill.amount * credit) / 100, bill.currency)} of ${sayMoney(bill.amount, bill.currency)}` : ""}`;
-  const lead = leadFor(met, text);
   const due = /\b(?:what|how much|which)\b[^?]*\b(?:credit|refund|owed?|due)\b/i.test(text) && (met || credit) ? (met ? "No credit is due. " : `A credit of ${amount} is due. `) : "";
+  const lead = due ? "" : leadFor(met, text);
   const seconds = span ?? 2_592_000;
   const lost = seconds * (1 - uptime / 100);
   const allowed = seconds * (1 - target / 100);
@@ -79,11 +81,18 @@ function timeliness(text) {
 }
 
 // Answer a question that brings its own figures. Null when it brings none.
-export function fromFigures(text, { target: own = null, steps: listed = [], service = null, period = null } = {}) {
+export function fromFigures(given, { target: own = null, steps: listed = [], service = null, period = null } = {}) {
+  const { said: text, left } = tidied(given);
+  const counted = fromCounts(text);
+  if (counted) return { ...counted, service: service ?? counted.service, period: period ?? counted.period };
   const written = stepsIn(text);
   const steps = written.length ? written : listed;
   const { target, measured, lone } = figures(text, written);
   const span = periodOf(text);
+  const other = plainRate(text, { target, measured });
+  if (other) return { ...other, service, period };
+  const clash = target !== null && measured !== null ? disagree(text, { target, measured, span }) : null;
+  if (clash) return { ...clash, service, period };
   if (target !== null && measured !== null) return verdict({ uptime: measured, target, steps, text, span, service, period });
   const quick = timeliness(text);
   if (quick) return { service, uptime_pct: quick.reached === null ? null : Number(quick.reached.toFixed(4)), sla_target_pct: quick.target, compliant: quick.met, period, answer: `${leadFor(quick.met, text)}${leadFor(quick.met, text) ? "the" : "The"} SLA was ${quick.met ? "met" : "breached"}: ${quick.say}.` };
@@ -91,7 +100,7 @@ export function fromFigures(text, { target: own = null, steps: listed = [], serv
   const spread = text.replace(/(%|percent)( uptime| availability)? (?:a|per|each|every) (day|week|month|quarter|year)\b/gi, "$1$2 over a $3").replace(/((?:\d+(?:\.\d+)?,\s*)*\d+(?:\.\d+)?,?\s+(?:and|plus)\s+)(\d+(?:\.\d+)?)\s*[- ]?(minutes?|mins?|hours?|seconds?)\b/gi, (_, front, last, unit) => `${front.replace(/\d+(?:\.\d+)?(?=\s*(?:,|and|plus))/g, (one) => `${one} ${unit}`)}${last} ${unit}`);
   const sums = workOut(spread);
   if (sums && / allows /.test(sums.answer)) return { service, uptime_pct: null, sla_target_pct: sums.target_pct, compliant: null, period, allowed_downtime_minutes: sums.downtime_minutes, answer: sums.answer };
-  if (sums) { const aim = target ?? lone ?? own; if (aim) return verdict({ uptime: sums.uptime_pct, target: aim, steps, text, span, service, period, counted: sums.downtime_minutes === null, note: sums.downtime_minutes === null ? ` ${sums.answer.split(". ").at(-1)}` : "" }); return { service, uptime_pct: sums.uptime_pct, sla_target_pct: null, compliant: null, period, answer: `${sums.answer} Give the promised uptime to say whether that keeps the SLA.` }; }
+  if (sums) { const aim = target ?? lone ?? own; if (aim) return verdict({ uptime: sums.uptime_pct, target: aim, steps, text, span, service, period, counted: sums.downtime_minutes === null, note: left ? " The maintenance is left out, as you said." : sums.downtime_minutes === null ? ` ${sums.answer.split(". ").at(-1)}` : "" }); return { service, uptime_pct: sums.uptime_pct, sla_target_pct: null, compliant: null, period, answer: `${sums.answer} Give the promised uptime to say whether that keeps the SLA.` }; }
   if (own && (measured ?? lone) !== null && (measured !== null || (lone !== own && MEASURED.test(text)))) return verdict({ uptime: measured ?? lone, target: own, steps, text, span, service, period, note: ` The target is ${service}'s published one.` });
   return null;
 }

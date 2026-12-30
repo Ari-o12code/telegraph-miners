@@ -41,7 +41,7 @@ test("air: takes a point for a place and last Monday for the past", async () => 
 test("air: compares two places and explains figures given", async () => {
   mockFetch({ [HOST]: hours });
   const pair = await airQuality({ location: "Lagos", question: "Compare the air quality in Lagos and Delhi" }, NOW);
-  assert.match(pair.answer, /^Delhi, India has the worse air: a US AQI of 151, Unhealthy, against 71/);
+  assert.match(pair.answer, /^Delhi, India has the worse air, for now .*Delhi, India a US AQI of 151, Unhealthy; Lagos, Nigeria a US AQI of 71/);
   assert.match((await airQuality({ location: "What does an AQI of 165 mean?" }, NOW)).answer, /^An AQI of 165 is Unhealthy/);
   assert.equal((await airQuality({ location: "PM2.5 40 µg/m3", question: "What AQI does a PM2.5 of 40 µg/m3 give?" }, NOW)).aqi, 112);
   assert.match((await airQuality({ location: "What is the difference between PM2.5 and PM10?" }, NOW)).answer, /2\.5 micrometres/);

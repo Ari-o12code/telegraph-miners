@@ -42,6 +42,70 @@ async function energyCharts(zone, hour) {
   return mean((data?.unix_seconds ?? []).flatMap((second, i) => (within(second * 1000, hour) && typeof data.price?.[i] === "number" ? [data.price[i]] : [])));
 }
 
+// Every hour from one time to another, for a whole day at once.
+export async function europeSpan(zone, from, to) {
+  const tries = [
+    ...(Object.hasOwn(SMARD, zone) ? [["Bundesnetzagentur | SMARD.de (CC BY 4.0)", async () => {
+      const get = (path) => fetchJson(`https://www.smard.de/app/chart_data/${SMARD[zone]}/DE/${path}.json`, { name: "SMARD", hosts: ["www.smard.de"], maxBytes: 200_000, cf: edgeCache(900) });
+      const { data: weeks } = await get("index_hour");
+      const wanted = (weeks?.timestamps ?? []).filter((time, i, all) => time < to && (all[i + 1] ?? Infinity) > from).slice(0, 6);
+      const series = (await Promise.all(wanted.map((week) => get(`${SMARD[zone]}_DE_hour_${week}`)))).flatMap(({ data }) => data?.series ?? []);
+      return series.filter(([time, price]) => time >= from && time < to && typeof price === "number").map(([time, price]) => ({ hour: time, euros: price }));
+    }]] : []),
+    ...(DANISH.has(zone) ? [["Energi Data Service", async () => byHour(await danishRows(zone, from, to))]] : []),
+    ...(/^(?:SE|NO)\d$/.test(zone) ? [[NORDIC[zone.slice(0, 2)][1], async () => {
+      const found = [];
+      for (let hour = from; hour < to; hour += 24 * HOUR) found.push(...await nordicRows(zone, hour + 12 * HOUR));
+      return byHour(found).filter(({ hour }) => hour >= from && hour < to);
+    }]] : []),
+    ...(Object.hasOwn(SMARD, zone) ? [["energy-charts.info (CC BY 4.0)", async () => byHour(await chartRows(zone, from, to))]] : []),
+  ];
+  let down = null;
+  for (const [source, read] of tries) {
+    try { const rows = await read(); if (rows.length >= Math.min(20, (to - from) / HOUR)) return { rows, source }; } catch (error) { if (!(error instanceof PublicError)) throw error; down = error; }
+  }
+  if (down) throw down;
+  throw notFound(`There are no day-ahead prices for ${zone} in that time yet.`);
+}
+const byHour = (rows) => {
+  const hours = {};
+  for (const { time, euros } of rows) (hours[Math.floor(time / HOUR) * HOUR] ??= []).push(euros);
+  return Object.entries(hours).map(([hour, list]) => ({ hour: Number(hour), euros: mean(list) })).sort((a, b) => a.hour - b.hour);
+};
+const stamped = (time) => new Date(time).toISOString().slice(0, 16);
+async function danishRows(zone, from, to) {
+  const query = new URLSearchParams({ start: stamped(from), end: stamped(to), timezone: "UTC", filter: JSON.stringify({ PriceArea: [zone === "DE-LU" ? "DE" : zone] }), limit: "1000" });
+  const { data } = await fetchJson(`https://api.energidataservice.dk/dataset/DayAheadPrices?${query}`, { name: "Energi Data Service", hosts: ["api.energidataservice.dk"], maxBytes: 300_000 });
+  return (data?.records ?? []).map(({ TimeUTC, DayAheadPriceEUR }) => ({ time: Date.parse(`${TimeUTC}Z`), euros: DayAheadPriceEUR }));
+}
+async function nordicRows(zone, hour) {
+  const [host, name] = NORDIC[zone.slice(0, 2)];
+  const { day } = local(hour, "Europe/Oslo");
+  const { status, data } = await fetchJson(`https://${host}/api/v1/prices/${day.slice(0, 4)}/${day.slice(4, 6)}-${day.slice(6)}_${zone}.json`, { name, hosts: [host], maxBytes: 100_000 });
+  return status === 404 || !Array.isArray(data) ? [] : data.map(({ time_start: time, EUR_per_kWh: price }) => ({ time: Date.parse(time), euros: price * 1000 }));
+}
+async function chartRows(zone, from, to) {
+  const query = new URLSearchParams({ bzn: zone, start: `${stamped(from)}Z`, end: `${stamped(to - 60_000)}Z` });
+  const { data } = await fetchJson(`https://api.energy-charts.info/price?${query}`, { name: "energy-charts", hosts: ["api.energy-charts.info"], maxBytes: 300_000, cf: edgeCache(3600) });
+  return (data?.unix_seconds ?? []).flatMap((second, i) => (typeof data.price?.[i] === "number" ? [{ time: second * 1000, euros: data.price[i] }] : []));
+}
+// One quarter of an hour, where the auction trades them.
+export async function europeQuarter(zone, time) {
+  const tries = [...(DANISH.has(zone) ? [["Energi Data Service", danishRows]] : []), ...(/^(?:SE|NO)\d$/.test(zone) ? [[NORDIC[zone.slice(0, 2)][1], (one, from) => nordicRows(one, from)]] : []), ["energy-charts.info (CC BY 4.0)", chartRows]];
+  let down = null;
+  for (const [source, read] of tries) {
+    try {
+      const start = Math.floor(time / HOUR) * HOUR;
+      const rows = (await read(zone, start, start + HOUR)).filter((row) => row.time >= start && row.time < start + HOUR);
+      const row = rows.find((one) => one.time === time);
+      if (row && rows.length >= 4) return { euros: row.euros, hour: mean(rows.map(({ euros }) => euros)), source };
+      if (rows.length === 1) return { euros: rows[0].euros, hour: rows[0].euros, source, hourly: true };
+    } catch (error) { if (!(error instanceof PublicError)) throw error; down = error; }
+  }
+  if (down) throw down;
+  throw notFound(`There is no day-ahead price for ${zone} in that quarter hour yet.`);
+}
+
 const readers = (zone) => [
   ...(Object.hasOwn(SMARD, zone) ? [["Bundesnetzagentur | SMARD.de (CC BY 4.0)", smard]] : []),
   ...(DANISH.has(zone) ? [["Energi Data Service", danish]] : []),
@@ -49,7 +113,7 @@ const readers = (zone) => [
   ...(Object.hasOwn(SMARD, zone) ? [["energy-charts.info (CC BY 4.0)", energyCharts]] : []),
 ];
 
-async function dollarsPerEuro(hour) {
+export async function dollarsPerEuro(hour) {
   const day = new Date(Math.min(hour, Date.now())).toISOString().slice(0, 10);
   const { data } = await fetchJson(`https://api.frankfurter.dev/v1/${day}?base=EUR&symbols=USD`, { name: "Frankfurter", hosts: ["api.frankfurter.dev"], maxBytes: 10_000 });
   const rate = data?.rates?.USD;

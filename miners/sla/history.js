@@ -51,6 +51,25 @@ export async function fromStatuspage(page, now) {
   return { ...outages(incidents, now), oldest: incidents.length >= 25 ? oldest : 0, page };
 }
 
+// Statuspage's own archive, three months to a page, for the time before its recent list.
+const PAGES_AT_ONCE = 5;
+const DETAILS = 16;
+export async function fromArchive(page, from, to, now) {
+  const months = (at) => { const [a, b] = [new Date(now), new Date(at)]; return (a.getUTCFullYear() - b.getUTCFullYear()) * 12 + a.getUTCMonth() - b.getUTCMonth(); };
+  const [first, last] = [Math.floor(months(to) / 3) + 1, Math.floor(months(from) / 3) + 1];
+  if (last - first >= PAGES_AT_ONCE || last > 60) return null;
+  const hosts = [page];
+  const lists = await Promise.all(Array.from({ length: last - first + 1 }, (_, i) => fetchJson(`https://${page}/history.json?page=${first + i}`, { hosts, name: "status page", timeoutMs: 32_000, maxBytes: 5_000_000 })));
+  const rows = lists.flatMap(({ data }) => (data.months ?? []).flatMap(({ name, year, incidents }) => (incidents ?? []).map((one) => ({ ...one, at: Date.parse(`${name} 1, ${year} UTC`) }))));
+  if (!lists.some(({ data }) => Array.isArray(data.months))) return null;
+  const near = rows.filter(({ at, code }) => at <= to && at + 32 * 86_400_000 >= from && /^[a-z0-9]{6,20}$/.test(code ?? ""));
+  const serious = near.filter(({ impact }) => ["critical", "major"].includes(impact)).sort((a, b) => (a.impact === b.impact ? 0 : a.impact === "critical" ? -1 : 1));
+  const read = await Promise.all(serious.slice(0, DETAILS).map(({ code }) => fetchJson(`https://${page}/incidents/${code}.json`, { hosts, name: "status page", timeoutMs: 14_000, maxBytes: 1_000_000 }).then(({ data }) => data).catch(() => null)));
+  const { parts, events } = outages(read.filter(Boolean), now);
+  const lesser = near.filter(({ impact }) => ["minor", "none", "maintenance"].includes(impact)).map(({ name, impact, at, timestamp }) => { const day = Number(String(timestamp).match(/data-var='date'>(\d+)/)?.[1] ?? 1); return { title: headline(name), impact, start: at + (day - 1) * 86_400_000, end: at + (day - 1) * 86_400_000, parts: [] }; });
+  return { parts, events: [...events, ...lesser], oldest: 0, page, partly: serious.length > DETAILS || read.some((one) => one === null) };
+}
+
 // Google lists an incident once for all the products and places it touched.
 const GOOGLE = { GCP: ["status.cloud.google.com", "https://status.cloud.google.com/incidents.json"], "Google Workspace": ["www.google.com/appsstatus", "https://www.google.com/appsstatus/dashboard/incidents.json"] };
 const GOOGLE_WEIGHT = { SERVICE_OUTAGE: 1, SERVICE_DISRUPTION: 0.3 };
@@ -64,7 +83,7 @@ export async function fromGoogle(name, now) {
     if (weight) for (const { title } of one.affected_products ?? []) (parts[title] ??= []).push([start, end, weight]);
     return { title: headline(one.external_desc.replace(/\*\*/g, "").replace(/^(?:Title|Summary)\s*:?\s*/i, "")), impact: weight === 1 ? "critical" : weight ? "major" : "none", start, end, parts: (one.affected_products ?? []).map(({ title }) => title) };
   });
-  return { parts, events, oldest: 0, page };
+  return { parts, events, oldest: Math.min(now, ...events.map(({ start }) => start)), page };
 }
 
 // Amazon's history gives each event a start and a log. Red and yellow events touched customers.
@@ -84,7 +103,7 @@ export async function fromAmazon(now) {
     if (weight) (parts[part] ??= []).push([start, end, weight]);
     return { title: headline(one.summary.replace(/^\[\w+\]\s*/, "")), impact: worst >= 3 ? "critical" : worst === 2 ? "major" : "minor", start, end, parts: [part] };
   }));
-  return { parts, events, oldest: 0, page: "health.aws.amazon.com" };
+  return { parts, events, oldest: Math.min(now, ...events.map(({ start }) => start)), page: "health.aws.amazon.com" };
 }
 
 // Slack keeps its own list, where an outage is a full stop and an incident touches some users.

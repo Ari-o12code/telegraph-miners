@@ -71,4 +71,20 @@ export function placeIn(text) {
   return bare ? { market: "CAISO", id: BARE[bare] } : null;
 }
 
+// Every place named in a sentence, in the order they come.
+export function placesIn(text) {
+  const found = [];
+  const add = (place, at) => { if (place && !found.some((one) => one.place.id === place.id)) found.push({ place, at }); };
+  for (const match of text.matchAll(/(?<![\w.])\.?[A-Z][A-Z0-9]*(?:[_.][A-Z0-9-]+)+(?![\w])/g)) add(findPlace(match[0].replace(/-$/, "")), match.index);
+  for (const match of text.matchAll(new RegExp(SHORT.source, "g"))) add(findPlace(match[0]), match.index);
+  let words = ` ${text.toLowerCase().replace(/[^a-z0-9&. -]/g, " ")} `;
+  for (const name of NAMES) {
+    const at = words.search(new RegExp(`[^a-z0-9.]${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`));
+    if (at === -1) continue;
+    add(LOOKUP.get(name), at);
+    words = `${words.slice(0, at + 1)}${" ".repeat(name.length)}${words.slice(at + 1 + name.length)}`;
+  }
+  return found.sort((a, b) => a.at - b.at).map(({ place }) => place);
+}
+
 export const needsAccount = (text) => (/\bpjm\b/i.test(text) ? "PJM shares its prices only with registered accounts, so I can't read them. I cover CAISO, ERCOT, MISO, NYISO, ISO New England, SPP and 22 European bidding zones." : null);
