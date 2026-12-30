@@ -290,7 +290,7 @@ export const VENDORS = [
 {"name":"Wiz","site":"wiz.io","uptime":99.5,"kind":"credit","plan":"paid","tiers":[],"most":20,"days":30,"from":"billing cycle end","services":[["Wiz Cloud Security Platform",99.5]]},
 {"name":"WooCommerce","site":"woocommerce.com","uptime":null,"kind":"nosla","plan":"none","tiers":[],"most":null,"days":null,"from":null,"services":[]},
 {"name":"Workable","site":"www.workable.com","uptime":99.8,"kind":"credit","plan":"annual","tiers":[[99.8,10],[97,25]],"most":30,"days":30,"from":"incident date","services":[["Video Interviews",99.8],["Workable HR",99.8],["Workable Recruiting",99.8],["Workable Sourcing",99.8]]},
-{"name":"Workday","site":"www.workday.com","uptime":99.7,"kind":"credit","plan":"standard","tiers":[[99.7,30]],"most":30,"days":null,"from":null,"services":[["Workday Adaptive Planning",99.7],["Workday Financial Management",99.7],["Workday HCM",99.7],["Workday Learning",99.7],["Workday Payroll",99.7]]},
+{"name":"Workday","site":"www.workday.com","uptime":99.7,"kind":"credit","plan":"standard","tiers":[],"most":30,"days":null,"from":null,"services":[["Workday Adaptive Planning",99.7],["Workday Financial Management",99.7],["Workday HCM",99.7],["Workday Learning",99.7],["Workday Payroll",99.7]]},
 {"name":"Writer","site":"writer.com","uptime":99.9,"kind":"credit","plan":"enterprise","tiers":[[99.9,5],[99,10],[98,20]],"most":20,"days":5,"from":"incident date","services":[]},
 {"name":"xAI","site":"x.ai","uptime":null,"kind":"nosla","plan":"standard","tiers":[],"most":null,"days":null,"from":null,"services":[]},
 {"name":"Xero","site":"www.xero.com","uptime":null,"kind":"nosla","plan":"standard","tiers":[],"most":null,"days":30,"from":"incident date","services":[]},

@@ -4,7 +4,8 @@ import { fetchJson } from "../../lib/upstream.js";
 // Statuspage counts a major outage in full and a partial one at 30%, and so does this.
 const WEIGHT = { major_outage: 1, partial_outage: 0.3 };
 const IMPACT = { critical: 1, major: 0.3 };
-const tidy = (value) => String(value ?? "").replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 110);
+const tidy = (value) => String(value ?? "").replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim();
+const headline = (value) => { const text = tidy(value).split(/(?<=[a-z]{3})\.\s/)[0]; return text.length <= 100 ? text : `${text.slice(0, 100).replace(/\s+\S*$/, "")}...`; };
 
 // Weighted seconds covered by [start, end, weight] stretches, taking the heaviest where they overlap.
 export function covered(stretches, from, to) {
@@ -38,7 +39,7 @@ export function outages(incidents, now) {
     const weight = IMPACT[incident.impact] ?? 0;
     // A page that names no parts still gives each incident an impact.
     if (!recorded && weight) (parts["the service"] ??= []).push([start, end, weight]);
-    events.push({ title: tidy(incident.name), impact: incident.impact ?? "none", start, end });
+    events.push({ title: headline(incident.name), impact: incident.impact ?? "none", start, end, parts: Object.keys(state) });
   }
   return { parts, events };
 }
@@ -60,9 +61,8 @@ export async function fromGoogle(name, now) {
   const events = data.map((one) => {
     const [start, end] = [Date.parse(one.begin), one.end ? Date.parse(one.end) : now];
     const weight = GOOGLE_WEIGHT[one.status_impact] ?? 0;
-    const where = (one.previously_affected_locations ?? []).map(({ title }) => title).filter(Boolean);
     if (weight) for (const { title } of one.affected_products ?? []) (parts[title] ??= []).push([start, end, weight]);
-    return { title: tidy(one.external_desc.replace(/\*\*/g, "").replace(/^(?:Title|Summary)\s*:?\s*/i, "")), impact: weight === 1 ? "critical" : weight ? "major" : "none", start, end, where: where.length > 3 ? null : where.join(", ") };
+    return { title: headline(one.external_desc.replace(/\*\*/g, "").replace(/^(?:Title|Summary)\s*:?\s*/i, "")), impact: weight === 1 ? "critical" : weight ? "major" : "none", start, end, parts: (one.affected_products ?? []).map(({ title }) => title) };
   });
   return { parts, events, oldest: 0, page };
 }
@@ -80,8 +80,9 @@ export async function fromAmazon(now) {
     const region = key.match(/([a-z]{2}(?:-gov)?-[a-z]+-\d)$/)?.[1] ?? null;
     const service = one.arn?.split("/")[1]?.replaceAll("_", " ") ?? key;
     const weight = worst >= 3 ? 1 : worst === 2 ? 0.3 : 0;
-    if (weight) (parts[`${service}${region ? ` in ${region}` : ""}`] ??= []).push([start, end, weight]);
-    return { title: tidy(one.summary.replace(/^\[\w+\]\s*/, "")), impact: worst >= 3 ? "critical" : worst === 2 ? "major" : "minor", start, end, where: region };
+    const part = `${service}${region ? ` in ${region}` : ""}`;
+    if (weight) (parts[part] ??= []).push([start, end, weight]);
+    return { title: headline(one.summary.replace(/^\[\w+\]\s*/, "")), impact: worst >= 3 ? "critical" : worst === 2 ? "major" : "minor", start, end, parts: [part] };
   }));
   return { parts, events, oldest: 0, page: "health.aws.amazon.com" };
 }

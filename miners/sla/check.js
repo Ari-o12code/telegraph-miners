@@ -31,7 +31,7 @@ function vendorIn(text) {
 }
 function serviceIn(vendor, text) {
   const words = flat(text);
-  const found = [...vendor.services].map((one) => ({ one, at: [flat(one[0]), short(one[0])].find((name) => name.trim().length > 1 && words.includes(name)) })).filter(({ at }) => at).sort((a, b) => b.at.length - a.at.length)[0];
+  const found = [...vendor.services].map((one) => ({ one, at: [flat(one[0]), short(one[0])].find((name) => name.trim().length > 1 && name !== flat(vendor.name) && words.includes(name)) })).filter(({ at }) => at).sort((a, b) => b.at.length - a.at.length)[0];
   if (found) return found.one;
   const known = { AWS: [[/\bvirtual (?:machine|server)|\binstances?\b/i, "Amazon EC2"], [/\bobject storage\b|\bbuckets?\b/i, "Amazon S3"]], GCP: [[/\bgce\b|\bvm\b|\binstances?\b/i, "Compute Engine"], [/\bgke\b/i, "Google Kubernetes Engine"], [/\bgcs\b/i, "Cloud Storage"]], Azure: [[/\bvms?\b|\bvirtual machines?\b/i, "Azure Virtual Machines"], [/\baks\b/i, "Azure Kubernetes Service"]] }[vendor.name];
   const name = known?.find(([pattern]) => pattern.test(text))?.[1];
@@ -68,9 +68,10 @@ function measure(history, { service, vendor, text, from, to }) {
   const needed = service ? wordsOf(service).filter((word) => !wordsOf(vendor.name).includes(word)) : [];
   const matches = Object.keys(history.parts).filter((name) => (!region || !/ in [a-z]{2}-/.test(name) || name.includes(region)) && (needed.length ? needed.every((word) => flat(name).includes(` ${word} `)) || /^MULTIPLE/.test(name) : wordsOf(name).some((word) => own.includes(word))));
   const named = Boolean(service) || matches.length > 0;
-  const pool = named ? matches : Object.keys(history.parts);
+  const exact = needed.length ? matches.filter((name) => wordsOf(name.replace(/ in [a-z]{2}-.*$/, "")).length === needed.length) : [];
+  const pool = named ? (exact.length ? [...exact, ...matches.filter((name) => /^MULTIPLE/.test(name))] : matches) : Object.keys(history.parts);
   const scored = pool.map((name) => ({ name, lost: covered(history.parts[name], from, to) })).sort((a, b) => b.lost - a.lost);
-  const inside = history.events.filter(({ start, end }) => end >= from && start <= to);
+  const inside = history.events.filter(({ start, end }) => end >= from && start <= to).filter(({ parts }) => !named || parts.length === 0 || parts.some((part) => matches.includes(part)));
   const worst = scored[0]?.lost ? scored[0] : null;
   return { worst, named, inside, serious: inside.filter(({ impact }) => ["major", "critical"].includes(impact)), lost: worst?.lost ?? 0, region };
 }
@@ -103,7 +104,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const terms = steps.length ? ` Credits: ${steps.map(([below, credit]) => `${credit}% below ${below}%`).join(", ")}.` : "";
   const claim = vendor.days && target ? ` Claim within ${vendor.days} days${vendor.from && /^(?:incident date|end|month|billing)/.test(vendor.from) ? ` of the ${vendor.from.replace(/^end of /, "end of the ")}` : ""}.` : "";
   // "Is its SLA 99.99%?" asks about the promise itself.
-  const stated = /\b(?:is|does|do|has|have|offer\w*|promis\w*|guarante\w*)\b[^?]*\bsla\b[^?]*%|%[^?]*\bsla\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|violat\w*|did|was)\b/i.test(text) ? figures(text, []).lone : null;
+  const stated = /\b(?:is|does|do|has|have|offer\w*|promis\w*|guarante\w*)\b[^?]*\bsla\b[^?]*%|%[^?]*\bsla\b/i.test(question || asked) && !/\b(?:met|meet\w*|compli\w*|breach\w*|achiev\w*|violat\w*|did|was|kept|keep\w*|hit|honou?r\w*|deliver\w*|maintain\w*)\b/i.test(text) ? figures(text, []).lone : null;
   const opens = stated === null ? "" : stated === target ? "Yes. " : "No. ";
   const aim = (stated === null ? figures(text, []).lone : null) ?? target;
   const base = { service: name, sla_target_pct: aim, period: span(range), credit_tiers: steps.map(([below, credit]) => `${credit}% below ${below}%`) };
