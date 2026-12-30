@@ -24,8 +24,12 @@ const PAIRS = [
 const bare = (text) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, " , ").replace(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?\b/g, " , ").replace(/\b\d{1,3}\s?[-–]\s?\d{1,3}\b/g, " , ");
 const LEAD = /^(?:the|did|do|does|who|what|was|were|is|when|how|has|have|verify|confirm|final|score|result|nba|nfl|nhl|mlb|epl|premier league|game \d|week \d+|in|on|of|for)\s+/i;
 const TAIL = /\s+(?:game|match|on|in|final|score|result|nba|nfl|nhl|mlb|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|christmas|day|\d{1,4})$/i;
-const trim = (name) => { let text = name.replace(/['’]s$/, "").trim(); for (let i = 0; i < 6; i += 1) { const next = text.replace(LEAD, "").replace(TAIL, "").replace(/[.,]+$/, "").trim(); if (!next || next === text) break; text = next; } return text; };
-export function teamsIn(...texts) {
+const trim = (name) => { let text = name.replace(/['’]s?$/, "").trim(); for (let i = 0; i < 6; i += 1) { const next = text.replace(LEAD, "").replace(TAIL, "").replace(/[.,]+$/, "").trim(); if (!next || next === text) break; text = next; } return text; };
+// "X (home) vs Y (away)", "X at home to Y", "X hosted Y" and "Y away to X" all name the same two sides.
+const VERSUS = /\s+(?:(?:were |are |playing )?(?:at )?home (?:to|against|with|vs?\.?)|(?:played |play )?(?:at )?home,? (?:to|against)|hosts?|hosted|hosting|welcomed?|entertained?|visit(?:s|ed|ing)?|(?:were |are |playing )?away (?:to|at|against)|travell?ed to|went to|'s? home game (?:with|against|vs?\.?)|home game (?:with|against|vs?\.?))\s+(?:the )?(?=[\p{Lu}\d])/gu;
+const plainer = (text) => text.replace(/\s*[([](?:the )?(?:home|away|hosts?|visitors?|visiting|road|h|a)(?: (?:side|team))?[)\]]/gi, "").replace(VERSUS, " vs ");
+export function teamsIn(...sources) {
+  const texts = sources.map((one) => plainer(one ?? ""));
   for (const text of texts) for (const pattern of PAIRS) {
     const match = bare(text).replace(/\bvs\b\.?/gi, "vs").match(pattern);
     if (!match) continue;

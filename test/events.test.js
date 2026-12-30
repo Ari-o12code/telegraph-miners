@@ -54,3 +54,8 @@ test("scores: tells a live game, a fixture and a last result apart", async () =>
   now = row({ score: "98-104", ended: true }, true);
   assert.equal((await scoreNow({ game: "Bulls vs Heat", question: "Final score?" }, {}, new Date("2026-03-07T10:00:00Z"))).status, "final");
 });
+
+test("home and away wording names the same two sides", () => {
+  for (const said of ["Fulham (home) vs Everton (away)", "Fulham at home to Everton", "Fulham hosted Everton", "Fulham (H) v Everton (A)"]) assert.deepEqual(teamsIn(said), ["Fulham", "Everton"]);
+  assert.deepEqual(teamsIn("Everton away to Fulham, March 3, 2024"), ["Everton", "Fulham"]);
+});
