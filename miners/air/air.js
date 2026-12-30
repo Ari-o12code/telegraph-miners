@@ -187,7 +187,10 @@ export async function airQuality({ location, question = "" }, now = Date.now()) 
   const text = question.includes(location) ? question : `${question}\n${location}`.trim();
   const own = fromGiven(text) ?? given(text);
   const bare = strip(location.length < 80 && !/\?/.test(location) ? location : text);
-  if (own && !/\bin [A-Z][a-z]{2}/.test(text)) return own;
+  // "Lagos has an AQI over 200 now, right?" is checked against the place's own reading.
+  const claim = own && !new RegExp("µg|μg|ug/|ppb|ppm", "i").test(text) && /\b(?:now|today|currently|right now|at the moment)\b/i.test(text) && /\?/.test(text);
+  const there = claim ? (() => { try { return placeIn(bare); } catch { return null; } })() : null;
+  if (own && !there && !/\bin [A-Z][a-z]{2}/.test(text)) return own;
   const several = await compared(text, now);
   if (several) return several;
   let place = null;

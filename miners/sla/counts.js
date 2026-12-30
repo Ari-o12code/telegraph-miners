@@ -80,7 +80,7 @@ const FINE = /\b(?:within|on time|met|answered|resolved|succeed\w*|successful\w*
 export function shares(text) {
   if (/\bmore tickets\b/i.test(text)) return null;
   const plain = text.replace(/\bwithin (?:the )?\d[\d,.]*[ -]?(?:hours?|minutes?|seconds?|days?|h|m|s)\b/gi, "within the limit").replace(/(\d)\s?%/g, "$1%");
-  const of = plain.match(new RegExp(`${N}\\s+(?:${THINGS}\\s+)?(?:\\w+ ){0,3}?(?:out of|of)\\s+(?:the |our |its |all )?${N}(?!\\s*%)\\s*${THINGS}?`, "i"));
+  const of = plain.match(new RegExp(`${N}\\s+(?:${THINGS}\\s+)?(?:\\w+ ){0,3}?(?:out of|of)\\s+(?:the |our |its |all )?${N}(?!\\s*%)\\s*(?:(?:[a-z][a-z-]*(?: \\d)? ){0,3}?${THINGS})?`, "i"));
   let part; let all; let thing; let around;
   if (of && num(of[3]) >= num(of[1])) { [part, all, thing] = [num(of[1]), num(of[3]), of[4] ?? of[2]]; around = plain.slice(Math.max(0, of.index - 24), of.index + of[0].length + 40); if (BAD.test(plain.slice(of.index + of[0].length, of.index + of[0].length + 30)) || BAD.test(of[0])) around = plain.slice(of.index, of.index + of[0].length + 40); else if (FINE.test(plain.slice(of.index, of.index + of[0].length + 40))) around = "within"; }
   else {
@@ -212,7 +212,38 @@ export function twoPromises(text) {
   return { service: null, uptime_pct: null, sla_target_pct: high, compliant: null, period: null, answer: `${first}${high}% is the stricter promise: it allows ${down(high, 2_592_000)} of downtime in a 30-day month where ${low}% allows ${down(low, 2_592_000)}, about ${Number(((100 - low) / (100 - high || 1)).toPrecision(2))} times as much. Over a year that is ${down(high, 31_536_000)} against ${down(low, 31_536_000)}. Compare the exclusions and the credits too, since they decide what a breach is worth.` };
 }
 
-export const fromCounts = (text) => twoPromises(text) ?? eachOne(text) ?? onTimeInFull(text) ?? otherFigures(text) ?? clocks(text) ?? creditOnly(text) ?? shares(text) ?? manyTimes(text);
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const clock = (hour, minute, half) => ((Number(hour) % (half ? 12 : 24)) + (/^p/i.test(half ?? "") ? 12 : 0)) * 60 + Number(minute ?? 0);
+// Two moments against a limit in working hours: nights and weekends don't count.
+export function officeHours(text) {
+  const limit = text.match(/\b(\d{1,3}|one|two|three|four|five|six|eight)[ -]+(?:business|working|office|support)[ -](hours?|days?)\b/i);
+  if (!limit) return null;
+  const TIME = "(\\d{1,2})(?:[:.](\\d\\d))?\\s*(am|pm)?";
+  const frame = text.match(new RegExp(`${TIME}\\s*(?:to|-|–|until|and)\\s*${TIME}(?![\\d%]|\\s*(?:business|working|hours?|days?|minutes?))`, "i"));
+  const [open, close] = frame ? [clock(frame[1], frame[2], frame[3] ?? (frame[6] && Number(frame[1]) > 6 ? "am" : undefined)), clock(frame[4], frame[5], frame[6] ?? (Number(frame[4]) < 8 ? "pm" : undefined))] : [540, 1020];
+  if (close <= open) return null;
+  const rest = (frame ? text.replace(frame[0], " ") : text).replace(/\bmon\w*\s*(?:to|-|–|through|until)\s*fri\w*\b/gi, " ");
+  const moments = [...rest.matchAll(/\b(\d{1,2}):(\d\d)\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b/gi)].map((match, i, all) => {
+    const before = rest.slice(i ? all[i - 1].index + all[i - 1][0].length : 0, match.index);
+    const after = rest.slice(match.index + match[0].length, all[i + 1]?.index ?? rest.length).slice(0, 24);
+    const day = (part) => part.match(/\b(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?\b/gi)?.at(-1)?.slice(0, 3).toLowerCase();
+    return { minute: clock(match[1] ?? match[4], match[2], match[3] ?? match[5]), day: (/^\s*(?:on\s+)?(?:the\s+)?(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(after) ? day(after.match(/^\s*(?:on\s+)?(?:the\s+)?\w+/)[0]) : undefined) ?? day(before), next: /\b(?:next|following) (?:day|morning|afternoon)\b/i.test(before + after) };
+  });
+  if (moments.length !== 2 || !moments[0].day) return null;
+  const [start, end] = moments;
+  const from = DAYS.indexOf(start.day);
+  const to = end.day ? DAYS.indexOf(end.day) : from + (end.next ? 1 : 0);
+  const days = to - from + (to < from || (to === from && end.minute < start.minute) ? 7 : 0);
+  let took = 0;
+  for (let i = 0; i <= days; i += 1) if ((from + i) % 7 < 5) took += Math.max(0, Math.min(close, i === days ? end.minute : 1440) - Math.max(open, i === 0 ? start.minute : 0));
+  const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8 };
+  const allowed = (words[limit[1].toLowerCase()] ?? Number(limit[1])) * (/^d/i.test(limit[2]) ? close - open : 60);
+  const met = took <= allowed;
+  const show = (minute) => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`;
+  return { service: null, uptime_pct: null, sla_target_pct: null, compliant: met, period: null, answer: `${lead(met, text)} SLA was ${met ? "met" : "breached"}. It took ${sayLength(took * 60)} of working time against a limit of ${sayLength(allowed * 60)}, ${met ? `with ${sayLength((allowed - took) * 60)} to spare` : `${sayLength((took - allowed) * 60)} over`}. That counts Monday to Friday, ${show(open)} to ${show(close)}${frame ? "" : ", the usual hours, since none were given"}, and leaves out nights, weekends and any public holiday.` };
+}
+
+export const fromCounts = (text) => officeHours(text) ?? twoPromises(text) ?? eachOne(text) ?? onTimeInFull(text) ?? otherFigures(text) ?? clocks(text) ?? creditOnly(text) ?? shares(text) ?? manyTimes(text);
 
 const QUARTERS = [90, 91, 92, 92];
 // Leave out maintenance that the question says doesn't count, and give a quarter its real length.

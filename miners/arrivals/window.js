@@ -8,10 +8,10 @@ import { milesBetween, readRoute } from "./route.js";
 
 // Several stages added up: "2 days handling, 5 days transit and 1 day for customs".
 function stages(text) {
-  const STAGE = /\b(?:production|manufactur\w*|handling|processing|packing|pick-?up|transit|shipping|customs|clearance|inspection|trucking|drayage|last mile|delivery|ocean|sea|air|rail|dwell|port|warehouse|linehaul|sorting)\b/i;
+  const STAGE = /\b(?:pick(?:ing)?(?: and |[ &-]+)pack(?:ing)?|line[- ]?haul|production|manufactur\w*|handling|processing|packing|pick-?up|transit|shipping|customs|clearance|inspection|trucking|drayage|last mile|delivery|ocean|sea|air|rail|dwell|port|warehouse|linehaul|sorting)\b/i;
   // People write either "transit 5 days" or "5 days transit", so go by which comes first.
   const nameFirst = text.search(STAGE) !== -1 && text.search(STAGE) < text.search(/\b\d{1,3}(?:\s*(?:-|–|to)\s*\d{1,3})?[- ]*(?:business |working |calendar )?days?\b/i);
-  const found = nameFirst ? [...text.matchAll(/\b(production|handling|processing|packing|pickup|transit|shipping|customs(?: clearance)?|inspection|trucking|drayage|last mile|delivery|ocean|sea|air|rail|dwell|port)[a-z ]{0,16}?(?:takes?|time|is|of|:|=)*\s*(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business |working |calendar )?days?\b/gi)] : [...text.matchAll(/\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business |working |calendar )?days?\b(?:\s+(?:of|for|in|on|at|to))?\s*(?:the |a |an )?((?!and\b|then\b|plus\b)[a-z][a-z -]{2,28}?)?(?=\s+(?:and|plus|then|is|are|before|after)\b|[^a-z -]|$)/gi)];
+  const found = nameFirst ? [...text.matchAll(/\b(pick(?:ing)?(?: and |[ &-]+)pack(?:ing)?|line[- ]?haul|sorting|warehouse|clearance|production|handling|processing|packing|pickup|transit|shipping|customs(?: clearance)?|inspection|trucking|drayage|last mile|delivery|ocean|sea|air|rail|dwell|port)[a-z ]{0,16}?(?:takes?|time|is|of|:|=)*\s*(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business |working |calendar )?days?\b/gi)] : [...text.matchAll(/\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business |working |calendar )?days?\b(?:\s+(?:of|for|in|on|at|to))?\s*(?:the |a |an )?((?!and\b|then\b|plus\b)[a-z][a-z -]{2,28}?)?(?=\s+(?:and|plus|then|is|are|before|after)\b|[^a-z -]|$)/gi)];
   const rows = [];
   for (const match of found) {
     const early = /^\d/.test(match[1]);

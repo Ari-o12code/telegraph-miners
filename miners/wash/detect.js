@@ -30,7 +30,7 @@ const TOPICS = [
 
 function yes(text, verdict) {
   const asked = text.match(/[^.!?\n]*\?/g)?.at(-1) ?? "";
-  if (!/^\W*(?:is|are|was|were|does|do|did|has|have|could|can)\b|,\s*(?:is|are|does|could)\b/i.test(asked) || verdict === "suspicious") return "";
+  if (!/^\W*(?:is|are|was|were|does|do|did|has|have|could|can|(?:it )?wash trading(?=\W*$))\b|,\s*(?:is|are|does|could)\b/i.test(asked) || verdict === "suspicious") return "";
   const clean = /\b(?:organic|genuine|real|legit\w*|natural|clean|normal)\b/i.test(asked) && !/\bwash\b|\bfake\b|\bmanipulat\w*/i.test(asked);
   return (verdict === "likely") !== clean ? "Yes. " : "No. ";
 }
@@ -67,7 +67,7 @@ export async function detectWash({ subject, question = "" }) {
     const { score, verdict, signs, calm, share } = told;
     return {
       subject: subject.slice(0, 120), verdict, score, wash_volume_pct: share, signals: signs.length ? signs : calm, summary: LABEL[verdict],
-      answer: `${yes(text, verdict)}${LABEL[verdict]}, at ${score} out of 1 on the facts given.${signs.length ? ` ${signs.length === 1 ? "The sign is" : "The signs are"} that ${list(signs)}.` : ""}${calm.length ? ` Against it: ${list(calm)}.` : ""}${share !== null ? ` The share of volume in question is ${share}%.` : ""} ${ADVICE[verdict]}`,
+      answer: `${yes(text, verdict)}${LABEL[verdict]}, at ${score} out of 1 on the facts given.${signs.length ? ` ${signs.length === 1 ? "The sign is" : "The signs are"} that ${list(signs)}.` : ""}${calm.length ? ` Against it: ${list(calm)}.` : ""}${share !== null ? ` The share of volume in question is ${share}%${share < 10 ? ", which is small: it breaks the rules if one owner is behind both sides, but the market's volume as a whole is mostly real" : share >= 50 ? ", so most of the volume isn't real demand" : ", enough to distort what the volume says"}.` : ""} ${ADVICE[verdict]}`,
     };
   }
   const words = pair ? `${pair[1]}/${pair[2]}` : (subject.length < 60 && !/[?.]/.test(subject) ? subject : text).split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !TALK.has(word.toLowerCase())).map((word) => word.replace(/^\$/, "")).slice(0, 3).join(" ");

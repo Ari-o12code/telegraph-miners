@@ -91,6 +91,17 @@ async function look(key, height, { addresses, symbols, text, functions }) {
 
 const compared = (rows, name) => rows.map(({ values }) => values[name]).filter((value) => value !== undefined);
 
+// "More on A or on B?" names the chain first.
+function leader(text, read) {
+  const asked = text.match(/\b(more|most|larger|bigger|higher|greater|less|fewer|lower|smaller)\b[^?]*\?/i);
+  const names = [...new Set(read.flatMap(({ values }) => Object.keys(values)))].filter((name) => name !== "slot" && read.every(({ values }) => /^\d+(?:\.\d+)?$/.test(values[name] ?? "")));
+  const name = /\btransactions?\b|\bnonce/i.test(asked?.[0] ?? "") ? "nonce" : names.find((one) => one !== "nonce");
+  if (!asked || read.length < 2 || !names.includes(name)) return "";
+  const rows = [...read].sort((a, b) => Number(b.values[name]) - Number(a.values[name]));
+  if (rows[0].values[name] === rows[1].values[name]) return "They are level. ";
+  return `${nameOf((/less|fewer|lower|smaller/i.test(asked[1]) ? rows.at(-1) : rows[0]).key)} has ${/less|fewer|lower|smaller/i.test(asked[1]) ? "less" : "more"}. `;
+}
+
 export async function comparePinned(text, keys, symbols) {
   const found = pins(text, keys);
   const addresses = [...new Set((text.match(ADDRESS) ?? []).map((address) => address.toLowerCase()))].slice(0, 5);
@@ -111,5 +122,5 @@ export async function comparePinned(text, keys, symbols) {
     notes.push(`${name === "nonce" ? "The transaction counts differ" : `The ${name.replace(/^(\w)/, (c) => c)} differs`} by ${comma(Number(Math.abs(a - b).toFixed(6)).toString().includes("e") ? "0" : String(Number(Math.abs(a - b).toFixed(6))))}, and ${nameOf(read[a > b ? 0 : 1].key)} has more`);
   }
   if (read.length > 1) notes.push(same ? "The values are the same on each chain" : "Each chain keeps its own balances and settings, so values like these needn't match");
-  return { address: addresses[0] ?? null, status: rows.length === 1 ? "value_read" : same ? "values_match" : "values_differ", consistent: rows.length > 1 ? same : null, summary: `${[...parts, ...notes].join(". ")}.`, states: read.map(({ key, block, values }) => `${nameOf(key)} block ${block.number}: ${Object.entries(values).map(([name, value]) => `${name} ${value}`).join(", ")}`) };
+  return { address: addresses[0] ?? null, status: rows.length === 1 ? "value_read" : same ? "values_match" : "values_differ", consistent: rows.length > 1 ? same : null, summary: `${leader(text, read)}${[...parts, ...notes].join(". ")}.`, states: read.map(({ key, block, values }) => `${nameOf(key)} block ${block.number}: ${Object.entries(values).map(([name, value]) => `${name} ${value}`).join(", ")}`) };
 }

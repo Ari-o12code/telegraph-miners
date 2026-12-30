@@ -9,7 +9,8 @@ const AWAY = /\b(?:lock\w*|escrow\w*|deposit\w*|sent|burn(?:t|ed)?|source|reserv
 
 // Figures that the caller reads off two or more chains and wants reconciled.
 export function reconcile(text, keys) {
-  if (/0x[0-9a-f]{40}/i.test(text) || keys.length < 2) return null;
+  if (/0x[0-9a-f]{40}/i.test(text)) return null;
+  if (keys.length < 2) return twoSides(text);
   const clean = text.replace(/\b(?:chain ?id|eip155|block|height|nonce)\s*[:#=]?\s*\d[\d,]*/gi, " ");
   const named = mentions(clean);
   const amounts = [...clean.matchAll(AMOUNT)].map((match) => ({ value: Number(match[1].replaceAll(",", "")) * (SIZE[match[2]?.toLowerCase()] ?? 1), from: match.index, to: match.index + match[0].length }));
@@ -35,6 +36,30 @@ export function reconcile(text, keys) {
   const summary = same ? `The figures agree: ${figures}${cost ? `, and the fee of ${comma(cost)} explains the gap` : ""}.`
     : `The figures don't agree: ${figures}. That is a gap of ${comma(Math.abs(gap))}, or ${share < 0.01 ? "under 0.01" : Number(share.toFixed(2))}%${cost ? `, after the fee of ${comma(cost)}` : ""}. ${gap < 0 ? `${summed ? "The other chains hold" : `${nameOf(others[0].key)} holds`} more than ${nameOf(away.key)} backs, which is the dangerous direction: stop minting until it is explained.` : "The usual causes are a message still in flight, a fee, or the two sides being read at different times."} Read both sides again at finalised blocks from about the same moment before you act.`;
   return { status: same ? "figures_match" : "figures_differ", consistent: same, summary };
+}
+
+// The same, where the sides are called "locked" and "minted" or L1 and L2 and not by two names.
+function twoSides(text) {
+  if (!/\b(?:reconcil\w*|match\w*|agree\w*|tie|add up|back(?:ed|ing)|cover\w*|balance[sd]?|discrepan\w*|equal|consistent|gap|missing|short)\b/i.test(text)) return null;
+  const amounts = [...text.matchAll(AMOUNT)].map((match) => ({ value: Number(match[1].replaceAll(",", "")) * (SIZE[match[2]?.toLowerCase()] ?? 1), before: text.slice(Math.max(0, match.index - 48), match.index), after: text.slice(match.index + match[0].length, match.index + match[0].length + 48) })).filter(({ value, before }) => value > 0 && !/\b(?:L|layer |chain |block |version |v)$/i.test(before));
+  const IN = /\b(?:lock\w*|escrow\w*|deposit\w*|held|holds?|reserves?|L1|source)\b/i;
+  const OUT = /\b(?:mint\w*|issued|wrapped|circulat\w*|L2|rollup|destination|claimed|bridged)\b/i;
+  const FEE = /\b(?:fees?|in flight|pending|in transit|unclaimed)\b/i;
+  const clause = (part, side) => (side === "before" ? part.split(/[.;?!]|,\s/).at(-1) : part.split(/[.;?!]|,\s|\band\b|\bwhile\b/)[0]);
+  const near = ({ before, after }, pattern) => pattern.test(clause(before, "before")) || pattern.test(clause(after, "after"));
+  const extra = amounts.filter((one) => near(one, FEE));
+  const sides = amounts.filter((one) => !extra.includes(one));
+  if (sides.length !== 2) return null;
+  const locked = sides.find((one) => near(one, IN) && !near(one, OUT)) ?? sides.find((one) => near(one, IN));
+  const minted = sides.find((one) => one !== locked && near(one, OUT));
+  if (!locked || !minted) return null;
+  const known = extra.reduce((sum, { value }) => sum + value, 0);
+  const gap = Number((locked.value - minted.value).toFixed(8));
+  const left = Number((gap - known).toFixed(8));
+  const same = Math.abs(left) <= Math.abs(locked.value) * 1e-9;
+  const share = Number(((Math.abs(gap) / locked.value) * 100).toFixed(3));
+  const figures = `${comma(locked.value)} locked against ${comma(minted.value)} minted`;
+  return { status: same ? "figures_match" : "figures_differ", consistent: same, summary: same ? `The figures reconcile: ${figures}${known ? `, and the ${comma(known)} in fees or in flight explains the gap` : ""}.` : `The figures don't reconcile exactly: ${figures}, a gap of ${comma(Math.abs(gap))} or ${share}%${known ? `, of which ${comma(known)} is explained and ${comma(Math.abs(left))} isn't` : ""}. ${gap > 0 ? "More is locked than minted, so every minted token is still backed. Deposits or withdrawals in flight and fees are the usual reasons, and a match by message ID would confirm it." : "More is minted than locked, so the tokens aren't fully backed. Stop minting until it is explained."}` };
 }
 
 // Bridged tokens, with the Ethereum contract that locks what backs them.

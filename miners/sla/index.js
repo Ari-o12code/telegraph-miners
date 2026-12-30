@@ -12,6 +12,7 @@ export default createService({
     notice: "Downtime from a status page is the vendor's own count. A partial outage counts at 30%, as Statuspage does.",
   },
   explains: "service level agreements",
+  reviews: { field: "service level agreements", outs: ["service", "uptime_pct", "sla_target_pct", "compliant"] },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, percent: /\d\s*%/, minutes: /\bminutes?\b|\bhours?\b/i, credit: /\bcredit/i },
   routes: {

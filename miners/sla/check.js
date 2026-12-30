@@ -1,6 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { addDays } from "../../lib/dates.js";
-import { sayLength } from "../../lib/duration.js";
+import { lengths, sayLength } from "../../lib/duration.js";
 import { readPeriod } from "../../lib/period.js";
 import { PAGES } from "../../lib/statuspages.js";
 import { percent } from "../uptime/sums.js";
@@ -90,6 +90,21 @@ function measure(history, { service, vendor, text, from, to }) {
   return { worst, named, inside, serious: inside.filter(({ impact }) => ["major", "critical"].includes(impact)), lost: worst?.lost ?? 0, region };
 }
 
+// Two vendors held side by side over the same period.
+async function sideBySide(text, when, now) {
+  const words = flat(text);
+  const list = [...new Set(names.filter(({ name, vendor }) => words.includes(name) && (!WORDS.has(name.trim()) || text.includes(vendor.name))).map(({ vendor }) => vendor))].filter((one, _, all) => !all.some((other) => other !== one && flat(other.name).includes(flat(one.name))));
+  if (list.length < 2 || !/\b(?:or|vs|versus|and|compare\w*|than|which|both)\b/i.test(text) || /\d\s*%/.test(text)) return null;
+  let bare = text;
+  for (const { name } of list) bare = bare.replaceAll(name, " ");
+  const rows = await Promise.all(list.slice(0, 3).map(({ name }) => checkSla({ service: name, period: when, question: `${name}: ${bare.replace(/\b(?:or|vs|versus|and|than|which)\b/gi, " ")}` }, now)));
+  const read = rows.filter(({ uptime_pct: up }) => up !== null && up !== undefined).sort((a, b) => b.uptime_pct - a.uptime_pct);
+  const show = (row) => `${row.service} ${row.uptime_pct === null ? "has no public record that I can read" : `was up ${percent(row.uptime_pct)}, with ${row.downtime_minutes} minutes of downtime`}${row.sla_target_pct ? ` against a ${row.sla_target_pct}% commitment` : ""}`;
+  const tie = read.length > 1 && read[0].uptime_pct === read[1].uptime_pct;
+  const lead = read.length < 2 ? "I can't rank them, because only one keeps a record that I can read." : tie ? "They were level." : `${read[0].service} had the better uptime.`;
+  return { service: rows.map(({ service }) => service).join(", "), uptime_pct: read[0]?.uptime_pct ?? null, sla_target_pct: read[0]?.sla_target_pct ?? null, compliant: null, period: rows[0].period, checked_at: new Date(now).toISOString(), answer: `${lead} From ${rows[0].period}, by their own status pages, ${rows.map(show).join(", and ")}. Status pages are the vendors' own counts, so your monitoring may show more.` };
+}
+
 export async function checkSla({ service: asked, period: when = "", question = "" }, now = Date.now()) {
   const text = [question, ...[asked, when].filter((one) => one && !question.includes(one))].filter(Boolean).join("\n").trim();
   const today = new Date(now).toISOString().slice(0, 10);
@@ -100,7 +115,11 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const steps = service?.[2]?.length ? service[2] : (vendor?.tiers.length === 1 && vendor.tiers[0][1] === 100 ? [] : vendor?.tiers ?? []).map(([below, credit], i) => [i === 0 && target ? target : below, credit]).filter(([below], i) => i === 0 || below < target);
   // Amazon's middle step is 30% for EC2 and 25% for its other services.
   if (vendor?.name === "AWS" && service && service[0] !== "Amazon EC2") for (const step of steps) if (step[1] === 30) step[1] = 25;
-  const brought = fromFigures(text, { target, steps, service: name ?? (asked.length < 60 && !/[?%]/.test(asked) ? asked : null), period: when && when.length < 60 ? when : null });
+  const both = await sideBySide(text, when, now);
+  if (both) return both;
+  // "Vendor X says it had 100% uptime in May. True?" is checked against the record, not taken as the result.
+  const claimed = vendor && !lengths(text).length && [...text.matchAll(/\d\s*%/g)].length === 1 && /\b(?:claim\w*|says?|said|true|correct|accurate|right|really|actually)\b/i.test(question || asked);
+  const brought = claimed ? null : fromFigures(text, { target, steps, service: name ?? (asked.length < 60 && !/[?%]/.test(asked) ? asked : null), period: when && when.length < 60 ? when : null });
   if (brought) return brought;
   if (!vendor) {
     const known = slaAdvice(text);
@@ -137,7 +156,7 @@ export async function checkSla({ service: asked, period: when = "", question = "
   const biggest = [...serious].sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
   const seen = `${partial ? `Its page lists incidents only from ${day(new Date(start).toISOString().slice(0, 10))}. ` : ""}${lost ? `${history.own ? "Its report" : "Its status page"} adds up to ${sayLength(lost)} of downtime${worst.name === who || !named ? "" : " that counts"}, so uptime was about ${percent(uptime)}.` : `${history.own ? "Its report" : "Its status page"} shows no outage${named && name !== vendor.name ? " there" : ""} in that time, so uptime was 100% by that record.`}${where}${biggest ? ` ${serious.length === 1 ? "The one serious incident" : `The longest of ${serious.length} serious incidents`} was "${biggest.title}" on ${day(new Date(biggest.start).toISOString().slice(0, 10))}.` : inside.length ? ` It lists ${inside.length} smaller ${inside.length === 1 ? "incident" : "incidents"}.` : ""}`;
   const credit = met === false && aim === target ? creditFor(uptime, steps) : null;
-  const judged = met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `a ${aim}% target`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by ${by}.`;
+  const judged = met === null ? `${promise}, so there is no SLA to meet.` : `${wantsTerms || stated !== null ? "" : leadFor(met, question || asked)}${who}${region ? ` in ${region}` : ""} ${met ? "met" : "missed"} ${aim === target ? `its ${aim}% SLA` : `${claimed ? "the claimed" : "a"} ${aim}%${claimed ? "" : " target"}`} from ${span([new Date(start).toISOString().slice(0, 10), range[1] > today ? today : range[1]])}, by ${by}.`;
   return {
     ...base, uptime_pct: Number(uptime.toFixed(4)), compliant: met, downtime_minutes: Number((lost / 60).toFixed(1)), incidents: serious.slice(0, 6).map(({ title, start: at }) => `${new Date(at).toISOString().slice(0, 10)}: ${title}`), checked_at: new Date(now).toISOString(),
     answer: `${wantsTerms || opens ? `${opens}${promise}.${terms} ` : ""}${judged} ${seen}${credit ? ` That level earns a ${credit}% credit.${claim}` : ""}${wantsTerms || opens || aim !== target || !target ? "" : ` ${promise}.`} Your own contract and monitoring decide a claim.`,

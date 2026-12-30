@@ -65,7 +65,9 @@ function yes(text, consistent) {
   const asked = text.match(/[^.!?\n]*\?/g)?.at(-1) ?? "";
   if (consistent === null) return "";
   if (!asked) return consistent ? "Consistent. " : "Not consistent. ";
-  if (!/^\W*(?:is|are|does|do|did|has|have|was|were|can)\b|,\s*(?:is|are|does|do)\b/i.test(asked)) return "";
+  // "More on A or on B?" is answered with a name, not a yes.
+  if (/\b(?:more|larger|bigger|higher|greater|less|fewer|lower|smaller)\b[^?]*\bor\b/i.test(asked)) return "";
+  if (!/^\W*(?:is|are|does|do|did|has|have|was|were|can|true|correct|right|real)\b|,\s*(?:is|are|does|do)\b/i.test(asked)) return "";
   const against = /\b(?:differ\w*|inconsisten\w*|mismatch\w*|diverg\w*|out of sync|drift\w*)\b/i.test(asked);
   return consistent !== against ? "Yes. " : "No. ";
 }
@@ -79,7 +81,7 @@ function describe(address, rows, failed, text) {
   if (!live.length) {
     const used = rows.filter(({ sent }) => sent > 0);
     const holds = rows.filter(({ balance }) => Number(balance) > 0);
-    const asksCode = /\b(?:contract|deploy\w*|bytecode|code)\b/i.test(text);
+    const asksCode = /\b(?:contract|deploy\w*|bytecode|code|factory|router|vault|pool|protocol)\b/i.test(text);
     return {
       status: used.length || holds.length ? "wallet" : "unused", consistent: asksCode ? false : /\bbalances?\b/i.test(text) ? alike(rows, "balance") : /\bnonces?\b|\btransaction counts?\b/i.test(text) ? alike(rows, "sent") : true,
       summary: `${asksCode ? `No contract is deployed at ${who} on ${list(rows.map(({ chain }) => chain))}. It is` : `${who} is`} an ordinary wallet address${used.length || holds.length ? "" : " that has never been used there"}, the same account on each chain because they share one key format, though each chain keeps its own balance and count. ${rows.map(({ chain, sent, balance, coin }) => `${chain}: ${sent} sent, ${comma(balance)} ${coin}`).join("; ")}.${unread}`,
@@ -183,5 +185,8 @@ async function tokenAcross(symbol, asked, text, skipped) {
   const one = alike(rows, "address");
   const summary = `${symbol} ${one && rows.length > 1 ? `has the same address on ${list(rows.map(({ chain }) => chain))}` : rows.length > 1 ? "has a different contract address on each chain, which is normal for a token issued natively on each" : `is on ${rows[0].chain}`}: ${rows.map(({ chain, address, supply }) => `${address} on ${chain}${supply ? ` with a supply of ${comma(supply)}` : ""}`).join("; ")}. ${rows.length > 1 ? places ? `Decimals match, at ${rows[0].decimals}.` : `Decimals differ: ${each(rows, "decimals")}, so convert amounts before comparing.` : `It has ${rows[0].decimals} decimals.`}${lack.length ? ` I have no checked contract for it on ${list(lack)}.` : ""}`;
   const same = /\bsame (?:contract )?address\b/i.test(text) ? one : places && lack.length === 0;
-  return { address: rows[0].address, status: one ? "same_address" : "separate_contracts", chains: rows.map(({ chain }) => chain), consistent: rows.length > 1 ? same : null, states: rows.map(({ chain, address, supply, decimals }) => `${chain}: ${address}, ${decimals} decimals, supply ${supply}`), checked_at: new Date().toISOString(), summary, answer: `${yes(text, rows.length > 1 ? same : null)}${summary}${skipped}` };
+  const less = /\b(?:less|fewer|lower|smaller|smallest|least)\b/i.test(text);
+  const ranked = /\b(?:more|most|larger|largest|bigger|biggest|higher|highest|greater|less|fewer|lower|smaller|smallest|least)\b/i.test(text) && /\bsuppl|\bcirculat|\bissued\b|\bminted\b/i.test(text) ? rows.filter(({ supply }) => supply).sort((a, b) => Number(b.supply) - Number(a.supply)) : [];
+  const pick = ranked.length > 1 ? `${(less ? ranked.at(-1) : ranked[0]).chain} has the ${less ? "smaller" : "larger"} ${symbol} supply: ${ranked.map(({ chain, supply }) => `${comma(supply)} on ${chain}`).join(" against ")}. ` : "";
+  return { address: rows[0].address, status: one ? "same_address" : "separate_contracts", chains: rows.map(({ chain }) => chain), consistent: rows.length > 1 ? same : null, states: rows.map(({ chain, address, supply, decimals }) => `${chain}: ${address}, ${decimals} decimals, supply ${supply}`), checked_at: new Date().toISOString(), summary, answer: `${pick}${yes(text, rows.length > 1 ? same : null)}${summary}${skipped}` };
 }

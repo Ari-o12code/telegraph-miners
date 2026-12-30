@@ -64,6 +64,9 @@ function answerOne(shop, text, today) {
   const cost = shop.cost ? ` Return cost: ${shop.cost[0].toLowerCase()}${shop.cost.slice(1)}.`.replace(": a fee", ": a fee").replace(/: (\d)/, ": $1") : "";
   const until = shop.holiday && shop.holiday.until >= today ? ` For the 2026 holidays, most items bought ${longDate(shop.holiday.first).replace(/^\w+ /, "")} to ${longDate(shop.holiday.last).replace(/^\w+ /, "")} can go back until ${longDate(shop.holiday.until).replace(/^\w+ /, "")}.` : "";
   const last = text.split(/(?<=[.!?])\s+/).filter((part) => /\?/.test(part)).at(-1) ?? text;
+  // "What happens after 30 days?" asks about the time past the window.
+  const later = /^\W*what (?:happens|if|can)\b/i.test(last) && time && !time.bought && !shop.varies && days > 0 && time.passed >= days;
+  if (later) { const after = shop.conditions.filter((one) => /\b(?:after|store credit|gift card|day \d)/i.test(one)); return { ...base, answer: `${after.length ? `After that you no longer get a full refund: ${say(after)}.` : `${shop.name} doesn't have to take it back after that, though a manager may still offer store credit or an exchange.`} ${intro}.${more} A faulty item is still covered by the maker's warranty or consumer law.` }; }
 
   // A purchase of a known age.
   if (time && !shop.varies) {
@@ -126,7 +129,7 @@ export function returnPolicy({ retailer = "", question = "" }, now = Date.now())
   const text = [question, retailer && !question.toLowerCase().includes(retailer.toLowerCase()) ? retailer : ""].filter(Boolean).join("\n");
   if (!/\p{L}/u.test(text)) throw badInput("Name the retailer, such as Target or IKEA.");
   const today = new Date(now).toISOString().slice(0, 10);
-  const find = (source) => { const rows = SHOPS.filter(({ said }) => said.test(source)); return rows.filter(({ name }) => !rows.some((other) => other.name !== name && other.name.startsWith(`${name} `)) ); };
+  const find = (source) => { const rows = SHOPS.filter(({ said }) => said.test(source)); return rows.filter(({ name, said }) => !rows.some((other) => other.name !== name && other.name.startsWith(`${name} `) && !said.test(source.replace(new RegExp(other.said.source, "gi"), " ")))); };
   let shops = find(text);
   if (retailer && !/\b(?:from|at)\s+[A-Z]/.test(question)) { const named = find(retailer); if (named.length) shops = [...named, ...shops.filter((one) => !named.includes(one) && /\b(?:or|vs\.?|versus|than|compar\w*|between|both|longer|better)\b/i.test(text))]; }
   const seller = text.match(/\b(?:from|at|to|by)\s+(?:the )?([A-Z][\w'&.]*(?:\s+[A-Z&][\w'&.]*){0,3})/g)?.map((part) => find(part)).find((rows) => rows.length === 1)?.[0];

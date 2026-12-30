@@ -70,7 +70,7 @@ export function gradeCollection({ moves, returned, returned_pct: share, pairs, p
 const WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, a: 1, one: 1, single: 1 };
 const DESCRIBED = [
   [0.65, "the same people or wallets trade back and forth with each other", /\b(?:back[- ]and[- ]forth|to each other|between (?:the same|themselves|each other|two|its own|his own|their own)|same (?:two |three |few |\w+ )?(?:wallets?|accounts?|addresses|traders?|people)|round[- ]?trips?|circular|(?:sold|sells?|sent|transferr?ed|pass\w*) it (?:straight |right )?back to|in a (?:loop|circle|ring)|returns? to (?:the )?(?:first|original|same|seller|creator)|(?:back|returned) to (?:the |its |their )?(?:first|original|same|seller|creator|owner|wallet)|A (?:to|->|→) B (?:to|->|→)|bought (?:it )?back|buys? (?:it )?back)\b/i],
-  [0.65, "one owner stands on both sides of the trades", /\b(?:(?<!quot\w* (?:on )?)both sides(?! (?:of the (?:book|market)|all day))|(?:buy|sell)\w* (?:orders? )?and (?:a )?(?:matching|identical|equal|same[- ]size\w*) (?:buy|sell)|matching (?:buy|sell)|self[- ]?trad\w*|trad\w* with (?:himself|herself|themselves|itself|yourself)|own(?:s|ed)? both|same (?:owner|person|beneficial owner|entity|ip address|device)|controls? (?:both|all|the (?:two|other))|linked (?:accounts?|wallets?))\b/i],
+  [0.65, "one owner stands on both sides of the trades", /\b(?:(?<!quot\w* (?:on )?)both sides(?! (?:of the (?:book|market)|all day))|(?:buy|sell)\w* (?:orders? )?and (?:a )?(?:matching|identical|equal|same[- ]size\w*) (?:buy|sell)|matching (?:buy|sell)|self[- ]?trad\w*|trad\w* with (?:himself|herself|themselves|itself|yourself)|own(?:s|ed)? both|same (?:owner|person|beneficial owner|entity|ip address|device)|controls? (?:both|all|the (?:two|other))|(?:linked|related|affiliated|connected|associated) (?:accounts?|wallets?|part(?:y|ies)|traders?|entities))\b/i],
   [0.6, "the wallets were funded from one source", /\b(?:funded (?:by|from) (?:the |a )?(?:same|single|one|common)|common fund\w*|same (?:funding )?source|same (?:funder|deposit address)|(?:seller|buyer|owner|trader) (?:had |has )?(?:funded|sent \S+(?: \S+)? to) (?:the |his |her |their )?(?:own )?(?:buyer|seller|other)|(?:buyer|seller)\S*(?: \w+){0,3} (?:funded|financed|paid for) by the (?:seller|buyer))\b/i],
   [0.3, "the trades leave nobody's holdings changed", /\b(?:no (?:net )?change in (?:ownership|holdings?|position)|net (?:position|change) (?:of |is |was |stays? )*(?:zero|flat|nil)|holdings? (?:never|don'?t|didn'?t) change|zero[- ]sum)\b/i],
   [0.35, "trade sizes or timing are too regular", /\b(?:identical (?:sizes?|amounts?)|same (?:sizes?|amounts?|price)|every (?:\w+ )?(?:seconds?|minutes?)|regular intervals?|exact(?:ly)? (?:the )?same|uniform)\b/i],
@@ -81,7 +81,7 @@ const FAIR = [
   ["many independent traders take part", /\b(?:thousands|hundreds|many|\d{3,}|\d,\d{3}) (?:of )?(?:unique |different |independent |distinct |separate )?(?:traders|wallets|buyers|holders|participants|customers|users|people|accounts|counterpart(?:y|ies))\b/i],
   ["the parties are independent", /\b(?:unrelated|independent) (?:parties|traders|buyers|wallets|accounts)\b|\barm'?s[- ]length\b/i],
   ["there is news that explains the volume", /\b(?:after|following|on) (?:the |an? )?(?:news|earnings|listing|announcement|upgrade|partnership)\b/i],
-  ["market making or arbitrage explains two-way trades", /\bmarket[- ]mak\w+|\barbitrag\w+|\bhedg\w+/i],
+  ["market making or arbitrage explains two-way trades", /\bmarket[- ]mak\w+|\barbitrag\w+|\bhedg\w+|\b(?:buys?|bought)\b[^.?]*\b(?:low\w*|cheap\w*)\b[^.?]*\bsells?\b[^.?]*\b(?:high\w*|another|other)\b|\bsells?\b[^.?]*\bon (?:another|a different|the other) (?:dex|exchange|venue|market)\b/i],
 ];
 
 // The same judgement for a pattern told in words, with any share of volume that it states.
@@ -89,17 +89,17 @@ export function fromWords(text) {
   const hits = DESCRIBED.filter(([, , pattern]) => pattern.test(text));
   const calm = FAIR.filter(([, pattern]) => pattern.test(text)).map(([note]) => note);
   const facts = /\b(?:wallets?|accounts?|address(?:es)?|traders?|nfts?|trades?|volume|sold|bought|sells?|buys?|orders?|exchange)\b/i.test(text) && text.trim().split(/\s+/).length >= 9;
-  if (!facts || (!hits.length && !calm.length)) return null;
   const score = round(Math.max(0, (1 - hits.reduce((left, [weight]) => left * (1 - weight), 1)) - calm.length * 0.2), 2);
-  const share = text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:of\s+)?(?:the\s+|its\s+|all\s+|total\s+|daily\s+|24h\s+)*(?:trading\s+)?(?:volume|trades|turnover)/i) ?? text.match(/\b(?:volume|trades|turnover)\b[^.%]{0,60}?(\d{1,3}(?:\.\d+)?)\s*%/i);
-  const count = text.match(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:times|trades|sales|swaps|transfers)\b/i);
+  const share = text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:of\s+)?(?:the\s+|its\s+|all\s+|total\s+|daily\s+|24h\s+)*(?:trading\s+)?(?:volume|trades|turnover)/i) ?? text.match(/\b(?:volume|trades|turnover)\b(?:(?!\bwithin\b|\bdepth\b|\bbook\b)[^.%]){0,60}?(\d{1,3}(?:\.\d+)?)\s*%(?!\s*of (?:the )?(?:mid|price|spread))/i);
+  const count = text.match(/(?<!\b[Oo]f (?:the |its |our )?)\b(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:times|trades|sales|swaps|transfers)\b/i);
   const times = count ? WORDS[count[1].toLowerCase()] ?? Number(count[1]) : null;
-  const amount = "[$€£]\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|m|b|thousand|million|billion)?";
+  const amount = "[$€£]\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|mn|m|bn|b|thousand|million|billion)?\\b";
   // "$90 million in daily volume" is read before "volume of $90 million".
-  const money = (word) => { const found = text.match(new RegExp(`${amount}\\s+(?:in |of |a )?(?:[\\w-]+ ){0,2}(?:${word})`, "i")) ?? text.match(new RegExp(`(?:${word})(?: (?:of|is|was|at|reached|hit|only|just|around|about))*[ :]*${amount}`, "i")); return found ? Number(found[1].replaceAll(",", "").replace(/\.$/, "")) * ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[found[2]?.toLowerCase()] ?? 1) : null; };
-  const [volume, depth] = [money("volume"), money("liquidity|tvl|pool")];
+  const money = (word) => { const found = text.match(new RegExp(`${amount}\\s+(?:in |of |a )?(?:[\\w-]+ ){0,2}(?:${word})`, "i")) ?? text.match(new RegExp(`(?:${word})(?: (?:of|is|was|at|reached|hit|only|just|around|about|holds?|has|had|shows?))*[ :]*${amount}`, "i")); return found ? Number(found[1].replaceAll(",", "").replace(/\.$/, "")) * ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, mn: 1e6, bn: 1e9, b: 1e9, billion: 1e9 }[found[2]?.toLowerCase()] ?? 1) : null; };
+  const [volume, depth] = [money("volume"), money("liquidity|tvl|pool|depth|order ?books?|bids? and asks?")];
   const turnover = volume && depth ? volume / depth : null;
+  if (!facts || (!hits.length && !calm.length && !(turnover >= 15))) return null;
   const notes = [...hits.map(([, note]) => note), ...(times >= 5 ? [`it happened ${times} times`] : []), ...(turnover >= 15 ? [`volume is ${round(turnover)} times the liquidity`] : [])];
-  const final = round(Math.min(0.97, 1 - (1 - score) * (times >= 5 && hits.length ? 0.7 : 1) * (turnover >= 15 ? 0.7 : 1)), 2);
+  const final = round(Math.min(0.97, 1 - (1 - score) * (times >= 5 && hits.length ? 0.7 : 1) * (turnover >= 1000 ? 0.35 : turnover >= 100 ? 0.5 : turnover >= 15 ? 0.7 : 1)), 2);
   return { score: final, verdict: final >= 0.6 ? "likely" : final >= 0.3 ? "suspicious" : "no_clear_sign", signs: notes, calm, share: share ? Number(share[1]) : null };
 }

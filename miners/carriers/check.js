@@ -12,7 +12,7 @@ const land = (code) => (code === "US" ? "the United States" : TERRITORY.test(cod
 // Areas written out in the question: "serves 30000-30399 and 31100-31199, is 30418 covered?"
 export function givenArea(text) {
   const ranges = [...text.matchAll(/(?<!\d)(\d{3,6})\s*(?:-|–|to|through|thru)\s*(\d{3,6})(?!\d)/g)].map((match) => ({ low: match[1], high: match[2], at: match.index, end: match.index + match[0].length })).filter(({ low, high }) => low.length === high.length && low < high);
-  const codes = [...text.matchAll(/(?<![\d-–])(\d{5,6})(?![\d-–])/g)].map((match) => ({ code: match[1], at: match.index })).filter(({ at }) => !ranges.some((range) => at >= range.at && at < range.end));
+  const codes = [...text.matchAll(/(?<![\d-–])(\d{3,6})(?![\d-–]|,\d|\s*(?:km|miles?|kg|lbs?|parcels?|days?|%))/g)].map((match) => ({ code: match[1], at: match.index })).filter(({ code, at }) => (code.length >= 5 || ranges.some(({ low }) => low.length === code.length)) && !ranges.some((range) => at >= range.at && at < range.end));
   if (ranges.length && codes.length) {
     const rows = codes.map(({ code }) => { const range = ranges.find(({ low, high }) => code.slice(0, low.length) >= low && code.slice(0, low.length) <= high); return { code, range }; });
     const inside = rows.filter(({ range }) => range);
@@ -96,6 +96,12 @@ function phone([name, , home, share], area) {
 function every(area) {
   const usual = NETWORKS.filter((network) => has(network.home, area.country) && !network.freight || (network.world && /^(?:UPS|FedEx|DHL Express)$/.test(network.name)));
   const rows = usual.map((network) => one(network, area));
+  const POSTAL = /^(?:USPS|Royal Mail|Canada Post|Australia Post|DHL Paket|DHL eCommerce)$/;
+  if (area.box && rows.some((row) => POSTAL.test(row.carrier) && row.serviceable)) {
+    const [direct, part] = [rows.filter((row) => row.serviceable && POSTAL.test(row.carrier)), rows.filter((row) => row.serviceable && !POSTAL.test(row.carrier) && row.services.length)];
+    const never = rows.filter((row) => !row.serviceable && /^(?:UPS|FedEx|DHL Express|Amazon Logistics|Evri|DPD)$/.test(row.carrier));
+    return { carrier: say(direct.map((row) => row.carrier)), area: area.label, serviceable: true, services: direct.map((row) => `${row.carrier}: ${row.services.slice(0, 3).join(", ")}`), answer: `${say(direct.map((row) => row.carrier))} ${direct.length === 1 ? "delivers" : "deliver"} to a PO Box in ${area.label.replace(/^ZIP (\d+), in /, "ZIP $1 in ")}. ${part.length ? `${part.map((row) => `${row.carrier} can reach it only with ${say(row.services)}`).join(", and ")}, which ${part.length === 1 ? "is" : "are"} handed to the post office for the last step. ` : ""}${never.length ? `${say(never.map((row) => row.carrier))} ${never.length === 1 ? "needs" : "need"} a street address. ` : ""}For anything else, use the box holder's street address.` };
+  }
   const yes = rows.filter((row) => row.serviceable).slice(0, 8);
   const no = rows.filter((row) => !row.serviceable && /^(?:UPS|FedEx|USPS|DHL Express|Amazon Logistics|Royal Mail|Evri|DPD)$/.test(row.carrier)).slice(0, 4);
   if (!yes.length) return { carrier: null, area: area.label, serviceable: false, services: [], answer: `None of the main carriers deliver to ${area.label} at present. ${no[0]?.answer.replace(/^No\. /, "") ?? ""}`.trim() };
