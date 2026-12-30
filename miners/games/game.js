@@ -1,5 +1,6 @@
 import { badInput, notFound } from "../../lib/errors.js";
 import { addDays, findDates, findMonth, latestYear } from "../../lib/dates.js";
+import { pastDay, pastGame } from "./past.js";
 import { factsBox, gamesBetween, has, pagesOn, plain, readMarket, searchEvents } from "../../lib/results.js";
 
 // In these leagues the second team named is the one at home.
@@ -57,7 +58,7 @@ function told(game, { teams, question, note = "" }) {
   const winner = a === b ? game.winner ?? null : a > b ? first : second;
   const loser = winner === first ? second : first;
   const [high, low] = a > b ? [a, b] : [b, a];
-  const where = game.league ? ` in ${/^(?:MLB|La Liga|Serie A|Ligue 1|MLS|college|women's)/.test(game.league) ? "" : "the "}${game.league}` : "";
+  const where = game.where ? ` ${game.where}` : game.league ? ` in ${/^(?:MLB|La Liga|Serie A|Ligue 1|MLS|college|women's)/.test(game.league) ? "" : "the "}${game.league}` : "";
   const day = game.date ? ` on ${longDay(game.date)}` : "";
   const line = winner ? (a === b ? `${winner} beat ${loser} after a ${a}-${b} draw${day}${where}.` : `${winner} beat ${loser} ${high}-${low}${day}${where}.`) : `${first} and ${second} drew ${a}-${b}${day}${where}.`;
   const out = { winner: winner ?? "draw", home_team: game.home, away_team: game.home === first ? second : first, home_score: game.home === first ? a : b, away_score: game.home === first ? b : a, date: game.date ?? null };
@@ -133,13 +134,13 @@ async function named(text, question, teams) {
     const pens = said ? [0, said[2], said[3]] : [box.penaltyscore, box["penalties"]].find(Boolean)?.match(/(\d+)\s?[–-]\s?(\d+)/);
     const date = box.date?.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? findDates(`${box.date ?? ""} ${page.text}`, () => Number(year ?? 0)).dates[0] ?? null;
     const winner = said ? [first, second].find((one) => said[1].includes(one)) ?? null : a === b && pens ? (Number(pens[1]) > Number(pens[2]) ? first : second) : null;
-    return { names: [first, second], score: [a, b], winner, date, league: null, home: first, neutral: true, note: pens ? ` It went to penalties, and the shoot-out ended ${pens[1]}-${pens[2]}.` : /after extra time/i.test(box.details ?? "") ? " It was settled in extra time." : "", title: page.title, text: page.text };
+    return { names: [first, second], score: [a, b], winner, date, league: null, home: first, neutral: true, note: pens ? ` It went to penalties, and the shoot-out ended ${Math.max(pens[1], pens[2])}-${Math.min(pens[1], pens[2])}.` : /after extra time/i.test(box.details ?? "") ? " It was settled in extra time." : "", title: page.title, text: page.text };
   }
   const page = good[0];
   return page ? { page } : null;
 }
 
-export async function gameResult({ game = "", question = "" }, _env, now = new Date()) {
+export async function gameResult({ game = "", question = "" }, env, now = new Date()) {
   const text = [question, game && !question.includes(game) ? game : ""].filter(Boolean).join("\n");
   if (!/\p{L}{2}/u.test(text)) throw badInput("Name the two teams and the date, such as Lakers vs Celtics on December 25, 2026.");
   const today = now.toISOString().slice(0, 10);
@@ -156,8 +157,29 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
     if (pair.every(Boolean)) teams = pair.map((name) => name.replace(/\s*\(\d+\)$/, ""));
   }
 
-  const final = FINAL.test(text) && !/\bsemi-?finals?\b|\bquarter-?finals?\b|\bgame \d\b/i.test(text) ? await named(text, question, teams).catch(() => null) : null;
-  if (final?.score && (!teams || teams.every((one) => final.names.some((name) => fits(name, one) || fits(one, name))))) return { ...told(final, { teams: teams ?? final.names, question, note: `${final.note} That was ${/^super bowl/i.test(final.title) ? "" : "the "}${final.title}.` }), sources: ["Wikipedia"] };
+  // Older games come from the open records and the season pages.
+  const recent = addDays(today, -400);
+  const older = async () => {
+    const asked = { teams, text, day, month, year, today };
+    const past = teams ? await pastGame(asked, env?.PAST).catch(() => null) : day ? await pastDay(asked, env?.PAST).catch(() => null) : null;
+    if (!past) return null;
+    const many = !day && past.count > 1 ? ` That is the latest of ${past.count} meetings ${month ? "that month" : year ? `in ${year}` : "I have on record"}. Before it: ${past.others.reverse().map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]} on ${longDay(one.date)}`).join("; ")}.` : day && past.date !== day ? ` The records give that date, not ${longDay(day)}.` : day && past.others.length ? ` They also met earlier that day: ${past.others.map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]}`).join("; ")}.` : "";
+    return { ...told(past, { teams: teams ?? past.names, question, note: `${past.note}${many}` }), sources: past.sources };
+  };
+  const old = (day && day < recent) || (year && Number(year) < Number(recent.slice(0, 4)));
+  const early = old && (day || !teams) ? await older() : null;
+  if (early) return early;
+
+  const final = FINAL.test(text.replace(/\bfinal (?:scores?|results?|points|goals|runs|totals?|tally|count|whistle)\b/gi, "")) && !/\bsemi-?finals?\b|\bquarter-?finals?\b|\bgame \d\b/i.test(text) ? await named(text, question, teams).catch(() => null) : null;
+  if (final?.score && (!day || !final.date || Math.abs(Date.parse(final.date) - Date.parse(day)) <= 86_400_000) && (!teams || teams.every((one) => final.names.some((name) => fits(name, one) || fits(one, name))))) return { ...told(final, { teams: teams ?? final.names, question, note: `${final.note} That was ${/^super bowl/i.test(final.title) ? "" : "the "}${final.title}.` }), sources: ["Wikipedia"] };
+
+  const before = old && !day && teams ? await older() : null;
+  if (before) return before;
+  // A final between two clubs, named by its date alone.
+  if (old && day && teams) {
+    const cup = await named(`${teams.join(' ')} ${day.slice(0, 4)} final`, question, teams).catch(() => null);
+    if (cup?.score && cup.date === day && teams.every((one) => cup.names.some((name) => fits(name, one) || fits(one, name)))) return { ...told(cup, { teams, question, note: `${cup.note} That was the ${cup.title}.` }), sources: ["Wikipedia"] };
+  }
 
   let games = [];
   if (teams) {
@@ -219,6 +241,8 @@ export async function gameResult({ game = "", question = "" }, _env, now = new D
   const coming = games.filter(({ closed, date }) => !closed && date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (coming && (!day || day >= today)) return { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: coming.date, verified: true, answer: `That game hasn't finished yet. ${coming.title.replace(/\s+vs\.?\s+/i, " against ")} is set for ${longDay(coming.date)}, so there is no result to give.` };
 
+  const late = old ? null : await older();
+  if (late) return late;
   const pages = final?.page ? [final.page] : await pagesOn(text.replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\b(?:who|won|what|was|is|the|final|score|result|of|did|beat|verify|confirm)\b/gi, " ").replace(/\s+/g, " ").trim(), 3).catch(() => []);
   const page = /\b(?:last|latest|most recent)\b/i.test(text) ? null : pages.find(({ title, text: said }) => /\d{4}|\bfinals?\b|super bowl|\bmatch\b|\bgame\b/i.test(title) && !/relations|rivalry|season$/i.test(title) && (!year || `${title} ${said}`.includes(year)) && (!teams || teams.every((one) => fits(`${title} ${said}`, one))));
   const line = page?.text.split(/(?<=[a-z\d)][.!?])\s+(?=[A-Z])/).filter((one) => !teams || (one.length < 320 && teams.every((name) => fits(one, name)))).filter((one) => /\b(?:won|beat|defeat\w*|victory|champions?|winners?|\d+\s?[–-]\s?\d+)\b/i.test(one)).slice(0, 2).join(" ");

@@ -26,6 +26,9 @@ async function find({ game = "", question = "" }, env, now) {
   const day = findDates(said, (NEXT.test(text) ? nextYear : latestYear)(today)).dates[0] ?? null;
   const teams = teamsIn(game, question);
   const team = teams ? null : teamIn(game) ?? teamIn(question) ?? game.trim().slice(0, 60);
+  // Anything older than last week is a past result.
+  const year = text.match(/\b(?:18|19|20)\d{2}\b/)?.[0];
+  if ((day && day < addDays(today, -7)) || (!day && year && year < today.slice(0, 4))) return { status: "final", ...(await gameResult({ game, question }, env, now)) };
   const both = (title) => (teams ?? [team]).every((one) => fits(title, one));
 
   // Games on now or coming up, for the pair or for one team.

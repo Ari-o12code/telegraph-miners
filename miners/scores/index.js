@@ -2,7 +2,7 @@ import { createService } from "../../lib/service.js";
 import { scoreNow } from "./score.js";
 
 export default createService({
-  about: { service: "Sports scores", paths: ["/v1/score?game=Lakers"], sources: ["Polymarket public results", "Wikipedia"], notice: "Text from Wikipedia is under CC BY-SA 4.0." },
+  about: { service: "Sports scores", paths: ["/v1/score?game=Lakers"], sources: ["Polymarket public results", "Wikipedia", "openfootball", "international_results", "nflverse, CC BY 4.0", "FiveThirtyEight, CC BY 4.0", "Retrosheet"], notice: "Text from Wikipedia is under CC BY-SA 4.0. Baseball: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org." },
   tellsRefusals: true,
   reviews: { field: "sports scores and fixtures", outs: ["status"] },
   kinds: { sentence: /\?|\s\S+\s\S+\s/, date: /\b20\d\d\b/, versus: /\bvs?\b/i, now: /\b(?:live|now|today|tonight|next)\b/i },

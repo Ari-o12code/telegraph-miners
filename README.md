@@ -66,9 +66,9 @@ Small services that answer single, checkable questions for the Telegraph network
 | `returns` | `/v1/returns?retailer=` | How long a shop takes returns, on what terms, and whether a purchase is still in time | published return policies |
 | `driving` | `/v1/trip?origin=&destination=` | How long a trip takes by road, bike or on foot, and when to leave | OpenStreetMap, FOSSGIS route service |
 | `fares` | `/v1/fare?fare=` | What an airline fare allows: changes, fees and refunds | airlines' published fare conditions |
-| `games` | `/v1/game?game=` | The score and winner of a finished game, and who was at home | Polymarket public results, Wikipedia |
+| `games` | `/v1/game?game=` | The score and winner of a finished game, and who was at home | Polymarket public results, openfootball, international_results, nflverse, FiveThirtyEight, Retrosheet, Wikipedia |
 | `outcomes` | `/v1/outcome?event=` | How a public event turned out: winner, or yes or no, and when it was settled | Polymarket public results, Wikidata, Wikipedia |
-| `scores` | `/v1/score?game=` | The live score of a team or fixture, its last result and its next game | Polymarket public results, Wikipedia |
+| `scores` | `/v1/score?game=` | The live score of a team or fixture, its last result and its next game | Polymarket public results, openfootball, international_results, nflverse, FiveThirtyEight, Retrosheet, Wikipedia |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
@@ -170,5 +170,7 @@ Economic figures are from the World Bank's World Development Indicators, under C
 Town names are from GeoNames, under CC BY 4.0. Weather data is by [Open-Meteo.com](https://open-meteo.com/), under CC BY 4.0, and airport reports are from the US National Weather Service. Sanctions entries are from US Treasury OFAC, the UN Security Council, the European Commission and Global Affairs Canada. The UK Sanctions List contains public sector information licensed under the Open Government Licence v3.0. Thank you to arXiv for use of its open access interoperability.
 
 © 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.
+
+NFL results are from nflverse and NBA results to 2015 from FiveThirtyEight, both under CC BY 4.0. Baseball: the information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 
 Satellite figures contain modified Copernicus Sentinel data 2026. Place search and routes are © OpenStreetMap contributors, under the Open Database License. Text and staff counts from Wikipedia are under CC BY-SA 4.0.
