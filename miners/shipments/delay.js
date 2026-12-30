@@ -13,9 +13,10 @@ export const levelOf = (chance) => LEVELS.find(([from]) => chance >= from)[1];
 
 // Weights for words that move the odds, for when the model is out.
 const SIGNS = [
-  [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:\w+ )?(?:connection|sailing|cut-?off|vessel|flight)|\bpast (?:its|the) (?:due|delivery) date/i, 0.55, "it is already behind"],
+  [/\b(?:already|now|currently) (?:late|delayed|overdue)|\bmissed (?:its|the) (?:\w+ )?(?:connection|sailing|cut-?off|vessel|flight)|\bpast (?:its|the) (?:due|delivery) date|\bbehind (?:schedule|time)\b/i, 0.55, "it is already behind"],
   [/\b(?:customs|cbp|border)\b[^.]{0,40}\b(?:hold|held|exam|inspection|stopped|detain)|\b(?:held|stopped|detained|stuck|flagged)\b[^.]{0,40}\bcustoms\b/i, 0.4, "customs hold", "1 to 5 days"],
   [/\b(?:missing|incomplete|incorrect|wrong) (?:commercial )?(?:documents?|papers?|paperwork|invoice|certificate|hs code)|\b(?:documents?|papers?|paperwork|invoice|certificate of origin|packing list|bill of lading|hs code) (?:is|are|was|were) (?:still )?(?:missing|incomplete|wrong|incorrect|not (?:ready|filed|attached))/i, 0.3, "missing papers", "2 to 5 days"],
+  [/\b(?:not|hasn['’]t|has not|haven['’]t) (?:yet )?(?:been )?(?:hand\w+|collected|picked up|shipped|dispatched|left)\b/i, 0.35, "it hasn't left yet", "2 to 5 days"],
   [/\bstrikes?\b|\blabou?r (?:action|dispute)|\bwalkout/i, 0.45, "strike", "3 to 7 days"],
   [/\b(?:hurricane|typhoon|cyclone|blizzard|snowstorm|winter storm|flood(?:ing|s)?|severe (?:weather|storms?)|storms?)\b/i, 0.4, "bad weather", "1 to 4 days"],
   [/\bice (?:warning|conditions?)|\bicing\b|\bfog\b|\bheavy (?:snow|rain|seas?)|\bgales?\b/i, 0.2, "bad weather"],
@@ -30,7 +31,7 @@ const SIGNS = [
   [/\b(?:peak season|holiday (?:rush|season|peak)|black friday|chinese new year|lunar new year|golden week)/i, 0.15, "peak season"],
   [/\btransshipment|\btwo connections|\bmultiple (?:stops|connections)/i, 0.1, "transshipment"],
   [/\b(?:no buffer|tight (?:deadline|schedule|window|connection)|just[- ]in[- ]time)/i, 0.15, "little buffer"],
-  [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies)|ahead of schedule|customs cleared|no exceptions?|as planned|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
+  [/\b(?:on (?:time|schedule)|cleared customs|out for delivery|no (?:known )?(?:delays|disruptions|issues)|clear (?:weather|skies|roads)|(?:all )?papers? (?:is |are )?(?:ready|complete)|ahead of schedule|customs cleared|no exceptions?|as planned|\d+ days? (?:of )?buffer)/i, -0.2, "no sign of trouble"],
 ];
 
 const TIMES = { eta: /\b(?:eta|estimated arrival|expected(?: arrival)?|now due|arrives?|arrival)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i, promised: /\b(?:promised(?: (?:date|for|by))?|deadline|due(?: date| by)?|required by|needed by)\b["\s:]*(?:on |is )?(\d{4}-\d\d-\d\d)/i };
@@ -39,6 +40,13 @@ const TIMES = { eta: /\b(?:eta|estimated arrival|expected(?: arrival)?|now due|a
 function daysOver(text) {
   const [eta, promised] = [TIMES.eta, TIMES.promised].map((pattern) => Date.parse(text.match(pattern)?.[1] ?? ""));
   if (eta && promised) return (eta - promised) / 86_400_000;
+  // Days needed against days left, or days taken against the usual time.
+  const due = Number(text.match(/\b(?:due|deliver\w*|needed|deadline)\b[^.\d]{0,20}\bin (\d+) days?\b/i)?.[1]);
+  const takes = Number(text.match(/\b(?:transit|journey|delivery|shipping)(?: time)? (?:takes|is|of)\s+(?:about |around )?(?:\d+ (?:to|-) )?(\d+) days?\b|\btakes (?:about |around )?(?:\d+ (?:to|-) )?(\d+) days?\b/i)?.slice(1).find(Boolean));
+  if (due && takes && takes > due) return takes - due;
+  const spent = Number(text.match(/\b(\d+) days? (?:in transit|on the (?:way|road|water)|at sea)\b/i)?.[1]);
+  const usual = Number(text.match(/\b(?:normal|usual|average|standard|expected)(?:ly)?(?: transit)?(?: time)? (?:is|takes|of)?\s*(?:\d+ (?:to|-) )?(\d+)(?: days?)?\b/i)?.[1]);
+  if (spent && usual && spent > usual) return spent - usual;
   // Dates written out: the promised day against the day it was last seen under way.
   const said = [...text.matchAll(/\b(eta|estimated arrival|due|promised(?: (?:for|by))?|deadline|expected|deliver(?:y|ed)? by|needed by)\b[^.;]{0,20}?((?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2})(?:,? \d{4})?)/gi)][0];
   const seen = [...text.matchAll(/\b(?:still|yet to|hasn['’]t|has not|not (?:yet )?(?:arrived|delivered|moved|left)|now (?:expected|due)|revised|new eta|today is|as of)\b[^.;]{0,60}?((?:\d{1,2} [A-Z][a-z]{2,8}|[A-Z][a-z]{2,8} \d{1,2})(?:,? \d{4})?)/gi)][0];

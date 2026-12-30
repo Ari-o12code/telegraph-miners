@@ -55,6 +55,9 @@ function fromRate(text) {
 // Records that carry references, as reference to total: "INV-20 Acme $1,500.00" to 20 and 1500.
 function byReference(text) {
   const found = new Map();
+  // "101 ($500), 102 ($750)".
+  for (const [, key, sum] of text.matchAll(/(?<![\d$€£₦.,])(\d{2,8})\s*\((?:for )?([$€£₦]\s?[\d,]+(?:\.\d+)?)\)/g)) found.set(key, { name: `invoice ${key}`, total: findMoney(sum)[0][0], times: (found.get(key)?.times ?? 0) + 1, amount: findMoney(sum)[0][0] });
+  if (found.size) return found;
   for (const line of text.split(/\n|;|(?<=\d),\s+(?=[A-Z])|(?<=\d)\.\s/)) {
     const refs = [...line.matchAll(REF)];
     const money = findMoney(line.replace(REF, " "));
@@ -104,6 +107,15 @@ export function told(given) {
     const [[amount]] = money;
     return make(amount, amount * 2, `The same ${say(amount)} is posted twice, so one of the two is a duplicate. Reverse the second entry.`, ["duplicate posting"]);
   }
+  const [, debit, credit] = text.match(/\bdebits? of ([$€£₦]?\s?[\d,]+(?:\.\d+)?)\b[^.]{0,20}\bcredits? (?:note )?of ([$€£₦]?\s?[\d,]+(?:\.\d+)?)/i) ?? [];
+  if (debit && money.length > 1) {
+    const [due, less] = [toCents(debit.replace(/[^\d.]/g, "")) / 100, toCents(credit.replace(/[^\d.]/g, "")) / 100];
+    return make(money[0][0], addUp([due, -less]), `The ledger's debit of ${say(due)} less its credit of ${say(less)} leaves ${say(addUp([due, -less]))}. Check what the credit is for, such as a credit note or a part payment.`, [`a credit of ${say(less)} in the ledger`]);
+  }
+  const fee = /\b(?:fee|charge|commission)\b/i.test(text) && money.length === 3 && toCents(money[0][0]) - toCents(money[1][0]) === toCents(money[2][0]);
+  if (fee) return make(money[0][0], money[1][0], `The gap is the ${say(money[2][0])} fee that was taken on the way. Post it to bank charges and the invoice is settled in full.`, [`${say(money[2][0])} fee not posted`]);
+  if (money.length === 1 && /\b(?:never|not|wasn't|missing|no|without)\b[^.]{0,30}\b(?:entered|posted|booked|recorded|entry|ledger)\b/i.test(text)) return make(money[0][0], 0, `The invoice for ${say(money[0][0])} has no ledger entry. Post it to the supplier's account and the matching expense.`, ["missing ledger entry"]);
+  if (money.length === 1 && /\b(?:posted|booked|recorded|entered)\b[^.]{0,20}\b(?:in|on)\b/i.test(text)) return make(money[0][0], money[0][0], "The amount agrees. Only the period differs, which is a timing difference: post it in the month of the invoice if that period is still open, or accrue it.", ["posted in another period"]);
   const cut = text.match(/\b(?:less|minus|with|after|taking)\b[^.%]{0,20}?(\d+(?:\.\d+)?)\s?%[^.]{0,30}\bdiscount\b/i)?.[1];
   if (cut && money.length === 2) {
     const [[gross], [paid]] = money;
@@ -111,7 +123,7 @@ export function told(given) {
     return make(net, paid, `${say(gross)} less ${cut}% is ${say(net)}${toCents(net) === toCents(paid) ? ", which is what was received. Post the discount to its own account" : ""}.`);
   }
   // "Settled by one payment of" and "two part payments:" part the invoices from the payments.
-  const [head, ...rest] = text.split(/\b(?:were |was )?(?:settled|paid|cleared|covered) (?:by|with|in)\b|\b(?:two|three|four|part|partial|several)? ?(?:part |partial )?payments?(?: of|:| were| are| received)|\b(?:the )?(?:bank|statement|ledger|books?)\b[^.\d]{0,20}\b(?:shows?|has|have|records?|lists?|holds?)\b/i);
+  const [head, ...rest] = text.replace(/^\W*(?:we|the customer|they) paid ([$€£₦]\s?[\d,.]+\d) (?:against|for|on) (?:an? |the )?(?:invoices? )?(?:of |for )?([$€£₦]\s?[\d,.]+\d)/i, "invoice $2, paid with $1").replace(/^[^.;]*\bledger\b([^;]*?)([$€£₦]\s?[\d,.]+\d)\s*[;,.]([^;]*\b(?:supplier|invoice|copy|statement)\b[^;]*?)([$€£₦]\s?[\d,.]+\d)[\s\S]*$/i, "invoice $4, paid with $2").split(/\b(?:were |was )?(?:settled|paid|cleared|covered) (?:by|with|in)\b|\b(?:two|three|four|part|partial|several)? ?(?:part |partial )?payments?(?: of|:| were| are| received)|\b(?:the )?(?:bank|statement|ledger|books?)\b[^.\d]{0,20}\b(?:shows?|has|have|records?|lists?|holds?)\b/i);
   const [due, paid] = [head, rest.join(" ")].map((part) => findMoney((part ?? "").split(/\b(?:how much|what is|do they|does it|is there)\b/i)[0]).map(([amount]) => amount));
   if (due.length && paid.length && (due.length === 1 || paid.length === 1) && !/%|\btax\b|\bvat\b/i.test(text)) {
     const [first, second] = [addUp(due), addUp(paid)];
@@ -126,7 +138,7 @@ export function byRules(invoice, ledger) {
     const read = fromJson(given) ?? fromRate(given);
     if (read) return read;
     // A fee in brackets explains a gap and isn't a posting of its own.
-    const text = given.replace(/\([^()]*\b(?:charge|fee)\b[^()]*\)/gi, " ");
+    const text = given.replace(/\([^()]*\b(?:charge|fee)\b[^()]*\)/gi, " ").replace(/(?:[$€£₦]\s?[\d,]+(?:\.\d+)?\s*\+\s*)+[$€£₦]?\s?[\d,]+(?:\.\d+)?\s*=\s*/g, "");
     const [, before, credit] = text.match(/^([\s\S]*?),?\s*\bcredit note\b([\s\S]*)$/i) ?? [];
     if (credit && findMoney(before).length === 1 && findMoney(credit).length === 1) return { parts: [findMoney(before)[0][0], -findMoney(credit)[0][0]], currency: findMoney(before)[0][1] };
     const money = findMoney(text);
@@ -174,7 +186,7 @@ export async function reconcile({ invoice, ledger = "", question = "" }, ai) {
   } catch (error) {
     const split = ledger ? [invoice, ledger] : whole.split(/\b(?:ledger|bank (?:statement|record)|payments? (?:record|received)|general ledger|journal)\b/i);
     const found = split.length > 1 ? byRules(split[0], split.slice(1).join(" ")) : null;
-    const plain = found?.reconciled || found?.issues.length || ledger ? found : told(whole.replace(/\n+/g, " ").trim()) ?? found;
+    const plain = (found?.reconciled && !/\b(?:debit|credit)\b/i.test(whole)) || found?.issues.length || ledger ? found : told(whole.replace(/\n+/g, " ").trim()) ?? found;
     if (plain) return plain;
     throw error;
   }
