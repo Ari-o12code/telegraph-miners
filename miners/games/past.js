@@ -6,6 +6,8 @@ import { plain as lower } from "../../lib/countries.js";
 import { NBA, NFL, NHL, OLDER } from "./teams.js";
 
 const plain = (text) => lower(text).replace(/ø/g, "o").replace(/ł/g, "l").replace(/đ/g, "d").replace(/ß/g, "ss").replace(/æ/g, "ae").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
+// Accents and marks taken off, as the index is searched.
+export const simple = plain;
 const EXTRA = new Set("fc cf ac as sc ss us afc ssc bk sv vfb vfl tsg rc rcd cd ud sd ca cs fk sk sk if nk hsc osc ogc aj ea sm uc acf bc calcio club de the futbol football 1 1909 1913 1928 1919 1910 1907 1899 1846".split(" "));
 const core = (name) => { const words = plain(name).split(" "); const kept = words.filter((word) => !EXTRA.has(word)); return (kept.length ? kept : words).join(" "); };
 // The file name of a team, which its other spellings share.
@@ -23,9 +25,16 @@ const NAMES = { mlb: "MLB", nhl: "the NHL", nba: "the NBA", nfl: "the NFL" };
 
 const shelf = new TtlCache();
 const open = (files, name) => shelf.get(name, 60 * 60_000, async () => { const response = await files.fetch(`https://files/${name}`); if (response.status !== 200) { await response.body?.cancel(); return ""; } return response.text(); });
-async function index(files) {
-  return shelf.get("rows", 60 * 60_000, async () => (await open(files, "index.txt")).split("\n").filter(Boolean).map((line) => { const [file, names, decades] = line.split("|"); return { file, group: file.split("-")[0], names: names.split(";"), decades: decades.split(",") }; }));
+const COMMON = /^(?:united|city|town|county|athletic|real|sporting|racing|state|new|san|los|saint|york|national|republic|south|north|west|east|albion|rovers|wanderers|stars|and|the|of|deportivo|union|olympique|borussia|dynamo|dinamo|inter|red|white|blue|golden|green|black|maple|trail|bay|angeles|kansas|tampa|central|african|islands|day|june|july|april|march|august|october|november|december|january|february|september|final|score|result|game|match|won|win|who|what|did|for|on|in|at|was|playoffs?|league|season|against|series|cup|goals|points|runs|after|both|each|team|teams)$/;
+// Only the lines of the index that hold one of the words: reading them all takes too long for one call.
+async function lines(files, words) {
+  const all = `\n${await open(files, "index.txt")}\n`;
+  const rare = words.filter((word) => word.length > 1 && !COMMON.test(word));
+  const found = new Set();
+  for (const word of new Set(rare.length ? rare : words.filter((one) => one.length > 2))) for (let at = all.indexOf(word); at >= 0 && found.size < 400; at = all.indexOf(word, at + 1)) { const from = all.lastIndexOf("\n", at) + 1; at = all.indexOf("\n", at); found.add(all.slice(from, at)); }
+  return [...found].map((line) => { const [file, names, decades] = line.split("|"); return { file, group: file.split("-")[0], names: names.split(";"), decades: decades.split(",") }; });
 }
+const wordsOf = (team) => [team, ALIAS[plain(team)] ?? ALIAS[core(team)]].filter(Boolean).flatMap((one) => core(one).split(" "));
 
 const near = (date, day) => Math.abs(Date.parse(date) - Date.parse(day)) <= 86_400_000;
 const said = (event) => (/^friendly$/i.test(event) ? "in a friendly" : NAMES[event.toLowerCase()] ? `in ${NAMES[event.toLowerCase()]}` : /^(?:MLB|Serie|La Liga|Primera|Ligue|Major|English League)/.test(event) ? `in ${event}` : /^(?:English|Italian|German|French|Spanish|Scottish|Dutch|Portuguese|Belgian|Turkish|Swiss|Austrian|Greek)/.test(event) ? `in the ${event}` : event ? `in the ${event}` : "");
@@ -68,8 +77,8 @@ export async function pastGame({ teams, text, day, month, year, today, closest }
   const wanted = LEAGUE.filter(([, words]) => words.test(text)).map(([group]) => group);
   const when = day ?? month?.[0] ?? (year ? `${year}-01-01` : null);
   if (files) {
-    const rows = await index(files);
-    const rated = teams.map((team) => rows.map((row) => ({ row, score: Math.max(...row.names.map((name) => closeness(team, name))) })).filter(({ score }) => score > 0));
+    const near = await Promise.all(teams.map((team) => lines(files, wordsOf(team))));
+    const rated = teams.map((team, at) => near[at].map((row) => ({ row, score: Math.max(...row.names.map((name) => closeness(team, name))) })).filter(({ score }) => score > 0));
     const pairs = [];
     for (const one of rated[0]) for (const two of rated[1]) if (one.row.group === two.row.group && one.row.file !== two.row.file) pairs.push({ one: one.row, two: two.row, score: one.score + two.score + (wanted.includes(one.row.group) ? 2 : 0) });
     const seen = [];
@@ -95,7 +104,7 @@ const one2source = () => "open records of past results";
 export async function pastDay({ text, day }, files) {
   if (!files) return null;
   const said = ` ${plain(text)} `;
-  const rows = (await index(files)).map((row) => ({ row, score: Math.max(...row.names.map((name) => { const full = plain(name); const nick = row.group === "club" ? core(name) : full.split(" ").at(-1); return said.includes(` ${full} `) ? full.length + 10 : nick.length > 3 && said.includes(` ${nick} `) ? nick.length : 0; })) })).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).slice(0, 8);
+  const rows = (await lines(files, said.trim().split(" ").filter((word) => word.length > 3))).map((row) => ({ row, score: Math.max(...row.names.map((name) => { const full = plain(name); const nick = row.group === "club" ? core(name) : full.split(" ").at(-1); return said.includes(` ${full} `) ? full.length + 10 : nick.length > 3 && said.includes(` ${nick} `) ? nick.length : 0; })) })).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).slice(0, 8);
   for (const { row } of rows) {
     const list = (await open(files, `${row.file}.${day.slice(0, 3)}.txt`)).split("\n").filter((line) => line.startsWith(day));
     if (list.length) return { ...shaped(list.at(-1)), count: list.length, others: list.slice(0, -1).map(shaped), sources: [one2source(list[0])] };

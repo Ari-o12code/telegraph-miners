@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { NBA, NFL } from "../miners/games/teams.js";
-import { slug } from "../miners/games/past.js";
+import { simple, slug } from "../miners/games/past.js";
 
 const RAW = "https://raw.githubusercontent.com";
 const folder = new URL("../miners/games/past/", import.meta.url);
@@ -132,6 +132,6 @@ if (process.argv[1]?.endsWith("results.js")) {
     for (const line of [...new Set(list)].sort()) { const decade = line.slice(0, 3); decades.set(decade, `${decades.get(decade) ?? ""}${line}\n`); }
     for (const [decade, text] of decades) writeFileSync(new URL(`${key}.${decade}.txt`, folder), text);
   }
-  writeFileSync(new URL("index.txt", folder), [...names].map(([key, said]) => `${key}|${[...said].join(";")}|${[...new Set(files.get(key).map((line) => line.slice(0, 3)))].sort().join(",")}`).sort().join("\n"));
+  writeFileSync(new URL("index.txt", folder), [...names].map(([key, said]) => `${key}|${[...said].join(";")}|${[...new Set(files.get(key).map((line) => line.slice(0, 3)))].sort().join(",")}|${[...new Set([...said].map(simple))].join(" ")}`).sort().join("\n"));
   console.log(`${files.size} teams`);
 }
