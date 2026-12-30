@@ -90,3 +90,9 @@ test("looks up a DOI, and carries on when one source is down", async () => {
   mockFetch({});
   await assert.rejects(searchPapers({ query: "zero-knowledge proofs" }), { status: 503 });
 });
+
+test("takes an author named in the request, but not a place or a body", () => {
+  assert.deepEqual(readTopic("papers by Ada Obi-Wells on tidal energy", 2026), { topic: "tidal energy", from: null, to: null, author: "Ada Obi-Wells" });
+  assert.deepEqual(readTopic("Find papers written by Ada Obi since 2019", 2026), { topic: "Ada Obi", from: 2019, to: null, author: "Ada Obi" });
+  assert.equal(readTopic("research by University of Jos on tides", 2026).author, undefined);
+});

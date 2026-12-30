@@ -25,7 +25,16 @@ const decode = (text) => text.replace(/&#(\d{2,6});/g, (found, code) => (Number(
 // Some titles arrive escaped twice.
 const tidy = (text) => decode(decode(String(text ?? ""))).replace(/<[^>]{1,60}>/g, "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, 300);
 
-export function readTopic(text, now = new Date().getUTCFullYear()) {
+// "papers by Ada Obi on tides" names an author. A place, a body or one word alone is not taken for one.
+const AUTHOR = /\b(?:(?:papers?|articles?|work|research|studies|publications?|preprints?|written|authored|published|co-?authored)\s+(?:written\s+|authored\s+|published\s+)?(?:by|from)|author:?)\s+(?:(?:Dr|Prof(?:essor)?)\.?\s+)?(\p{Lu}[\p{L}.'-]*(?:\s+(?:van|von|de|der|da|di|la|el|al|bin))*(?:\s+\p{Lu}[\p{L}.'-]*){1,3})(?=$|[\s,.;?!])/u;
+const BODY = /\b(?:University|Institute|College|School|Hospital|Centre|Center|Lab|Labs|Laboratory|Google|Microsoft|Meta|OpenAI|DeepMind|Research|Group|Organi[sz]ation|Agency|Foundation|Society|Department)\b/;
+
+export function readTopic(given, now = new Date().getUTCFullYear()) {
+  const named = given.match(AUTHOR);
+  const author = named && !BODY.test(named[1]) ? named[1].replace(/['\u2019]s$/, "").replace(/\.$/, "").trim() : null;
+  const rest = author ? given.replace(named[0], " papers ").trim() : given;
+  const alone = author && wordsOf(rest.replace(ASKING, " ").replace(/\b(?:since|after|before|during|published|years?|recent(?:ly)?|latest|newest|19\d\d|20\d\d)\b/gi, " ")).length === 0;
+  const text = alone ? `${author}${/\d{4}|recent|latest|newest/i.test(rest) ? ` ${rest.match(/\b(?:since|after|from|before|in|between)?\s*(?:19|20)\d\d(?:\s*(?:to|and|-)\s*(?:19|20)\d\d)?|\b(?:recent(?:ly)?|latest|newest)\b/i)?.[0] ?? ""}` : ""}` : rest;
   const quoted = text.match(/["“]([^"”]{6,250})["”]/)?.[1];
   const years = [...text.matchAll(/\b(19[5-9]\d|20[0-4]\d)\b/g)].map(([year]) => Number(year));
   let from = null;
@@ -39,7 +48,7 @@ export function readTopic(text, now = new Date().getUTCFullYear()) {
   if (!from && !to && /\b(?:recent(?:ly)?|latest|newest)\b/i.test(text)) from = now - RECENT_YEARS;
   const topic = (quoted ?? text.replace(ASKING, " ").replace(from || to ? /\b(?:since|after|from|before|in|during|years?|between|and|to|through|until|till|\u2013|-)?\s*(?:19|20)\d\d\b/gi : /$^/, " ")).replace(/[?!.;]+(?=\s|$)/g, " ").replace(/^[\s,:-]+|(?:[\s,:-]|\b(?:and|or)\b)+$/g, "").replace(/\s+/g, " ").replace(/^(?:on|of|for|in|into|to|and)\s+/i, "").replace(/\s+(?:on|of|for|in|and|with)$/i, "");
   if (wordsOf(topic).length === 0) throw badInput("query must name a topic, a title or an author.");
-  return { topic: topic.slice(0, 250), from, to };
+  return { topic: topic.slice(0, 250), from, to, ...(author ? { author } : {}) };
 }
 
 const year = (item) => item.issued?.["date-parts"]?.[0]?.[0] ?? null;
@@ -49,11 +58,11 @@ async function askCrossref({ from, to }, search, timeoutMs, pauses) {
   const { data } = await whenFree(() => fetchJson(`https://${CROSSREF}/works?${search}&${KINDS}${dates}&${FIELDS}`, { hosts: [CROSSREF], name: "Crossref", timeoutMs, cf: edgeCache(86_400) }), pauses);
   const items = (data?.message?.items ?? []).map((item) => ({
     title: tidy(item.title?.[0]), doi: String(item.DOI ?? ""), year: year(item), cited: item["is-referenced-by-count"] ?? 0, score: item.score ?? 0,
-    author: tidy(item.author?.[0]?.family), venue: tidy(item["container-title"]?.[0]), from: "Crossref",
+    author: tidy(item.author?.[0]?.family), authors: (item.author ?? []).map(({ family, name }) => tidy(family ?? name)), venue: tidy(item["container-title"]?.[0]), from: "Crossref",
   }));
   return { total: data?.message?.["total-results"] ?? 0, items };
 }
-const crossref = (asked) => askCrossref(asked, `query.bibliographic=${encodeURIComponent(asked.topic)}&rows=40`, 25_000, waits.pauses);
+const crossref = (asked) => askCrossref(asked, `${asked.author ? `query.author=${encodeURIComponent(asked.author)}&` : ""}${asked.topic === asked.author ? "" : `query.bibliographic=${encodeURIComponent(asked.topic)}&`}rows=40`, 25_000, waits.pauses);
 
 // The most cited titles with any of the topic's words, kept only when they hold them all.
 async function classics(asked) {
@@ -62,7 +71,12 @@ async function classics(asked) {
   return items.map((item) => ({ ...item, score: 0 })).filter(({ title }) => { const words = new Set(wordsOf(title)); return wanted.every((word) => words.has(word)); });
 }
 
-async function arxiv({ topic, from, to }, query) {
+async function arxiv({ topic, from, to, author }, query) {
+  if (author) {
+    const about = topic === author ? "" : `+AND+${wordsOf(topic).slice(0, 6).map((word) => `all:${word}`).join("+AND+")}`;
+    const found = await askArxiv(`search_query=au:%22${plain(author).replaceAll(" ", "+")}%22${about}&max_results=25&sortBy=relevance`);
+    return { ...found, items: found.items.map((item) => ({ ...item, authors: [author] })).filter((item) => (!from || item.year >= from) && (!to || item.year <= to)) };
+  }
   const words = wordsOf(topic).slice(0, 8);
   const phrase = plain(plain(query).split(" ").length <= 14 ? query : topic).split(" ").slice(0, 14).join("+");
   const search = `ti:%22${phrase}%22+OR+%28${words.map((word) => `ti:${word}`).join("+AND+")}%29+OR+%28${words.map((word) => `abs:${word}`).join("+AND+")}%29`;
@@ -80,12 +94,12 @@ async function askArxiv(query) {
 }
 
 // The most cited papers with the topic in their title. This source is a help and never a need.
-async function openAlex({ topic, from, to }) {
-  const filter = [`title.search:${plain(topic)}`, "is_paratext:false", from && `publication_year:>${from - 1}`, to && `publication_year:<${to + 1}`].filter(Boolean).join(",");
+async function openAlex({ topic, from, to, author }) {
+  const filter = [topic === author ? null : `title.search:${plain(topic)}`, author && `raw_author_name.search:${plain(author)}`, "is_paratext:false", from && `publication_year:>${from - 1}`, to && `publication_year:<${to + 1}`].filter(Boolean).join(",");
   const { data } = await whenFree(() => fetchJson(`https://${OPENALEX}/works?filter=${encodeURIComponent(filter)}&sort=cited_by_count:desc&per-page=15&select=title,doi,publication_year,cited_by_count,authorships,primary_location`, { hosts: [OPENALEX], name: "OpenAlex", timeoutMs: 8000, cf: edgeCache(86_400) }), waits.help);
   return (data?.results ?? []).map((item) => ({
     title: tidy(item.title), doi: String(item.doi ?? "").replace(/^https:\/\/doi\.org\//, "").replace(/^10\.48550\/arxiv\./, "10.48550/arXiv."), year: item.publication_year ?? null, cited: item.cited_by_count ?? 0, score: 0,
-    author: tidy(item.authorships?.[0]?.author?.display_name).split(" ").at(-1), venue: tidy(item.primary_location?.source?.display_name), from: "OpenAlex",
+    author: tidy(item.authorships?.[0]?.author?.display_name).split(" ").at(-1), authors: (item.authorships ?? []).map(({ author }) => tidy(author?.display_name)), venue: tidy(item.primary_location?.source?.display_name), from: "OpenAlex",
   }));
 }
 
@@ -188,6 +202,7 @@ export async function searchPapers({ query, question = "" }) {
   let found;
   let topic = query;
   let status = null;
+  let by = null;
   if (paperId) {
     const { items } = await whenFree(() => askArxiv(`id_list=${paperId}`), waits.pauses);
     found = items.filter(({ title, doi: id }) => id && title !== "Error").slice(0, 1).map((item) => ({ ...item, covers: 1 }));
@@ -202,8 +217,13 @@ export async function searchPapers({ query, question = "" }) {
     const more = cited.flatMap(({ value }) => value ?? []);
     if (cross.status === "rejected" && (archive.status === "rejected" || archive.value.items.length === 0) && more.length === 0) throw cross.reason;
     found = rank(topic, [...(cross.value?.items ?? []), ...(archive.value?.items ?? []), ...more], query);
+    if (asked.author) {
+      const family = plain(asked.author).split(" ").at(-1);
+      const theirs = found.filter(({ authors = [] }) => authors.some((one) => plain(one).split(" ").at(-1) === family || plain(one) === family));
+      if (theirs.length) { by = asked.author; found = theirs.map((item) => (topic === by ? { ...item, covers: 1 } : item)); }
+    }
     // A paper that shares few words with the topic is not a match worth naming.
-    const close = found.filter(({ covers, same }) => same || covers >= 0.5);
+    const close = found.filter(({ covers, same }) => same || covers >= (by ? 0.34 : 0.5));
     found = close.length > 0 ? close : found.filter(({ covers }) => covers >= 0.3);
     total = Math.max(cross.value?.total ?? 0, archive.value?.total ?? 0);
   }
@@ -216,6 +236,6 @@ export async function searchPapers({ query, question = "" }) {
     query: topic, paper_titles: papers.map(({ title }) => title), dois: papers.map(({ doi: id }) => id), total_matches: total,
     brief: cut(papers.length === 1 ? `Best match: ${papers[0].title}` : `${papers.length} papers, led by ${papers[0].title}`, 79),
     years: papers.map(({ year: when }) => when), source: sources,
-    answer: status ? `${status.told} Found through ${sources}.` : `${papers.length === 1 ? "The closest paper" : `The ${papers.length} closest papers`} on ${cut(topic, 100)}: ${papers.map(line).join("; ")}. Found through ${sources}.`,
+    answer: status ? `${status.told} Found through ${sources}.` : `${papers.length === 1 ? "The closest paper" : `The ${papers.length} closest papers`}${by && topic !== by ? ` by ${by}` : ""} ${by && topic === by ? "by" : "on"} ${cut(topic, 100)}: ${papers.map(line).join("; ")}. Found through ${sources}.`,
   };
 }
