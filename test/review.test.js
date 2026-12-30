@@ -239,3 +239,9 @@ test("reads more weaknesses in short code, and leaves the safe forms alone", () 
   for (const code of ["if (allowed.includes(o)) res.setHeader('Access-Control-Allow-Origin', o)", "jwt.decode(token, KEY, algorithms=['RS256'])", "res.redirect('/login')", "function mint(address to, uint256 n) external onlyOwner { _mint(to, n); }"]) assert.deepEqual(ids(code), [], code);
   assert.match(reviewCode("res.redirect(req.query.next)").answer, /^Needs changes\. .*To fix it, allow only relative paths/);
 });
+
+test("names the weakness, what it allows and the fix", () => {
+  const said = reviewCode("requests.get(customer_link)", "A service with many tenants").answer;
+  assert.match(said, /high: CWE-918, server-side request forgery \(SSRF\).*internal services.*To fix it, allow only known hosts.*one customer could reach another's data/);
+  assert.deepEqual(reviewCode(`cur.execute("SELECT * FROM t WHERE name = '" + name + "'")`).issues, ["CWE-89"]);
+});

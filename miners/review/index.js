@@ -43,7 +43,7 @@ async function findPackages(target) {
 async function readCode(target, ai, question) {
   // The question can say where the code runs, which decides how bad a weakness is.
   const whole = !question || target.includes(question) ? target : question.includes(target) ? question : `${target}\n\n${question}`;
-  const known = looksLikeCode(target) ? reviewCode(target) : null;
+  const known = looksLikeCode(target) ? reviewCode(target, question) : null;
   if (ai && wordy(target)) {
     try {
       return await judgeSecurity(ai, whole, { known: known?.issues.join(", ") });
