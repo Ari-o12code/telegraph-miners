@@ -2,7 +2,7 @@ import { connect } from "cloudflare:sockets";
 import { TtlCache } from "../../lib/cache.js";
 import { createService } from "../../lib/service.js";
 import { checkCertificate } from "../domain/certificate.js";
-import { fromLogs } from "./logs.js";
+import { fromLogs, withDates } from "./logs.js";
 
 const cache = new TtlCache();
 
@@ -19,7 +19,7 @@ export default createService({
     "/v1/certificate": {
       reads: "host",
       params: { host: { required: true } },
-      handle: ({ host }) => cache.get(host.toLowerCase(), 5 * 60_000, () => checkCertificate(connect, host, fromLogs)),
+      handle: ({ host }) => cache.get(host.toLowerCase(), 5 * 60_000, () => checkCertificate(connect, host, fromLogs).then((found) => withDates(found))),
     },
   },
 });

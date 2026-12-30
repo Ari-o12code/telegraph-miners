@@ -15,7 +15,7 @@ import { quote } from "../miners/rates/rates.js";
 import { rewrite } from "../miners/rates/rewrite.js";
 import { exploited } from "../miners/threats/lists.js";
 import { parseVat } from "../miners/vat/vies.js";
-import { fromLogs } from "../miners/certificate/logs.js";
+import { fromLogs, withDates } from "../miners/certificate/logs.js";
 import { call, get, json, mockFetch, openLimits } from "./helpers.js";
 
 afterEach(() => mock.restoreAll());
@@ -152,4 +152,18 @@ test("says it can't tell when the language model is out, and doesn't fail", asyn
   const { status, body } = await call(changes, get(`/v1/regression?change=${encodeURIComponent(change)}`), env);
   assert.deepEqual([status, body.verdict, body.regression_found], [200, "inconclusive", null]);
   assert.match(body.answer, /^Can't tell\. The language model/);
+});
+
+test("adds the dates and issuer from the logs to a trusted certificate", async () => {
+  const good = { not_before: "2026-10-01T00:00:00Z", not_after: "2027-01-09T00:00:00Z", revoked: false, issuer: { friendly_name: "Let's Encrypt" } };
+  const found = { host: "a.test", certificate_valid: true, reason: "trusted", answer: "Yes. a.test has a valid certificate." };
+  mockFetch({ "api.certspotter.com": () => json([good]) });
+  const more = await withDates(found, Date.parse("2026-12-30T00:00:00Z"));
+  assert.deepEqual([more.certificate_valid, more.valid_until, more.issuer], [true, "2027-01-09", "Let's Encrypt"]);
+  assert.match(more.answer, /^Yes\. .*valid until 2027-01-09, 10 days from now\.$/);
+  const bad = { ...found, certificate_valid: false, reason: "not_trusted" };
+  assert.equal(await withDates(bad), bad);
+  mock.restoreAll();
+  mockFetch({ "api.certspotter.com": () => new Response("", { status: 429 }) });
+  assert.equal(await withDates(found), found);
 });
