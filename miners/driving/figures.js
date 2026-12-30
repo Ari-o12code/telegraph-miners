@@ -18,7 +18,7 @@ export function breaksIn(text, moving = 0) {
     const each = /half/i.test(match[2]) ? 0.5 : Number(match[2]) || 1;
     total += count * each * (/^h/i.test(match[3]) ? 3600 : 60);
   }
-  for (const match of text.matchAll(/\b(?:breaks?|stops?|rests?|delays?)\s+(?:of|for|lasting)\s+(\d+)\s*(min(?:ute)?s?|hours?|hrs?)\b/gi)) total += Number(match[1]) * (/^h/i.test(match[2]) ? 3600 : 60);
+  for (const match of text.matchAll(/\b(?:breaks?|stop(?:s|ping)?|rests?|delays?|pause)\s+(?:(?:of|for|lasting)\s+)?(?:about\s+)?(\d+)\s*(min(?:ute)?s?|hours?|hrs?)\b/gi)) total += Number(match[1]) * (/^h/i.test(match[2]) ? 3600 : 60);
   for (const match of text.matchAll(/\bstop\w*\b[^.?!]{0,40}?\bfor (?:about )?(an?|half an|\d+)[- ]*(hours?|hrs?|min(?:ute)?s?)\b/gi)) if (!total) total += (/half/i.test(match[1]) ? 0.5 : Number(match[1]) || 1) * (/^h/i.test(match[2]) ? 3600 : 60);
   return total;
 }

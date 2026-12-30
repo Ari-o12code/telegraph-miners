@@ -3,7 +3,14 @@ import { lengths } from "../../lib/duration.js";
 const CASH = "(?:(US\\$|A\\$|C\\$|S\\$|\\$|£|€|₦|₹|USD|EUR|GBP|NGN|INR|AUD|CAD|SGD|AED|ZAR|KES|\\bN(?=\\d{1,3},\\d{3}))\\s?(\\d[\\d,]*(?:\\.\\d+)?)|(\\d[\\d,]*(?:\\.\\d+)?)\\s?(USD|EUR|GBP|NGN|INR|AUD|CAD|SGD|AED|ZAR|KES|dollars|euros|pounds|naira|rupees))";
 const cash = (match, at = 1) => ({ value: Number((match[at + 1] ?? match[at + 2]).replaceAll(",", "")), sign: match[at] ?? match[at + 3] });
 const show = ({ value, sign }) => { const figure = value.toLocaleString("en-US", { maximumFractionDigits: 2 }); return /^[A-Za-z]{3,}$/.test(sign) ? `${figure} ${sign}` : `${sign}${figure}`; };
-const near = (text, words, after = 60) => { const match = text.match(new RegExp(`(?:${words})[^.;\\n]{0,${after}}?${CASH}`, "i")); if (match) return cash(match); const back = text.match(new RegExp(`${CASH}[^.;,\\n]{0,30}?(?:${words})`, "i")); return back ? cash(back) : null; };
+// The amount that stands closest to the words, before or after them.
+const near = (text, words, after = 60) => {
+  const next = text.match(new RegExp(`(?:${words})([^.;\\n]{0,${after}}?)${CASH}`, "i"));
+  const back = text.match(new RegExp(`${CASH}([^.;,\\n]{0,30}?)(?:${words})`, "i"));
+  if (next && back && back[5].length <= 4 && back[5].length < next[1].length) return cash(back);
+  return next ? cash(next, 2) : back ? cash(back) : null;
+};
+const NUMBERS = { two: 2, three: 3, four: 4, five: 5, six: 6 };
 const CHANGES = "changeable|change|changes|changing|rebook\\w*|reissue\\w*|modif\\w*|amend\\w*|reschedul\\w*";
 const CANCELS = "cancel\\w*|refund\\w*";
 
@@ -80,7 +87,7 @@ export function fromTerms(text, asked) {
     if (barred) return { ...base, answer: `${yesNo ? "No. " : ""}The rules don't allow changes to this fare${shut ? " and it is non-refundable, so a different date means buying a new ticket" : ""}.` };
     if (freely) return { ...base, answer: `${yesNo ? "Yes. " : ""}The change itself is free${extra ? `, so you pay only the ${show(extra)} difference in fare` : ", and you pay only any difference in fare"}.` };
     if (changing) { const ways = /\b(?:both (?:directions|ways|flights|legs)|round[- ]trip|each way|per direction)\b/i.test(text) && /\b(?:per|each) (?:direction|way|flight|leg|sector)\b/i.test(body) && /\bboth\b|\bround[- ]trip\b/i.test(text) ? 2 : 1;
-      const people = Number(text.match(/\b(\d) (?:passengers|people|travell?ers|tickets)\b/i)?.[1] ?? 1);
+      const people = Number((NUMBERS[text.match(/\b(\d|two|three|four|five|six) (?:passengers|people|travell?ers|tickets|of us)\b/i)?.[1].toLowerCase()] ?? text.match(/\b(\d) (?:passengers|people|travell?ers|tickets|of us)\b/i)?.[1] ?? 1));
       if (ways * people > 1) { const unit = changing.value + (extra?.value ?? 0); return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}The total is ${show({ value: unit * ways * people, sign: changing.sign })}: ${show(changing)}${extra ? ` plus ${show(extra)} difference in fare` : ""}${ways > 1 ? ", for 2 directions" : ""}${people > 1 ? `${ways > 1 ? " and" : ", for"} ${people} passengers` : ""}.` }; }
       const total = extra ? { value: changing.value + extra.value, sign: changing.sign } : null; return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}${total ? `The change costs ${show(total)}: the ${show(changing)} change fee plus ${show(extra)} difference in fare.` : `Changing it costs ${show(changing)}, plus any difference in fare.`}${shut ? " The fare is non-refundable, so cancelling gives nothing back unless the airline cancels." : ""}` }; }
   }

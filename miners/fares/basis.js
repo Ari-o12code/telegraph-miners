@@ -9,7 +9,8 @@ export function fromCode(text, asked) {
   const parts = [`${code[0]} is the booking class, usually ${cabin}`];
   if (/^H|^[A-Z]?H(?=[A-Z]*\d)/.test(rest)) parts.push("H points to high season");
   if (/^L|^[A-Z]?L(?=[A-Z]*\d)/.test(rest)) parts.push("L points to low season");
-  if (/X/.test(rest)) parts.push("X points to midweek travel"); else if (/W/.test(rest)) parts.push("W points to weekend travel");
+  const middle = rest.replace(/OW|RT$/g, "");
+  if (/X/.test(middle)) parts.push("X points to midweek travel"); else if (/W/.test(middle)) parts.push("W points to weekend travel");
   if (days) parts.push(`${Number(days)} means it must be bought at least ${Number(days)} days before departure`);
   if (/OW/.test(rest)) parts.push("OW is one way"); if (/RT|(?<!N)R$/.test(rest) && !/NR/.test(rest)) parts.push("RT is a round trip");
   const locked = /NR|N(?=\d|$)/.test(rest);

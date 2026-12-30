@@ -6,11 +6,11 @@ import { fromTerms } from "./terms.js";
 const say = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
 const TOPICS = [
   [/\bhow (?:soon|quickly|fast|long)\b[^?]*\brefund\w*|\brefund\w*\b[^?]*\bhow (?:soon|quickly|fast|long)\b|\bwhen\b[^?]*\brefund\w*[^?]*\b(?:arrive|paid|processed)\b/i, "In the US an airline must pay a refund that is due within 7 business days for a credit card, and within 20 calendar days for cash, a debit card or another way of paying. In the EU and UK it is 7 days. A bank can take a few more days to show it.", null, null],
-  [/\b24[- ]hours?\b[^?]*\b(?:cancel\w*|refund\w*|rule|free|change)\b|\b(?:cancel\w*|refund\w*|rule)\b[^?]*\b24[- ]hours?\b/i, "Yes. On flights to, from or within the US, an airline must let you hold a booking or cancel it for a full refund within 24 hours, when you booked directly with it at least 7 days before departure. It covers non-refundable and basic economy fares too. Elsewhere it is each airline's own choice, and many offer it.", true, null],
+  [/(?<!\bafter )\b24[- ]hours?\b[^?]*\b(?:cancel\w*|refund\w*|rule|free|change)\b|\b(?:cancel\w*|refund\w*|rule)\b[^?]*(?<!\bafter )(?<!\bafter the )\b24[- ]hours?\b/i, "Yes. On flights to, from or within the US, an airline must let you hold a booking or cancel it for a full refund within 24 hours, when you booked directly with it at least 7 days before departure. It covers non-refundable and basic economy fares too. Elsewhere it is each airline's own choice, and many offer it.", true, null],
   [/\b(?:airline|carrier|they)\b (?:has |have |had )?(?:cancel\w*|delay\w*|reschedul\w*|moved?|shift\w*|chang\w* (?:my|the|our) (?:flight|schedule|time|departure))\b|\bschedule change\b|\bcancell?ed (?:my |the |by the )?(?:flight|airline)|\bflight (?:was|is|gets?|has been) (?:cancell?ed|delayed)/i, "Yes. When the airline cancels, a refund is due even on a non-refundable fare. In the US that also holds when a domestic flight moves by 3 hours or more, or an international one by 6, and you turn down the new flight. It must be paid within 7 business days to a credit card. In the EU and UK you choose between a refund within 7 days and another flight, and may be owed compensation of up to 600 euros.", true, null],
   [/\b(?:ill(?:ness)?|sick\w*|medical|death|died|bereave\w*|hospital\w*|visa (?:was |is )?(?:refus|den)\w*|jury|pregnan\w*)\b/i, "Yes, mostly. An airline doesn't have to refund a non-refundable ticket because the passenger is ill or can't travel. Many will waive a fee or give credit for a serious illness or a death in the family when they see proof, so ask with a doctor's letter or certificate. Travel insurance usually covers it, and unused government taxes can often be claimed back.", false, null],
   [/\bnon-?refundable\b[^?]*\b(?:tax\w*|mean\w*|any(?:thing)? back|credit|difference|vs|versus|or refundable)\b|\bwhat\b[^?]*\bnon-?refundable\b/i, "A non-refundable fare gives no cash back when you cancel by choice. Many still give a travel credit, sometimes less a fee, and unused government taxes can often be claimed. A refund is still due when the airline cancels, and within 24 hours of booking on US trips.", false, null],
-  [/\bno[- ]?show\b/i, "If you miss the flight without cancelling first, most fares lose all their value and the airline cancels the later flights on the same ticket. Flexible fares usually charge a no-show fee instead. Cancel or change before departure, even by minutes, to keep what the fare allows.", null, null],
+  [/\bno[- ]?show\b|\b(?:don'?t|didn'?t|not|never) (?:turn|show) up\b|\bmiss(?:ed|ing)? (?:my|the|a|our|an) (?:\w+ )?(?:flight|leg|outbound)\b/i, "If you miss the flight without cancelling first, most fares lose all their value and the airline cancels the later flights on the same ticket. Flexible fares usually charge a no-show fee instead. Cancel or change before departure, even by minutes, to keep what the fare allows.", null, null],
   [/\bname (?:change|correction)|\bchange (?:the|my|a) (?:passenger )?name|\btransfer\w*\b[^?]*\b(?:ticket|someone|another)/i, "Mostly not. Airline tickets can't be passed to someone else on most full-service airlines, though spelling mistakes are corrected, often free within 24 hours. Low-cost airlines such as Ryanair, easyJet and Wizz Air sell a full name change for about 50 to 160 pounds or euros.", null, null],
   [/\badvance purchase\b|\bminimum stay\b|\bsaturday night\b|\bmaximum stay\b/i, "An advance purchase rule means that the fare must be bought a set number of days before departure, often 7, 14 or 21. A minimum stay, such as a Saturday night, and a maximum stay limit when you may fly back. Break one of these, such as by flying back before the Saturday, and the ticket is repriced at the next fare that fits, plus any change fee.", null, null],
   [/\b(?:combin\w*|mixed?|different fares|two fares|both fares|one ticket)\b[^?]*\b(?:rule\w*|fare\w*|restrict\w*|appl\w*)/i, "When one ticket mixes fares, the strictest rules usually apply to the whole ticket. A flexible outbound with a basic return is treated as basic for refunds, and often for changes too. Two separate tickets keep their own rules.", null, null],
@@ -47,7 +47,19 @@ function pickFares(text) {
   });
 }
 
+const MONTHS = "january february march april may june july august september october november december".split(" ");
+function dayIn(text) {
+  const match = text.match(new RegExp(`\\b(${MONTHS.map((month) => `${month.slice(0, 3)}(?:${month.slice(3)})?`).join("|")})\\.? (\\d{1,2})\\b|\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTHS.map((month) => `${month.slice(0, 3)}(?:${month.slice(3)})?`).join("|")})\\b`, "i"));
+  if (!match) return null;
+  const month = MONTHS.findIndex((name) => name.startsWith((match[1] ?? match[4]).toLowerCase().slice(0, 3)));
+  const year = Number(text.match(/\b(20\d\d)\b/)?.[1] ?? new Date().getUTCFullYear() + 1);
+  return new Date(Date.UTC(year, month, Number(match[2] ?? match[3])));
+}
+
 export function fareRule({ fare = "", question = "" }) {
+  const plain = (words) => words.replace(/\bNON-?REF\b/g, "non-refundable").replace(/\bCHG\b/g, "change").replace(/\b(?:CXL|CANX|CNX)\b/g, "cancel").replace(/(?<=[a-z]|FEE|REF)\s?\/\s?(?=[a-zA-Z]{3})/g, "; ");
+  question = plain(question);
+  fare = plain(fare);
   const text = [question, fare && !question.includes(fare) ? fare : ""].filter(Boolean).join("\n");
   if (!/[\p{L}\d]/u.test(text)) throw badInput("Name the airline and the fare, such as Delta Main Basic, or paste the fare's rules.");
   // A short last question, such as "Correct?", says nothing without the words before it.
@@ -59,6 +71,13 @@ export function fareRule({ fare = "", question = "" }) {
   if (code) return code;
 
   const found = pickFares(text);
+  const ahead = text.match(/\b(\d{1,3})[- ]days?\b[^.?!]{0,30}?\badvance\b|\badvance purchase\b[^.?!]{0,20}?\b(\d{1,3})[- ]days?\b/i);
+  const flies = ahead && dayIn(text);
+  if (flies) {
+    const last = new Date(flies.getTime() - Number(ahead[1] ?? ahead[2]) * 86_400_000);
+    const said = (date) => date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+    return { fare: fare.slice(0, 120) || null, refundable: null, change_fee: null, rules: [`buy ${ahead[1] ?? ahead[2]} days ahead`], answer: `The latest day to buy is ${said(last)}, ${ahead[1] ?? ahead[2]} days before the ${said(flies)} departure.` };
+  }
   const topic = TOPICS.find(([pattern]) => pattern.test(asked)) ?? TOPICS.find(([pattern]) => pattern.test(text));
   const general = topic && { fare: fare.slice(0, 120) || null, refundable: topic[2], change_fee: topic[3], rules: [], answer: topic[1] };
   if (!found.length) {
@@ -67,7 +86,7 @@ export function fareRule({ fare = "", question = "" }) {
   }
   const naming = /\bname\b/i.test(asked) && found[0].rows.flatMap(({ other }) => other).find((one) => /\bname\b/i.test(one));
   if (naming) return { fare: found[0].airline, refundable: null, change_fee: null, rules: [naming], answer: `${/^\W*(?:can|could|may|is)\b/i.test(asked) ? "Yes, for a fee. " : ""}On ${found[0].airline}, ${naming}. Small spelling mistakes are usually corrected free or cheaply soon after booking.` };
-  if (general && /\b24[- ]hours?\b|\b(?:ill(?:ness)?|sick\w*|died|death|medical)\b|\b(?:airline|carrier|they) (?:has |have )?moved\b|\bcancell?ed\b|\bname\b|\bno[- ]?show\b/i.test(asked) && !/\b(?:name|no[- ]?show)\b/i.test(asked.match(/name|no-?show/i) && found[0].named?.other.some((one) => /name|no-show/i.test(one)) ? asked : "")) return { ...general, fare: found[0].named ? `${found[0].airline} ${found[0].named.fare}` : found[0].airline };
+  if (general && /(?<!\bafter )(?<!\bafter the )\b24[- ]hours?\b|\b(?:ill(?:ness)?|sick\w*|died|death|medical)\b|\b(?:airline|carrier|they) (?:has |have )?moved\b|\bcancell?ed\b|\bname\b|\bno[- ]?show\b/i.test(asked) && !/\b(?:name|no[- ]?show)\b/i.test(asked.match(/name|no-?show/i) && found[0].named?.other.some((one) => /name|no-show/i.test(one)) ? asked : "")) return { ...general, fare: found[0].named ? `${found[0].airline} ${found[0].named.fare}` : found[0].airline };
 
   if (found.length > 1) {
     const rows = found.slice(0, 4).map(({ airline, rows: all, named }) => ({ airline, row: named ?? all.find(({ kind }) => kind.test("standard economy")) ?? all[0] }));
@@ -96,20 +115,28 @@ export function fareRule({ fare = "", question = "" }) {
   }
   const name = `${airline === "Air France" && /\bklm\b/i.test(text) ? "KLM" : airline} ${named.fare}`;
   const yesNo = /^\W*(?:can|could|is|are|does|do|will|would|may|am)\b|^\W*if\b[^?]*\b(?:can|do|will|would|could|am) (?:i|we|they)\b/i.test(asked);
-  const claim = /^\W*(?:please )?(?:verify|confirm|fact[- ]?check|check (?:that|if|whether|this))\b|\b(?:is (?:that|this|it) (?:right|true|correct|so)|right\?|correct\?|true\?)/i.test(asked);
+  const claim = /^\W*(?:please )?(?:true or false|verify|confirm|fact[- ]?check|check (?:that|if|whether|this))\b|\b(?:is (?:that|this|it) (?:right|true|correct|so)|right\?|correct\?|true\?)/i.test(asked);
   const denied = /\b(?:non-?refundable|not refundable|can'?t|cannot|no refund|not allowed|doesn'?t|isn'?t)\b/i.test(text.replace(asked, "").concat(claim ? asked : ""));
+  // A fee that depends on the days left, applied to the days that are given.
+  const days = text.match(/\b(\d{1,3})\s*days?\b/i)?.[1];
+  const steps = days ? [...named.changing.matchAll(/(free) (\d+) or more|(\$\d+) (?:from (\d+) to (\d+)|within (\d+))/g)] : [];
+  const step = steps.find(([, free, from, , low, high, last]) => (free ? Number(days) >= Number(from) : last ? Number(days) <= Number(last) : Number(days) >= Number(low) && Number(days) <= Number(high)));
+  const today = step ? `At ${days} days before departure the fee is ${step[1] ? "nothing" : step[3]}. ` : "";
+  const bag = /\bbags?\b|\bbaggage\b|\bluggage\b/i.test(asked) ? named.other.find((one) => /\bbags?\b|carry-on|personal item/i.test(one)) : null;
   const about = claim ? `${text} ${asked}` : asked;
-  let lead = "";
-  if (yesNo || claim) {
+  let lead = today;
+  if (bag && yesNo) lead = /\b(?:no|cost extra|only)\b/i.test(bag) ? "No. " : "Yes. ";
+  else if (!today && (yesNo || claim)) {
     const aboutChange = CHANGE.test(about) && !(REFUND.test(about) && about.search(REFUND) < about.search(CHANGE));
     const free = /\bfree\b|\bwithout (?:a |any )?(?:fee|charge|cost)|\bno (?:change )?(?:fee|charge)/i.test(about);
     const early = /\bfree\b/i.test(asked) && REFUND.test(asked) && named.other.some((one) => /free to cancel/i.test(one));
     if (early) lead = "Yes, when departure is far enough ahead. ";
+    else if (claim && !aboutChange && /\bcash\b/i.test(about)) lead = named.refund === "yes" || (named.refund === "fee" && !/credit/i.test(named.refunding)) ? "Yes. " : "No. ";
     else if (/\b(?:credit|voucher)\b/i.test(asked) && !aboutChange) lead = named.refund === "credit" ? "Yes. " : named.refund === "no" && !/credit/i.test(named.refunding) ? "No. " : "";
     else if (aboutChange && claim && /\b(?:can'?t|cannot|not|never|no changes?)\b[^.?!]{0,25}\bchang|\bnon-?changeable|\bno changes?\b(?! fee)|\bchang\w*[^.?!]{0,20}\bnot (?:allowed|permitted)/i.test(about)) lead = named.change === "no" ? "Yes. " : "No. ";
     else if (aboutChange) lead = free ? (named.change === 0 ? "Yes, though you pay any fare difference. " : "No. ") : `${canChange(named)}. `;
     else if (REFUND.test(`${asked} ${claim ? text : ""}`) || /\bnon-?refundable\b/i.test(asked)) {
-      const good = named.refund === "yes" ? "Yes. " : named.refund === "fee" ? "Yes, for a fee. " : named.refund === "credit" ? "No, not in cash. " : "No. ";
+      const good = /no refund after/i.test(named.refunding) && !/\bwithin\b/i.test(asked) ? "No, not after the first 24 hours. " : named.refund === "yes" ? "Yes. " : named.refund === "fee" ? "Yes, for a fee. " : named.refund === "credit" ? "No, not in cash. " : "No. ";
       lead = /\bnon-?refundable\b|\bnot refundable\b/i.test(asked) || (claim && denied) ? (named.refund === "no" || named.refund === "credit" ? "Yes. " : "No. ") : good;
     }
   }

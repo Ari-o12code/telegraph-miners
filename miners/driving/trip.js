@@ -102,13 +102,14 @@ function stopsIn(text) {
 const sizes = (km) => `${km < 10 ? Math.round(km * 10) / 10 : Math.round(km).toLocaleString("en-US")} km (${km < 16 ? Math.round((km / MILE) * 10) / 10 : Math.round(km / MILE).toLocaleString("en-US")} miles)`;
 
 export async function tripTime({ origin = "", destination = "", question = "" }) {
-  const text = question || `${origin} to ${destination}`;
+  const halves = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  const text = (question || `${origin} to ${destination}`).replace(/\b(\d{1,2}|one|two|three|four|five|six)(?: and a half|½| ½)[- ]hours?\b/gi, (_, count) => `${(halves[count.toLowerCase()] ?? Number(count)) + 0.5} hours`);
   const [from, to] = ends(origin, destination, question);
   const given = (speedIn(text) || (distancesIn(text).length && !/\bhow (?:long|far)\b/i.test(text))) && fromFigures(text);
   if (given) return { origin: origin || null, destination: destination || null, mode: null, ...given };
   if (!from || !to) throw badInput("Send an origin and a destination, such as Lagos and Ibadan.");
   const wanted = MODES.filter(([name, pattern]) => name !== "drive" && pattern.test(text));
-  const drives = /\bdriv\w*|\bcar\b|\btaxi\b|\bby road\b|\btruck\b/i.test(text);
+  const drives = /\bdriv\w*|\bcar\b|\btaxi\b|\broad\b|\btruck\b/i.test(text);
   const modes = [...(drives || !wanted.length ? [MODES.at(-1)] : []), ...wanted].slice(0, 3);
 
   const stops = stopsIn(text).filter((name) => tidy(name) !== tidy(from) && tidy(name) !== tidy(to));
