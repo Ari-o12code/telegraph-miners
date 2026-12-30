@@ -102,7 +102,7 @@ function describe({ lei, entity, registration }) {
     confirmed: !stale,
     record_updated: day(registration?.lastUpdateDate),
     source: "GLEIF",
-    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} on the register of ${placeName(place)} (${id}LEI ${lei})${address(entity.legalAddress) ? `, with its registered office at ${address(entity.legalAddress)}` : ""}.${localDay(entity.creationDate) ? ` It was formed on ${localDay(entity.creationDate)}.` : ""}${registration?.status ? ` The status of its LEI registration is ${registration.status.toLowerCase().replaceAll("_", " ")}.` : ""} From GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.${stale ? ` The company's record was due for renewal on ${stale} and has lapsed, so check the national register before you rely on it.` : ""}`,
+    answer: `${lead}. ${name} is ${active === null ? "listed without a status" : active ? "active" : `not active${why ? ` (${why})` : ""}`} on the register of ${placeName(place)} (${id}LEI ${lei})${address(entity.legalAddress) ? `, with its registered office at ${address(entity.legalAddress)}` : ""}.${localDay(entity.creationDate) ? ` GLEIF gives its founding date as ${localDay(entity.creationDate)}.` : ""}${registration?.status ? ` The status of its LEI registration is ${registration.status.toLowerCase().replaceAll("_", " ")}.` : ""} From GLEIF, last updated ${day(registration?.lastUpdateDate) ?? "on an unstated date"}.${stale ? ` The company's record was due for renewal on ${stale} and has lapsed, so check the national register before you rely on it.` : ""}`,
   };
 }
 
