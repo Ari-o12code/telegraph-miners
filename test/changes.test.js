@@ -176,3 +176,11 @@ test("the endpoint works and never shows the token", async () => {
   assert.equal(body.passed, true);
   assert.doesNotMatch(JSON.stringify(body), /secret-token/);
 });
+
+test("a commit that fixes an issue is read as the commit, and says so when nothing was recorded", async () => {
+  assert.deepEqual(parseTarget("o/r commit abcdef1 fixes #2762 (quoted names)"), { kind: "commit", owner: "o", repo: "r", value: "abcdef1" });
+  mockFetch({ [HOST]: (url) => (url.pathname === "/repos/o/r" ? json({ private: false, full_name: "o/r" }) : /check-runs$/.test(url.pathname) ? json({ total_count: 0, check_runs: [] }) : /status$/.test(url.pathname) ? json({ total_count: 0, statuses: [] }) : /pulls$/.test(url.pathname) ? json([]) : json({ sha: A, parents: [], commit: { message: "Fix quoted names\n\nmore", committer: { date: "2018-08-20T10:00:00Z" } } })) });
+  const found = await verifyPatch(createGitHub(), { kind: "commit", owner: "o", repo: "r", value: "abcdef1" });
+  assert.equal(found.passed, null);
+  assert.match(found.answer, /^Not verified\. .*"Fix quoted names", from 2018-08-20\.$/);
+});

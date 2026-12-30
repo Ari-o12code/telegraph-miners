@@ -25,11 +25,11 @@ const hasFacts = (text) => (text.length >= FACTS || RESULTS.test(text)) && /\s/.
 
 // A recorded result comes first, then the results or code in the question.
 function answer(kind, verify, { gitlab, fromText, judge, open }) {
-  return async (text, env) => {
+  return async (named, env, text = named) => {
     let lookup;
     try {
-      const target = parseGitLab(text);
-      return target ? await cache.get(`${kind} gitlab ${JSON.stringify(target)}`, keepFor, () => gitlab(target)) : await lookUp(kind, verify, parseTarget(text), env);
+      const target = parseGitLab(named);
+      return target ? await cache.get(`${kind} gitlab ${JSON.stringify(target)}`, keepFor, () => gitlab(target)) : await lookUp(kind, verify, parseTarget(named), env);
     } catch (error) {
       if (!["bad_input", "not_found", "source_unavailable"].includes(error.code)) throw error;
       const read = fromText(text);
@@ -39,6 +39,7 @@ function answer(kind, verify, { gitlab, fromText, judge, open }) {
           return await cache.get(`${kind} ${text}`, 30 * MINUTE, () => judge(env.AI, text, lookup));
         } catch {
           // Without the model, a plain reading still stands.
+          if (!read && lookup) return open(lookup);
           if (!read) return open("The language model that reads free text didn't answer, so I couldn't judge this. A link to a GitHub or GitLab change still works.");
         }
       }
@@ -53,12 +54,12 @@ const software = answer("regression", verifyRegression, { gitlab: gitlabRegressi
 
 // "Regression" can also mean the statistical kind.
 async function regression({ change, question = "" }, env) {
-  const text = change.includes(question) ? change : `${change}\n${question}`;
-  if (!isStatistics(text)) return software(change, env);
+  const text = change.includes(question) ? change : question.includes(change) ? question : `${change}\n${question}`;
+  if (!isStatistics(text)) return software(change, env, text);
   const worked = workedOut(text);
   if (worked) return worked;
   const known = faultIn(text);
-  if (!env.AI) return known ?? software(change, env);
+  if (!env.AI) return known ?? software(change, env, text);
   return cache.get(`statistics ${text}`, 30 * MINUTE, () => judgeStatistics(env.AI, text)).catch((error) => { if (known) return known; throw error; });
 }
 

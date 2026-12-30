@@ -93,3 +93,14 @@ test("GitHub's record wins, and results in the question fill in when it has none
   assert.equal((await ask("hello")).body.code, "bad_input");
   assert.equal((await call(service, get("/v1/patch"))).status, 400);
 });
+
+test("compares two versions by status, timing, shape and test counts", () => {
+  const read = (text) => regressionFromText(text);
+  const same = read("Baseline: /ping returned 204 (p99 42ms). Candidate: 204 (p99 45ms), payload identical, 112/112 integration tests pass.");
+  assert.deepEqual([same.verdict, same.regression_found], ["pass", false]);
+  assert.match(same.answer, /still 204; p99 went from 42 ms to 45 ms.*payload is unchanged; and all 112 tests pass/);
+  assert.equal(read("Baseline: GET /orders returned 200. Candidate: 500 Internal Server Error, 40/58 contract tests pass.").verdict, "fail");
+  assert.match(read("Checkout p95 was 210ms on 4.1.0; build 4.2.0 answers in 420ms with 90/90 smoke tests passing.").answer, /^Yes\. .*100% rise/);
+  assert.equal(read("Before: returned 200 with id and total. After: returned 200 but missing the total field, 30/31 tests pass.").verdict, "fail");
+  assert.equal(patchFromText("Merged build: 58/60 tests pass").passed, false);
+});

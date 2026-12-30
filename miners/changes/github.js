@@ -28,6 +28,7 @@ export function createGitHub(token) {
     },
     pull: (base, number) => get(`${base}/pulls/${number}`),
     commit: (base, ref) => get(`${base}/commits/${encodeURIComponent(ref)}?per_page=1`),
+    pullsOf: (base, sha) => get(`${base}/commits/${sha}/pulls?per_page=5`),
     run: (base, id, attempt) => get(`${base}/actions/runs/${id}${attempt ? `/attempts/${attempt}` : ""}`),
 
     async jobs(base, id, attempt) {

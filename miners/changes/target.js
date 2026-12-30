@@ -46,6 +46,9 @@ export function parseTarget(text) {
 
   const hashes = [...new Set([...text.replace(LINKED, " ").matchAll(HASH)].map(([hash]) => hash.toLowerCase()))];
   const pulls = [...new Set([...text.matchAll(PULL)].map(([, linked, named, short]) => linked ?? named ?? short))];
+  // "commit abc1234 fixes #12" is about the commit, and #12 is the issue.
+  const fixed = hashes.length === 1 && pulls.length > 0 && pulls.every((number) => new RegExp(`\\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|issue|bug|ticket|refs?|see|for)\\s*:?\\s*(?:issue\\s*)?#${number}\\b`, "i").test(text));
+  if (fixed) return at("commit", hashes[0]);
   if (pulls.length === 1) return at("pull", pulls[0]);
   if (pulls.length > 1) throw badInput(`That names more than one pull request. ${HELP}`);
   if (hashes.length === 1) return at("commit", hashes[0]);

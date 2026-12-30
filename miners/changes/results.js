@@ -1,7 +1,7 @@
 // Reads build and test results that a caller wrote into the question. Runs nothing.
 const EXIT = /\b(?:exit(?:ed|s)?(?:[\s-]+(?:code|status|with|rc))*|rc|return(?:ed|s)?\s+(?:code|status)(?:\s+code)?)\s*(?:=|:|is|was)?\s*(\d{1,3})\b/gi;
-const PASSED = /\b(\d{1,7})\s+(?:tests?\s+|checks?\s+|specs?\s+)?(?:pass(?:ed|ing|es)?|succeeded)\b|\bpass(?:ed|ing)?\s*[:=]\s*(\d{1,7})\b/gi;
-const FAILED = /\b(\d{1,7})\s+(?:tests?\s+|checks?\s+|specs?\s+)?(?:fail(?:ed|ing|ures?)?|errors?|errored)\b|\b(?:fail(?:ed|ing|ures?)?|errors?)\s*[:=]\s*(\d{1,7})\b/gi;
+const PASSED = /\b(\d{1,7})\s+(?:(?:unit|integration|contract|smoke|regression|e2e|end-to-end|api|ui|functional|acceptance)\s+)?(?:tests?\s+|checks?\s+|specs?\s+)?(?:pass(?:ed|ing|es)?|succeeded)\b|\bpass(?:ed|ing)?\s*[:=]\s*(\d{1,7})\b/gi;
+const FAILED = /\b(\d{1,7})\s+(?:(?:unit|integration|contract|smoke|regression|e2e|end-to-end|api|ui|functional|acceptance)\s+)?(?:tests?\s+|checks?\s+|specs?\s+)?(?:fail(?:ed|ing|ures?)?|errors?|errored)\b|\b(?:fail(?:ed|ing|ures?)?|errors?)\s*[:=]\s*(\d{1,7})\b/gi;
 const ALL_PASS = /\b(?:all|100%)\s+(?:of\s+)?(?:the\s+)?(?:\d+\s+)?(?:tests?|checks?|specs?|suites?)?\s*(?:pass(?:ed|es)?|succeeded|green)\b/i;
 const NAMED = /([A-Za-z_][\w.:/[\]-]{2,80}?)["'`]?\s*(?::|=|->|=>|→|\()?\s*\b(pass(?:ed|es|ing)?|ok|success(?:ful)?|green|fail(?:ed|s|ing)?|error(?:ed)?|broken|red)\b/gi;
 const NOT_NAMES = /^(?:all|and|the|test|tests|check|checks|suite|suites|build|builds|run|runs|spec|specs|result|results|status|ci|was|is|are|were|it|that|which|then|now|before|after|baseline|previously|previous|current|last|not|no|did|does|exit|code|with|but|still|has|have|to|from|of|on|in|verdict|patch|patched|change|main|head|commit|pull|request|or|if|whether|be)$/i;
@@ -10,6 +10,10 @@ const SUBJECT = "\\b(?:build|compilation|suite|tests?|checks?|job|pipeline)\\s+(
 const WORD_PASS = new RegExp(`${SUBJECT}(?:succeeded|successful|passed)\\b`, "i");
 const WORD_FAIL = new RegExp(`${SUBJECT}(?:failed|timed out|crashed)\\b|(?:^|[\\s,;])--- FAIL|(?:^|[\\s,;])FAIL\\s+[\\w./-]+|\\bpatch (?:failed|does(?: no|n')t apply)\\b|\\bmerge conflicts?\\b(?! (?:was|were) resolved)|\\b(?:Syntax|Type|Reference|Name|Import|Attribute|Assertion)Error\\b|\\bcompil(?:er|ation) errors?\\b|\\bsegmentation fault\\b|\\bpanic: `, "i");
 const WAITING = /\b(?:still (?:running|pending|queued|in progress)|(?:not|n't) (?:yet )?(?:finished|completed?)|in progress|awaiting (?:ci|checks?))\b/i;
+
+// "58 of 60 tests pass" gives both counts.
+const RATIO = /\b(\d{1,7})\s*(?:\/|out of|of(?: the)?)\s*(\d{1,7})\s+(?:[a-z][\w-]*\s+){0,3}?(?:tests?|checks?|specs?|cases?|suites?|scenarios?|assertions?)?\s*(?:(?:are|were|now|still|all)\s+)?(?:pass(?:ed|es|ing)?|succeed(?:ed|s)?|green)\b/gi;
+const readRatios = (text) => [...text.matchAll(RATIO)].map(([, good, all]) => [Number(good), Number(all)]).filter(([good, all]) => good <= all && all > 0);
 
 const sum = (text, pattern) => {
   let total = null;
@@ -25,7 +29,10 @@ const says = (text, pattern) => {
   return match !== null && !ASKED.test(text.slice(0, match.index));
 };
 
-export function readResults(text) {
+export function readResults(whole) {
+  const ratios = readRatios(whole);
+  const text = ratios.length > 0 ? whole.replace(RATIO, " ") : whole;
+  const more = (count, from) => (ratios.length > 0 ? (count ?? 0) + ratios.reduce((all, pair) => all + from(pair), 0) : count);
   const exits = [...text.matchAll(EXIT)].filter((match) => !ASKED.test(text.slice(0, match.index))).map((match) => Number(match[1]));
   const named = new Map();
   for (const [, name, word] of text.matchAll(NAMED)) {
@@ -33,8 +40,8 @@ export function readResults(text) {
   }
   return {
     exits,
-    passed: sum(text, PASSED),
-    failed: sum(text, FAILED),
+    passed: more(sum(text, PASSED), ([good]) => good),
+    failed: more(sum(text, FAILED), ([good, all]) => all - good),
     allPass: says(text, ALL_PASS),
     wordPass: says(text, WORD_PASS),
     wordFail: says(text, WORD_FAIL),
@@ -112,12 +119,67 @@ function measured(text) {
   return { verdict, summary: `${(names[0] ?? names[1])[0]} went from ${a}${tail(unitA ?? unitB)} to ${b}${tail(unitB ?? unitA)}, a ${Number(Math.abs(move).toFixed(1))}% ${move >= 0 ? "rise" : "fall"}${worse > 0 ? ", which is worse" : worse < 0 ? ", which is better" : ""}${limit === null ? (verdict === "pass" && worse > 0 ? " but small enough to be noise" : "") : `, ${verdict === "fail" ? "past" : "inside"} the ${limit}% limit`}.` };
 }
 
+// The same named figure in both halves, such as p95 180 ms and then p95 190 ms.
+const NAMED_FIGURE = new RegExp(String.raw`\b(p\d{2}|median|mean|average|latency|response time|throughput|rps|qps|error rate|memory|rss|heap|cpu|coverage|accuracy|bundle size|size|duration|build time|start(?:up)? time)\b(?: latency| time| usage)?[\s:=~]*(?:is |was |at |of |now )?${FIGURE}${UNIT}(?!\w|\.\d)`, "gi");
+const CODE = /\b(?:[Rr]eturn(?:s|ed)?|[Rr]espond(?:s|ed) with|[Aa]nswer(?:s|ed)|[Ss]tatus|HTTP|gives?|gave)\s*(?:code\s*)?:?\s*(?:an? )?(?:HTTP )?([1-5]\d\d)\b|(?:^|[:\s])([1-5]\d\d)(?: [A-Z][A-Za-z]+){0,3}(?=\s*[(,;.]|$)/;
+const SAME = /\b(schema|payload|response(?: body)?|output|body|contract|results?|snapshot|behaviou?r)\s+(?:is |are |was |stays? )?(?:unchanged|identical|the same|matches|equal)\b/i;
+const CHANGED = /\b(?:schema|payload|response(?: body)?|output|contract)\s+(?:is |has )?(?:changed|differs?|mismatch\w*|broken?)\b|\b(?:missing|dropped|removed|renamed|lost)\s+(?:the\s+|a\s+|an\s+)?(?:required\s+)?[`'"]?[\w.]{0,40}[`'"]?\s*(?:field|key|column|property|header|endpoint)\b|\b(?:field|key|column|property|header|endpoint)\s+[`'"]?[\w.]{1,40}[`'"]?\s+(?:is |was )?(?:missing|dropped|removed|renamed|gone)\b/i;
+
+// "p95 was 210 ms on 4.1; 4.2 answers in 420 ms" has no word such as baseline.
+function wasAndNow(text) {
+  const [first, ...rest] = [...text.matchAll(new RegExp(String.raw`${FIGURE}\s*(ms|milliseconds?|secs?|seconds?|s|%|mb|gb|rps|qps)\b`, "gi"))];
+  const name = text.match(/\b(p\d{2}|latency|response time|throughput|memory|error rate|coverage|accuracy)\b/i)?.[1];
+  const then = /\b(?:was|were|used to be|had been)\b/i.exec(text);
+  const next = rest.find(([, , unit]) => familyOf(unit) === familyOf(first[2]));
+  if (!name || !then || !next || then.index > first.index || first.index - then.index > 30) return null;
+  return [`${name} ${first[0]}`, `${name} ${next[0]} ${text.slice(next.index)}`];
+}
+
+function compareHalves([before, after]) {
+  const figures = (part) => new Map([...part.matchAll(NAMED_FIGURE)].map(([, name, value, unit]) => [name.toLowerCase(), [value, unit]]));
+  const [then, now] = [figures(before), figures(after)];
+  const code = (part) => { const match = part.match(CODE); return match ? Number(match[1] ?? match[2]) : null; };
+  const [was, is] = [code(before), code(after)];
+  const [seen, bad] = [[], []];
+  if (was && is) (is >= 400 && was < 400 ? bad : seen).push(was === is ? `the status is still ${is}` : `the status went from ${was} to ${is}`);
+  let unsure = false;
+  for (const [name, [value, unit]] of now) {
+    if (!then.has(name)) continue;
+    const [old, oldUnit] = then.get(name);
+    if (familyOf(oldUnit) !== familyOf(unit)) continue;
+    const [a, b] = [inBase(Number(old.replaceAll(",", "")), oldUnit), inBase(Number(value.replaceAll(",", "")), unit)];
+    if (!(a > 0)) continue;
+    const move = ((b - a) / a) * 100;
+    const worse = /^(?:throughput|rps|qps|coverage|accuracy)$/.test(name) ? -move : move;
+    const tail = (one) => (one ? (/^(?:%|percent)$/i.test(one) ? "%" : ` ${one}`) : "");
+    const line = a === b ? `${name} is unchanged at ${value}${tail(unit)}` : `${name} went from ${old}${tail(oldUnit)} to ${value}${tail(unit)}, a ${Number(Math.abs(move).toFixed(1))}% ${move > 0 ? "rise" : "fall"}${worse > 0 && worse <= 10 ? " that is within normal variation" : ""}`;
+    if (worse > 20) bad.push(line);
+    else { seen.push(line); if (worse > 10) unsure = true; }
+  }
+  const same = after.match(SAME)?.[1];
+  if (CHANGED.test(after)) bad.push(`the later version changes what callers rely on (${after.match(CHANGED)[0].trim()})`);
+  else if (same) seen.push(`the ${same.toLowerCase()} is unchanged`);
+  const { passed, failed } = readResults(after);
+  if (failed > 0) bad.push(`${failed} of ${(passed ?? 0) + failed} tests fail now`);
+  else if (passed > 0) seen.push(`all ${passed} tests pass`);
+  if (seen.length + bad.length < 2) return null;
+  return { seen, bad, unsure: unsure && !(passed > 0), watch: unsure };
+}
+
 export function regressionFromText(text) {
   const parts = split(text);
   const outcome = (verdict, regression_found, failing_tests, summary) => ({
     regression_found, verdict, failing_tests: failing_tests.slice(0, 20), commit: "not given", summary: `${summary} I read the results as given and ran nothing.`,
     answer: `${{ pass: "No", fail: "Yes", inconclusive: "Can't tell" }[verdict]}. ${summary} I read the results as given and ran nothing.`,
   });
+  const figuresHere = parts ?? wasAndNow(text);
+  const compared = figuresHere && !/\b(?:threshold|budget|tolerance|limit|margin)\b/i.test(text) ? compareHalves(figuresHere) : null;
+  const plain = (list) => { const said = list.length > 2 ? `${list.slice(0, -1).join("; ")}; and ${list.at(-1)}` : list.join(", and "); return said[0].toUpperCase() + said.slice(1); };
+  if (compared && !compared.unsure && !/\bfail\w*/i.test(figuresHere[0])) {
+    const { seen, bad, watch } = compared;
+    if (bad.length > 0) return outcome("fail", true, parts ? [...readResults(parts[1]).named].filter(([, ok]) => !ok).map(([name]) => name) : [], `This is a regression. ${plain(bad)}.${seen.length > 0 ? ` ${plain(seen)}.` : ""}`);
+    return outcome("pass", false, [], `This is a pass with no regression. ${plain(seen)}.${watch ? " No limit was given, so that slower or larger figure is worth watching." : ""}`);
+  }
   if (parts) {
     const [before, after] = parts.map(readResults);
     const broke = [...after.named].filter(([name, ok]) => !ok && before.named.get(name) === true).map(([name]) => name);

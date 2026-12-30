@@ -40,7 +40,20 @@ async function open(github, target) {
   }
   const commit = await commitOf(github, base, where, target.value);
   const before = target.before ? (await commitOf(github, base, where, target.before)).sha : commit.parents?.[0]?.sha ?? null;
-  return at(commit.sha, before, target.before ? `${where} ${target.before.slice(0, 40)}...${target.value.slice(0, 40)}` : `${where}@${commit.sha.slice(0, 7)}`);
+  const message = String(commit.commit?.message ?? "").split("\n")[0].replace(/\s+/g, " ").trim().slice(0, 120);
+  const day = String(commit.commit?.committer?.date ?? "").slice(0, 10);
+  const about = target.before || !message ? "" : ` The commit is "${message}"${/^\d{4}-/.test(day) ? `, from ${day}` : ""}.`;
+  const opened = at(commit.sha, before, target.before ? `${where} ${target.before.slice(0, 40)}...${target.value.slice(0, 40)}` : `${where}@${commit.sha.slice(0, 7)}`);
+  return { ...opened, about };
+}
+
+// A squashed or rebased commit is often tested only on the pull request it came from.
+async function viaPull(github, { base, sha, label }) {
+  const pulls = await github.pullsOf(base, sha).catch(() => null);
+  const pull = Array.isArray(pulls) ? pulls.find((one) => one?.merged_at) ?? pulls[0] : null;
+  if (!pull?.head?.sha || pull.head.sha === sha) return null;
+  const checks = await github.checks(base, pull.head.sha);
+  return checks.length > 0 ? { checks, label: `${label}, tested in pull request ${pull.number},` } : null;
 }
 
 const names = (list) => {
@@ -59,10 +72,16 @@ const VERDICTS = {
 };
 
 export async function verifyPatch(github, target) {
-  const { sha, final, pipeline, label, read } = await open(github, target);
-  const checks = await read();
+  const opened = await open(github, target);
+  const { sha, final, pipeline, about = "" } = opened;
+  let { label } = opened;
+  let checks = await opened.read();
+  if (checks.length === 0 && target.kind === "commit") ({ checks, label } = (await viaPull(github, opened)) ?? { checks, label });
   const conclusion = final ?? overall(checks);
-  if (!conclusion) throw notFound(`${label} has no test or build results on GitHub, so I can't tell.`);
+  if (!conclusion) {
+    if (!about) throw notFound(`${label} has no test or build results on GitHub, so I can't tell.`);
+    return { passed: null, conclusion: "neutral", commit: sha, pipeline, failing_checks: [], answer: `Not verified. ${label} exists, but GitHub records no check run or commit status for it, so nothing shows that CI passed.${about}` };
+  }
   const bad = checks.filter((check) => BROKEN.includes(check.result)).map((check) => check.name);
   return {
     passed: conclusion === "success",
@@ -70,7 +89,7 @@ export async function verifyPatch(github, target) {
     commit: sha,
     pipeline,
     failing_checks: bad.slice(0, 20),
-    answer: VERDICTS[conclusion](label, checks, bad),
+    answer: `${VERDICTS[conclusion](label, checks, bad)}${about}`,
   };
 }
 
