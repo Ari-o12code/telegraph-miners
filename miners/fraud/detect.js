@@ -4,7 +4,7 @@ import { pagesOn } from "../../lib/results.js";
 import { combined, listed, round, signsIn, upper } from "../../lib/signs.js";
 import { CALMS, PRESSURE, SCHEMES } from "./schemes.js";
 
-const CASE = /\b(?:fraud\w*|ponzi|pyramid scheme|embezzl\w+|convicted|scam\w*|swindl\w+|launder\w+|insider trading|indicted|pleaded guilty|sentenced|con (?:man|artist))\b/i;
+const CASE = /\b(?:fraud\w*|ponzi|pyramid scheme|embezzl\w+|convicted|scam\w*|swindl\w+|launder\w+|insider trading|indicted|pleaded guilty|sentenced|defraud\w*|misappropriat\w+|briber\w+|falsif\w+|accounting (?:scandal|irregularit\w+)|con (?:man|artist))\b/i;
 const ABOUT = /\b(?:what (?:is|are|does)|define|explain|meaning of|how (?:do|does|can|is|are|to)|signs? of|red flags?|difference between|examples? of|prevent|protect|avoid)\b/i;
 const out = (verdict, score, type, signals, answer, sources) => ({ verdict, fraud_type: type, risk_score: round(score), confidence: round(Math.max(0.5, Math.min(0.97, Math.abs(score - 0.5) + 0.5))), signals, answer, ...(sources ? { sources } : {}) });
 

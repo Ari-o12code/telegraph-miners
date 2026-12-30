@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findWeaknesses } from "../miners/audit/patterns.js";
+import { findWeaknesses, looksLikeSource } from "../miners/audit/patterns.js";
 import { accountIn, judgeAccount } from "../miners/bots/account.js";
 import { checkCopy } from "../miners/copies/compare.js";
 import { detectFraud } from "../miners/fraud/detect.js";
@@ -44,6 +44,8 @@ test("moderation: flags harm and leaves reports of it alone", async () => {
 test("audit: patterns see calls whose result is ignored and money sent first", () => {
   const code = "pragma solidity ^0.4.19; contract A { mapping(address=>uint) rewards; function take(uint n) public { if(msg.sender.call.value(n)()) { rewards[msg.sender] -= n; } } function pay(address to) public { to.send(1); } }";
   const titles = findWeaknesses(code).map(({ title }) => title).join("; ");
+  assert.equal(looksLikeSource(code), true);
+  assert.equal(looksLikeSource("Audit the contract at 0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984 on Ethereum"), false);
   assert.match(titles, /reentrancy/);
   assert.match(titles, /low-level call is ignored/);
 });

@@ -50,4 +50,4 @@ export const ownerPowers = (code) => [
   [/function\s+set\w*(?:fee|tax)\w*/i, "change fees"], [/function\s+(?:upgradeTo|_authorizeUpgrade)/, "replace the code"],
 ].filter(([pattern]) => pattern.test(code)).map(([, power]) => power);
 
-export const looksLikeSource = (text) => /\bcontract\s+\w+|\bfunction\s+\w+\s*\(|\bpragma\s+solidity|@external|\bmapping\s*\(|\bdef\s+\w+\(/.test(text);
+export const looksLikeSource = (text) => /\b(?:contract|library|interface)\s+\w+\s*(?:is\s[^{]*)?\{|\bfunction\s+\w+\s*\(|\bpragma\s+solidity|@external|\bmapping\s*\(|\bdef\s+\w+\(/.test(text);
