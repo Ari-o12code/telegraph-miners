@@ -4,6 +4,7 @@ import { hasGoodChecksum } from "../miners/chain/address.js";
 import { CHAINS, parseChain } from "../miners/chain/chains.js";
 import service from "../miners/chain/index.js";
 import { keccak256, nameHash } from "../miners/chain/keccak.js";
+import { otherBalance, otherChain } from "../miners/chain/others.js";
 import { gasPrice, lookUpTransaction, readSymbol, walletBalance } from "../miners/chain/reads.js";
 import { inUnits, patience, read } from "../miners/chain/rpc.js";
 import { call, get, json } from "./helpers.js";
@@ -164,4 +165,29 @@ test("answers over HTTP without passing on a node's words", async () => {
   const { status, body } = await call(service, get(`/v1/balance?address=${WALLET}&chain=ethereum`));
   assert.equal(status, 503);
   assert.doesNotMatch(JSON.stringify(body), /secret detail/);
+});
+
+test("reads Tron balances and Solana tokens", async () => {
+  const holder = "TNaRAoLUyYEV2uF7GUrzSjRQTU8v5ZJ5VR";
+  let asked;
+  mock.method(globalThis, "fetch", async (input, { body }) => {
+    const { hostname, pathname } = new URL(input);
+    if (pathname === "/wallet/triggerconstantcontract") { asked = JSON.parse(body); return json({ result: { result: true }, constant_result: [(2_500_000).toString(16).padStart(64, "0")] }); }
+    if (hostname === "api.trongrid.io") return json(JSON.parse(body).address === holder ? { address: holder, balance: 12_345_678 } : {});
+    const amount = (text) => ({ account: { data: { parsed: { info: { tokenAmount: { amount: text, decimals: 6 } } } } } });
+    return json({ jsonrpc: "2.0", id: 1, result: { context: { slot: 7 }, value: [amount("1500000"), amount("250000")] } });
+  });
+  const tron = (token, address = holder) => otherBalance("tron", { address, token });
+  assert.equal((await tron()).answer.split(". ")[0], "12.345678 TRX");
+  assert.equal((await tron("USDT")).balance, 2.5);
+  assert.match(asked.parameter, /^0{24}[0-9a-f]{40}$/);
+  assert.equal((await tron("USDT", "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")).balance, 2.5);
+  // Tether's own contract, as the chain writes it in hex.
+  assert.equal(asked.parameter.slice(24), "a614f803b6fd780986a42c78ec9c7f77e6ded13c");
+  assert.equal((await tron(undefined, "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8")).balance, 0);
+  await assert.rejects(tron("USDC"), { status: 422 });
+  await assert.rejects(tron(undefined, WALLET), { status: 400 });
+  const sol = await otherBalance("solana", { address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", token: "USDC" });
+  assert.deepEqual([sol.balance_exact, sol.token_symbol], ["1.75", "USDC"]);
+  assert.equal(otherChain("TRC-20"), "tron");
 });
