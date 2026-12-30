@@ -52,7 +52,7 @@ export async function findMarket({ address, words, network }) {
     if (found) {
       const pool = await deepest(found.chain, address, quotesOn(found.chain));
       if (pool) return read(found.chain, pool.address, (await whatIs(found.chain, pool.address)).tokens);
-    } else if (looks.some((one) => one?.kind === "wallet") && looks.every((one) => !one || one.kind === "wallet")) return { wallet: true, address };
+    } else if (looks.every((one) => one?.kind === "wallet")) return { wallet: true, address };
   } else if (!address) {
     const parts = words.toUpperCase().split(/[/\s]+/).filter(Boolean).slice(0, 2);
     for (const chain of chains) {

@@ -1,5 +1,5 @@
 import { unavailable } from "../../lib/errors.js";
-import { fetchJson, whenFree } from "../../lib/upstream.js";
+import { fetchJson } from "../../lib/upstream.js";
 import { CHAINS } from "../chain/chains.js";
 import { readSymbol } from "../chain/reads.js";
 
@@ -7,12 +7,12 @@ import { readSymbol } from "../chain/reads.js";
 const PANCAKE = "0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865";
 const UNISWAP = "0x1f98431c8ad98523631ae4a59f267346ea31f984";
 export const MARKETS = {
-  ethereum: { node: "ethereum-rpc.publicnode.com", seconds: 12, reach: 7000, wide: [UNISWAP, PANCAKE], narrow: ["0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f"], coin: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2" },
-  base: { node: "base-rpc.publicnode.com", seconds: 2, reach: 9000, wide: ["0x33128a8fc17869897dce68ed026d694621f6fdfd", PANCAKE], narrow: ["0x8909dc15e40173ff4699343b6eb8132c65e18ec6"], coin: "0x4200000000000000000000000000000000000006" },
-  bsc: { node: "bsc-rpc.publicnode.com", seconds: 0.45, reach: 9000, wide: [PANCAKE, "0xdb1d10011ad0ff90774d0c6bb92e5c5c8b4461f7"], narrow: ["0xca143ce32fe78f1f7019d7d551a6402fc5350c73"], coin: "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c" },
-  polygon: { node: "polygon-bor-rpc.publicnode.com", seconds: 2, reach: 9000, wide: [UNISWAP], narrow: ["0x9e5a52f57b3038f1b8eee45f28b3c1967e22799c"], coin: null },
-  arbitrum: { node: "arb1.arbitrum.io", path: "/rpc", seconds: 0.25, reach: 9000, wide: [UNISWAP, PANCAKE], narrow: ["0xf1d7cc64fb4452f05c498126312ebe29f30fbcf9"], coin: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1" },
-  optimism: { node: "optimism-rpc.publicnode.com", seconds: 2, reach: 9000, wide: [UNISWAP], narrow: ["0x0c3c1c532f1e39edf36be9fe0be1410313e074bf"], coin: "0x4200000000000000000000000000000000000006" },
+  ethereum: { nodes: [{ host: "ethereum-rpc.publicnode.com" }, { host: "eth-mainnet.public.blastapi.io", logs: false }, { host: "rpc.mevblocker.io", batch: 5 }, { host: "gateway.tenderly.co", path: "/public/mainnet", batch: 5, logs: 1000 }], seconds: 12, reach: 7000, wide: [UNISWAP, PANCAKE], narrow: ["0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f"], coin: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2" },
+  base: { nodes: [{ host: "base-rpc.publicnode.com" }, { host: "base.gateway.tenderly.co" }, { host: "base-mainnet.public.blastapi.io", logs: false }, { host: "mainnet.base.org", logs: false }], seconds: 2, reach: 9000, wide: ["0x33128a8fc17869897dce68ed026d694621f6fdfd", PANCAKE], narrow: ["0x8909dc15e40173ff4699343b6eb8132c65e18ec6"], coin: "0x4200000000000000000000000000000000000006" },
+  bsc: { nodes: [{ host: "bsc-rpc.publicnode.com" }, { host: "bsc-mainnet.public.blastapi.io", logs: false }], seconds: 0.45, reach: 9000, wide: [PANCAKE, "0xdb1d10011ad0ff90774d0c6bb92e5c5c8b4461f7"], narrow: ["0xca143ce32fe78f1f7019d7d551a6402fc5350c73"], coin: "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c" },
+  polygon: { nodes: [{ host: "polygon-bor-rpc.publicnode.com" }, { host: "polygon.gateway.tenderly.co" }], seconds: 2, reach: 9000, wide: [UNISWAP], narrow: ["0x9e5a52f57b3038f1b8eee45f28b3c1967e22799c"], coin: null },
+  arbitrum: { nodes: [{ host: "arb1.arbitrum.io", path: "/rpc" }, { host: "arbitrum-one.public.blastapi.io", batch: 10, logs: false }], seconds: 0.25, reach: 9000, wide: [UNISWAP, PANCAKE], narrow: ["0xf1d7cc64fb4452f05c498126312ebe29f30fbcf9"], coin: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1" },
+  optimism: { nodes: [{ host: "optimism-rpc.publicnode.com" }, { host: "optimism.gateway.tenderly.co" }, { host: "mainnet.optimism.io", batch: 10 }], seconds: 2, reach: 9000, wide: [UNISWAP], narrow: ["0x0c3c1c532f1e39edf36be9fe0be1410313e074bf"], coin: "0x4200000000000000000000000000000000000006" },
 };
 const SWAP3 = ["0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67", "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"];
 const SWAP2 = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822";
@@ -24,15 +24,34 @@ const word = (data, i) => BigInt(`0x${data.slice(2 + i * 64, 66 + i * 64) || "0"
 const signed = (value) => (value >> 255n ? value - (1n << 256n) : value);
 const place = (result) => (result?.length >= 66 && BigInt(result.slice(0, 66)) !== 0n ? `0x${result.slice(26, 66)}` : null);
 
-// Calls go in one request. A call that the contract refuses comes back as null.
-async function ask(chain, calls, { maxBytes = 2_000_000, pauses = [1200, 3000, 6000] } = {}) {
-  const { node, path = "" } = MARKETS[chain];
+const REFUSED = /revert|execution|invalid opcode|out of gas|stack|no data/i;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+async function askNode({ host, path = "" }, name, calls, maxBytes) {
   const body = JSON.stringify(calls.map(([method, params], id) => ({ jsonrpc: "2.0", id, method, params })));
-  return whenFree(async () => {
-    const { data } = await fetchJson(`https://${node}${path}`, { hosts: [node], name: CHAINS[chain].name, method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 12_000, maxBytes });
-    if (!Array.isArray(data)) throw unavailable(`${CHAINS[chain].name} sent an unreadable answer. Try again shortly.`);
-    return calls.map((_, id) => data.find((one) => one?.id === id)?.result ?? null);
-  }, pauses);
+  const { data } = await fetchJson(`https://${host}${path}`, { hosts: [host], name, method: "POST", headers: { "content-type": "application/json" }, body, timeoutMs: 12_000, maxBytes });
+  return calls.map(([method], id) => {
+    const one = Array.isArray(data) ? data.find((row) => row?.id === id) : null;
+    if (one && "result" in one && !(one.result === null && method !== "eth_getTransactionByHash")) return one.result;
+    // A call that the contract refuses is an answer. Anything else is the node's own trouble.
+    if (one?.error && method === "eth_call" && REFUSED.test(one.error.message ?? "")) return null;
+    throw unavailable(`${name} didn't answer every call. Try again shortly.`);
+  });
+}
+// Asks each public node in turn until one answers every call.
+async function ask(chain, calls, { maxBytes = 2_000_000, blocks = 0 } = {}) {
+  let trouble;
+  for (const pause of [0, 1500, 4000]) {
+    if (pause) await wait(pause);
+    for (const node of MARKETS[chain].nodes) {
+      if (blocks && (node.logs === false || blocks > (node.logs ?? Infinity))) continue;
+      try {
+        const found = [];
+        for (let i = 0; i < calls.length; i += node.batch ?? 100) found.push(...await askNode(node, CHAINS[chain].name, calls.slice(i, i + (node.batch ?? 100)), maxBytes));
+        return found;
+      } catch (error) { trouble = error; }
+    }
+  }
+  throw trouble;
 }
 const call = (to, data) => ["eth_call", [{ to, data }, "latest"]];
 
@@ -83,7 +102,7 @@ async function logs(chain, address, topics, enough) {
   for (const minutes of [20, 200, 1440]) {
     const blocks = Math.min(reach, Math.round((minutes * 60) / seconds));
     if (blocks === span) break;
-    const [found] = await ask(chain, [["eth_getLogs", [{ address, topics, fromBlock: hex(top - blocks), toBlock: hex(top) }]]], { maxBytes: 8_000_000 }).catch((error) => { if (span) return [null]; throw error; });
+    const [found] = await ask(chain, [["eth_getLogs", [{ address, topics, fromBlock: hex(top - blocks), toBlock: hex(top) }]]], { maxBytes: 8_000_000, blocks }).catch((error) => { if (span) return [null]; throw error; });
     if (!found) break;
     [rows, span] = [found, blocks];
     if (rows.length >= enough) break;
