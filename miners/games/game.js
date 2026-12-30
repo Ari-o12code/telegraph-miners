@@ -7,7 +7,7 @@ const AWAY_FIRST = /^(?:nba|nfl|nhl|mlb|cfb|cbb|cwbb|wnba|ncaab|ncaaf|mls_us)$/;
 const LEAGUES = { nba: "NBA", nfl: "NFL", nhl: "NHL", mlb: "MLB", wnba: "WNBA", cfb: "college football", cbb: "college basketball", cwbb: "women's college basketball", epl: "Premier League", lal: "La Liga", bun: "Bundesliga", sea: "Serie A", fl1: "Ligue 1", ucl: "Champions League", uel: "Europa League", mls: "MLS", efa: "FA Cup", acn: "Africa Cup of Nations", fifwc: "World Cup" };
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 export const longDay = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
-const EXTRA = /more markets|exact margin|exact score|total corners|halftime|player props|first half|spread|anytime|announcers|parlay|series|dailies|to advance|o\/u|\bprops\b/i;
+export const EXTRA = /more markets|exact margin|exact score|total corners|halftime|player props|first half|spread|anytime|announcers|parlay|series|dailies|to advance|o\/u|\bprops\b/i;
 const FINAL = /\bsuper bowl\b|\b(?:final|finals|grand final|cup final|playoff final)\b/i;
 
 const NAME = "((?:the )?[\\p{Lu}\\d][\\p{L}\\d.'&-]*(?:[ -](?:(?:de|of|and|&|la|der|do|da|fc|cf)\\s+)?[\\p{Lu}\\d][\\p{L}\\d.'&-]*){0,4})";
@@ -33,13 +33,13 @@ export function teamsIn(...texts) {
   return null;
 }
 const CLUB = /\b(?:FC|CF|AFC|SC|AC|Club|CD|SSC|AS|RC|WFC|LFC|United States|National)\b/g;
-const short = (name) => { const bare = name.replace(CLUB, " ").replace(/\s+/g, " ").trim() || name; const two = bare.match(/\b(?:Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Golden Knights|Blue Jackets|Red Wings)$/i); return two ? two[0] : bare; };
+export const short = (name) => { const bare = name.replace(CLUB, " ").replace(/\s+/g, " ").trim() || name; const two = bare.match(/\b(?:Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Golden Knights|Blue Jackets|Red Wings)$/i); return two ? two[0] : bare; };
 const tail = (name) => short(name).split(" ").at(-1);
 // A team fits by its whole name, or by the nickname at the end of it.
 const ALIAS = { munich: "munchen", psg: "paris saint-germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", wolves: "wolverhampton", "inter milan": "internazionale", inter: "internazionale", usa: "united states", "tottenham": "tottenham hotspur", "spurs fc": "tottenham hotspur", "sporting lisbon": "sporting cp", "ny": "new york" };
 const aliased = (name) => plain(name).replace(/\b(?:man utd|man united|man city|inter milan|sporting lisbon|munich|psg|wolves|inter|usa)\b/g, (one) => plain(ALIAS[one]));
-const fits = (title, name) => has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|women)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
-const sides = (title) => title.replace(/^[^:]{2,40}:\s*/, "").replace(/^[^–]{3,40}\s–\s/, "").replace(/\?\s*$/, "").replace(/\s*-\s*[^-]*$/, (part) => (EXTRA.test(part) ? "" : part)).split(/\s+vs\.?\s+/i).map((one) => one.trim());
+export const fits = (title, name) => has(title, short(name)) || has(title, aliased(short(name))) || (short(name).includes(" ") && !/^(?:city|united|town|county|state|rovers|madrid|women)$/i.test(tail(name)) && tail(name).length > 3 && has(title, tail(name)));
+export const sides = (title) => title.replace(/^[^:]{2,40}:\s*/, "").replace(/^[^–]{3,40}\s–\s/, "").replace(/\?\s*$/, "").replace(/\s*-\s*[^-]*$/, (part) => (EXTRA.test(part) ? "" : part)).split(/\s+vs\.?\s+/i).map((one) => one.trim());
 
 function told(game, { teams, question, note = "" }) {
   const [first, second] = game.names;
@@ -84,9 +84,9 @@ function verdict({ question, teams, winner, a, b, game = {} }) {
   return right === null ? "" : right ? "Yes. " : "No. ";
 }
 
-const pickDay = (games, day) => games.filter(({ date }) => date && Math.abs(Date.parse(date) - Date.parse(day)) <= 86_400_000).sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(day)) - Math.abs(Date.parse(b.date) - Date.parse(day)));
+export const pickDay = (games, day) => games.filter(({ date }) => date && Math.abs(Date.parse(date) - Date.parse(day)) <= 86_400_000).sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(day)) - Math.abs(Date.parse(b.date) - Date.parse(day)));
 
-function fromMarket(market) {
+export function fromMarket(market) {
   const names = sides(market.title);
   const score = market.score?.match(/^\s*(\d{1,3})\s*-\s*(\d{1,3})\s*$/)?.slice(1).map(Number);
   if (names.length !== 2) return null;

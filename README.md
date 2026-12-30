@@ -68,6 +68,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `fares` | `/v1/fare?fare=` | What an airline fare allows: changes, fees and refunds | airlines' published fare conditions |
 | `games` | `/v1/game?game=` | The score and winner of a finished game, and who was at home | Polymarket public results, Wikipedia |
 | `outcomes` | `/v1/outcome?event=` | How a public event turned out: winner, or yes or no, and when it was settled | Polymarket public results, Wikidata, Wikipedia |
+| `scores` | `/v1/score?game=` | The live score of a team or fixture, its last result and its next game | Polymarket public results, Wikipedia |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |

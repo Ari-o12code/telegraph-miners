@@ -34,6 +34,7 @@ const FIELDS = {
   VENDOR_VERIFY_GENERAL: "valid",
   ROUTE_ETA_GENERAL: "duration",
   GAME_RESULT_GENERAL: "winner",
+  SPORTS_SCORE_GENERAL: "status",
   EVENT_OUTCOME_RESOLUTION_GENERAL: "outcome",
   FARE_RULE_VERIFY_GENERAL: "refundable",
   LIQUIDITY_DEPTH_VERIFY_GENERAL: "liquidity_usd",

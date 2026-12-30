@@ -1,0 +1,74 @@
+version: "1"
+kind: miner
+slug: plain-sports-scores
+protocol: generic
+name: Plain Sports Scores
+description: >-
+  The score of a team or fixture right now: live with the period while it is being played, the last result when it isn't, and the date and time of the next game. Covers the main leagues in basketball, American football, baseball, hockey and soccer.
+base_url: https://miner-scores.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/score
+    external_path: /v1/score
+    method: GET
+    description: The live score, last result or next fixture of a team.
+    intents: [SPORTS_SCORE_GENERAL]
+    params:
+      query:
+        required:
+          - name: game
+            type: string
+            intents: ["*"]
+            description: A team or a fixture, such as Lakers, or Fulham vs Arsenal.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [SPORTS_SCORE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [game]
+  properties:
+    game:
+      type: string
+      description: A team or a fixture, such as Lakers, or Fulham vs Arsenal.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    home_team: { type: [string, "null"] }
+    away_team: { type: [string, "null"] }
+    home_score: { type: [number, "null"] }
+    away_score: { type: [number, "null"] }
+    status: { type: [string, "null"] }
+    date: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  SPORTS_SCORE_GENERAL:
+    endpoint: /v1/score
+    input:
+      game: { from: game }
+      question: { from: question }
+    output:
+      home_team: { path: home_team }
+      away_team: { path: away_team }
+      home_score: { path: home_score }
+      away_score: { path: away_score }
+      status: { path: status }
+      date: { path: date }

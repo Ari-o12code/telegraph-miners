@@ -92,6 +92,8 @@ const GAMES = [
   match("Lakers vs Celtics 2026-02-22", "", /Celtics beat Lakers 111-89/), match("Super Bowl LVIII", "Who won and what was the score?", /Chiefs beat .*25-22/), match("2022 World Cup final", "Was it decided on penalties?", /^Yes\./), match("Celtics", "Did the Boston Celtics win on December 25, 2026?", /^Yes\..*131-85/),
   match("Crystal Palace vs Arsenal", "Did Crystal Palace and Arsenal draw on 27 December 2026?", /^Yes\./), match("Manchester City vs Liverpool", "How many goals were scored when Manchester City played Liverpool in the FA Cup in April 2026?", /4 goals/), match("Oilers vs Panthers", "Who won Game 6 of the 2025 Stanley Cup Final between the Oilers and Panthers?", /Panthers beat Oilers 5-1/),
 ];
+const score = (game, question, pattern) => ["scores", "/v1/score", { game, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const SCORES = [score("Lakers", "What was the score of the latest Lakers game?", /Lakers .*\d+-\d+/), score("Arsenal", "When do Arsenal play next?", /set for|on now/), score("Chicago Bears", "Bears score December 25, 2026", /21-19/), score("Super Bowl LX", "Final score of Super Bowl LX?", /29-13/)];
 const outcome = (event, question, pattern) => ["outcomes", "/v1/outcome", { event, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const OUTCOMES = [
   outcome("2026 NBA Finals", "Who won the 2026 NBA Finals?", /Knicks won/), outcome("2024 US presidential election", "Did Kamala Harris win the 2024 US presidential election?", /^No\..*Trump/), outcome("2018 FIFA World Cup", "Verify that Croatia won the 2018 FIFA World Cup.", /^No\. France/), outcome("Fed December 2026", "Did the Fed cut interest rates in December 2026?", /^No\./),
@@ -290,7 +292,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...GAMES, ...OUTCOMES, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...FARE_RULES, ...GAMES, ...OUTCOMES, ...SCORES, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],

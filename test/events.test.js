@@ -40,3 +40,17 @@ test("outcomes: reads one deadline out of several", async () => {
   assert.match((await eventOutcome({ event: "bridge open", question: "Did the bridge open by June 30, 2026?" }, {}, new Date("2026-12-01"))).answer, /^No\./);
   assert.match((await eventOutcome({ event: "When will the bridge open", question: "" }, {}, new Date("2026-12-01"))).answer, /isn't decided yet/);
 });
+
+test("scores: tells a live game, a fixture and a last result apart", async () => {
+  const { scoreNow } = await import("../miners/scores/score.js");
+  const row = (extra, closed) => ({ closed, outcomes: '["Bulls","Heat"]', outcomePrices: closed ? '["0","1"]' : '["0.5","0.5"]', question: "Bulls vs. Heat", slug: "nba-chi-mia-2026-03-05", events: [{ title: "Bulls vs. Heat", slug: "nba-chi-mia-2026-03-05", eventDate: "2026-03-05", startTime: "2026-03-05T23:00:00Z", ...extra }] });
+  let now = row({ score: "50-61", live: true, period: "Q3" }, false);
+  globalThis.fetch = async (url) => new Response(JSON.stringify(String(url).includes("public-search") ? { events: [{ title: "Bulls vs. Heat", slug: "nba-chi-mia-2026-03-05", closed: now.closed, endDate: "2026-03-05T23:00:00Z", markets: [{ question: "Bulls vs. Heat", slug: "nba-chi-mia-2026-03-05", closed: now.closed, outcomes: ["Bulls", "Heat"], outcomePrices: ["0.5", "0.5"] }] }] } : String(url).includes(`closed=${now.closed}`) ? [now] : []), { headers: { "content-type": "application/json" } });
+  const live = await scoreNow({ game: "Bulls vs Heat", question: "" }, {}, new Date("2026-03-05T23:50:00Z"));
+  assert.equal(live.status, "in progress");
+  assert.match(live.answer, /Heat lead Bulls 61-50 in the 3rd quarter/);
+  now = row({}, false);
+  assert.match((await scoreNow({ game: "Bulls vs Heat", question: "When is it?" }, {}, new Date("2026-03-04T10:00:00Z"))).answer, /set for March 5, 2026 at 23:00 UTC/);
+  now = row({ score: "98-104", ended: true }, true);
+  assert.equal((await scoreNow({ game: "Bulls vs Heat", question: "Final score?" }, {}, new Date("2026-03-07T10:00:00Z"))).status, "final");
+});
