@@ -21,6 +21,21 @@ export function opening(asked, up) {
   return down === !up ? (down || fine ? "Yes, " : "") : "No, ";
 }
 
+// Questions about the connection itself: the server's address, or how long each step takes.
+const DEEP = /\b(?:ip|ips|ip address(?:es)?|remote address|resolves? to|handshake|tls|ssl|tcp|ttfb|first byte|dns (?:time|lookup|resolution)|connect(?:ion)? (?:time|latency)|time to connect)\b/i;
+const STEPS = { dns: "the DNS lookup took", tcp: "the TCP handshake", tls: "the TLS handshake", firstByte: "the wait for the first byte" };
+
+function connection(found, outside) {
+  const best = outside?.filter(({ ok, steps }) => ok && steps).sort((a, b) => (a.steps.tcp ?? 1e9) - (b.steps.tcp ?? 1e9))[0];
+  const address = found.find((one) => /^\d+\./.test(one)) ?? found[0] ?? best?.address ?? null;
+  const others = [...new Set(found)].filter((one) => one !== address);
+  const timed = Object.entries(STEPS).filter(([name]) => best?.steps[name] !== null && best?.steps[name] !== undefined).map(([name, words]) => `${words} ${best.steps[name]} ms`);
+  return {
+    fields: { remote_ip: address, ip_addresses: [...new Set(found)].slice(0, 8), dns_ms: best?.steps.dns ?? null, tcp_handshake_ms: best?.steps.tcp ?? null, tls_handshake_ms: best?.steps.tls ?? null, first_byte_ms: best?.steps.firstByte ?? null, timed_from: best?.country ?? null },
+    line: `${address ? ` Its name resolves to ${address}${others.length > 0 ? ` and ${others.length} other ${others.length === 1 ? "address" : "addresses"}` : ""}.` : ""}${timed.length > 0 ? ` Timed from ${best.country || "an outside probe"}, ${list(timed)}.` : ""}`,
+  };
+}
+
 const clock = (now) => `${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
@@ -57,10 +72,14 @@ export async function checkUptime({ target, question = "" }, now = Date.now()) {
   const barred = refusal(url);
   if (barred) throw badInput(barred);
   const page = named ?? pageFor(url.hostname);
-  const [seen, exists, report] = await Promise.all([probe(url), resolves(url.hostname), page ? readPage(page).catch(() => null) : null]);
+  const deep = DEEP.test(wordsOnly(question));
+  const addresses = [];
+  const [seen, exists, report, timed] = await Promise.all([probe(url), resolves(url.hostname, addresses), page ? readPage(page).catch(() => null) : null, deep ? lookFromOutside("http", url.href).catch(() => null) : null]);
   const quiet = seen.status === 0 || seen.status >= 500;
-  const outside = quiet && exists !== false ? await lookFromOutside("http", url.href) : null;
-  const elsewhere = outside?.filter(({ ok }) => ok) ?? [];
+  // Many sites turn a data centre away and still serve everyone else.
+  const turned = [401, 403, 429].includes(seen.status);
+  const outside = (quiet || turned) && exists !== false ? timed ?? await lookFromOutside("http", url.href) : null;
+  const elsewhere = (outside?.filter(({ ok, status }) => ok && (quiet || (status >= 200 && status < 400))) ?? []).sort((a, b) => a.status - b.status);
   const up = !quiet || elsewhere.length > 0;
   const status = up ? "up" : "down";
   // Codes from 520 up are Cloudflare's for a server that never answered, so they aren't the site's own.
@@ -71,10 +90,11 @@ export async function checkUptime({ target, question = "" }, now = Date.now()) {
   const guarded = [401, 403, 429].includes(http) ? ", so the server is running but turns this check away" : http === 404 ? ", so the server is running but has no such page" : "";
   const why = exists === false ? "Its name doesn't exist in DNS" : FAILED[seen.status] && failed ? FAILED[seen.status] : seen.status === 0 ? (seen.error === "timeout" ? "It gave no answer in time, twice" : "The connection failed, twice") : `It answers with an error, ${statusText(seen.status)}`;
   const facts = up ? `It answered ${statusText(http)} in ${ms} ms at ${clock(now)}${guarded}.` : `${why}, at ${clock(now)}.${outside ? ` ${outside.length} probes in other places got no good answer either.` : ""}`;
+  const link = deep ? connection(addresses, timed) : null;
   const history = PAST.test(question) && !/\bright now|currently\b/i.test(question) ? " This is one live check, not a record of past uptime." : "";
   return {
     up, status, target: where, http_status: http, response_ms: ms, uptime_pct: null, dns_resolves: exists, final_url: seen.moved ? seen.final.split("?")[0] : null,
-    status_page: report?.says ?? null, incidents: report?.incidents.map(({ title }) => title) ?? null, checked_at: new Date(now).toISOString(),
-    answer: `${opening(question || target, up)}${where} is ${up ? "up" : "down"}. ${facts}${pageLine(report)}${history}`,
+    status_page: report?.says ?? null, incidents: report?.incidents.map(({ title }) => title) ?? null, ...link?.fields, checked_at: new Date(now).toISOString(),
+    answer: `${opening(question || target, up)}${where} is ${up ? "up" : "down"}. ${facts}${link?.line ?? ""}${pageLine(report)}${history}`,
   };
 }

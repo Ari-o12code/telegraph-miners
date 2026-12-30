@@ -130,3 +130,11 @@ test("tells a missing server from a site's own error", async () => {
   assert.match(gone.answer, /Its TLS certificate isn't valid/);
   assert.equal((await up("https://busy.example.org")).http_status, 503);
 });
+
+test("gives the address and handshake times when asked, and trusts an outside view over a refusal", async () => {
+  const probes = { status: "finished", results: [{ probe: { city: "Paris" }, result: { status: "finished", statusCode: 200, resolvedAddress: "192.0.2.1", timings: { total: 90, dns: 5, tcp: 12, tls: 20, firstByte: 40 } } }] };
+  mockFetch({ "example.com": () => new Response("no", { status: 403 }), "cloudflare-dns.com": dns(true), "api.globalping.io": (url) => (url.pathname.endsWith("measurements") ? json({ id: "abcdef" }, 202) : json(probes)) });
+  const found = await up("https://example.com/x", "Snapshot of https://example.com/x: status code, server IP and handshake time.");
+  assert.deepEqual([found.http_status, found.remote_ip, found.tcp_handshake_ms, found.tls_handshake_ms], [200, "192.0.2.1", 12, 20]);
+  assert.match(found.answer, /resolves to 192\.0\.2\.1\. Timed from Paris, .*TCP handshake 12 ms/);
+});
