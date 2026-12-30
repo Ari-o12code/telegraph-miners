@@ -99,6 +99,7 @@ async function judge(first, keep, now) {
   const notes = [
     ...(lists.some(({ nearby, listed }) => nearby && !listed) ? ["OpenPhish lists another page on the same host"] : []),
     ...(fresh && !reasons.some((reason) => reason.startsWith("its domain is only")) ? [`its domain was registered only ${old(age)} ago`] : []),
+    ...(!leads && SHORTENERS.has(first.hostname) && first.pathname.length > 1 ? ["it is a short link and I couldn't see where it leads, so check the full address before you open it"] : []),
     ...read.notes,
   ];
   const unsafe = reasons.length > 0;
