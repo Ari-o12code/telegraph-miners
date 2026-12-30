@@ -55,13 +55,27 @@ const MORE = [
   { id: "SL.TLF.TOTL.IN", pattern: /^(?:total |size of )?(?:the )?(?:labou?r force|workforce)(?: size| total)?$/, title: "The labour force", measure: COUNT },
   { id: "SI.POV.GINI", pattern: /\bgini\b|\bincome inequality\b/, title: "The Gini index", measure: "points" },
   { id: "SP.POP.GROW", pattern: /\bpopulation growth\b|\bgrowth (?:of|in) (?:the )?population\b/, title: "Population growth", measure: PERCENT, unit: "a year" },
+  { id: "SP.DYN.LE00.IN", pattern: /\blife expectancy\b/, title: "Life expectancy at birth", measure: "years" },
+  { id: "SP.DYN.TFRT.IN", pattern: /\bfertility\b|\b(?:births|children) per (?:woman|mother)\b/, title: "The fertility rate", measure: "births per woman" },
+  { id: "SP.DYN.IMRT.IN", pattern: /\binfant (?:mortality|deaths?)\b/, title: "Infant mortality", measure: "deaths per 1,000 live births" },
+  { id: "SP.DYN.CBRT.IN", pattern: /\bbirth rate\b/, title: "The birth rate", measure: "births per 1,000 people" },
+  { id: "SP.DYN.CDRT.IN", pattern: /\bdeath rate\b/, title: "The death rate", measure: "deaths per 1,000 people" },
+  { id: "SI.POV.NAHC", pattern: /\bnational poverty\b/, title: "People below the national poverty line", measure: PERCENT, unit: "of the population" },
+  { id: "SI.POV.DDAY", pattern: /\bpoverty\b/, title: "People in extreme poverty, by the World Bank's line,", measure: PERCENT, unit: "of the population" },
+  { id: "SE.ADT.LITR.ZS", pattern: /\bliteracy\b/, title: "Adult literacy", measure: PERCENT, unit: "of people aged 15 and over" },
+  { id: "IT.NET.USER.ZS", pattern: /\binternet (?:users?|use|usage|penetration|access)\b/, title: "Internet use", measure: PERCENT, unit: "of the population" },
+  { id: "EG.ELC.ACCS.ZS", pattern: /\b(?:access to electricity|electricity access|electrification)\b/, title: "Access to electricity", measure: PERCENT, unit: "of the population" },
+  { id: "SH.XPD.CHEX.GD.ZS", pattern: /\bhealth(?:care)? (?:spending|expenditure)\b/, title: "Health spending", measure: PERCENT, unit: "of GDP" },
+  { id: "SE.XPD.TOTL.GD.ZS", pattern: /\beducation (?:spending|expenditure)\b/, title: "Government spending on education", measure: PERCENT, unit: "of GDP" },
+  { id: "MS.MIL.XPND.GD.ZS", pattern: /\b(?:military|defen[cs]e) (?:spending|expenditure|budget)\b/, title: "Military spending", measure: PERCENT, unit: "of GDP" },
+  { id: "SP.URB.TOTL.IN.ZS", pattern: /\burban(?:i[sz]ation)?\b/, title: "The urban population", measure: PERCENT, unit: "of the population" },
   { id: "SP.POP.TOTL", pattern: /\bpopulation\b/, title: "The population", measure: COUNT },
   { id: "NY.GDP.MKTP.PP.CD", pattern: new RegExp(`\\b${GDP}\\b(?!.*growth).*\\b(?:ppp|purchasing power)|\\b(?:ppp|purchasing power)\\b.*\\b${GDP}\\b(?!.*growth)`), title: "GDP at purchasing power parity", measure: "international dollars" },
   { id: "NY.GDP.MKTP.KD", pattern: new RegExp(`\\b(?:real|constant[- ]price|inflation[- ]adjusted) ${GDP}\\b(?!.*growth)|\\b${GDP}\\b(?!.*growth).*\\bconstant\\b`), title: "Real GDP (constant 2015 US dollars)", measure: DOLLARS },
   { id: "NY.GNP.MKTP.CD", pattern: /\b(?:gni|gnp|gross national (?:income|product))\b/, title: "Gross national income (current US dollars)", measure: DOLLARS },
   { id: "NY.GDP.MKTP.CD", pattern: new RegExp(`\\b${GDP}\\b(?!.*(?:growth|grew|grow|change))`), title: "GDP (current US dollars)", measure: DOLLARS },
 ];
-const NARROWER = /\b(?:core|food|producer|ppi|quarter\w*|per capita (?:un|infl)\w*|rural|urban|black|hispanic|graduates?)\b/;
+const NARROWER = /\b(?:core|food|producer|ppi|quarter\w*|per capita (?:un|infl)\w*|rural|urban(?= (?:un|jobless|infl|poverty))|black|hispanic|graduates?)\b/;
 
 const REGIONS = {
   world: ["WLD", "the world"], global: ["WLD", "the world"], "european union": ["EUU", "the European Union"], eu: ["EUU", "the European Union"], "euro area": ["EMU", "the euro area"], eurozone: ["EMU", "the euro area"],
@@ -79,7 +93,7 @@ export function parseIndicator(text) {
   const more = NARROWER.test(words) ? null : MORE.find(({ pattern }) => pattern.test(words) || pattern.test(text.toLowerCase()));
   if (more) return more;
   const found = INDICATORS.filter(({ pattern }) => pattern.test(words));
-  if (found.length === 0 || NARROWER.test(words)) throw notCovered("I have yearly unemployment, inflation, GDP (nominal, real, per person, at purchasing power parity and its growth), population, trade, debt, investment, reserves and the shares of industry from the World Bank.");
+  if (found.length === 0 || NARROWER.test(words)) throw notCovered("I have yearly unemployment, inflation, GDP (nominal, real, per person, at purchasing power parity and its growth), population, trade, debt, investment, reserves, the shares of industry, life expectancy, poverty, literacy, internet use, and health, education and military spending from the World Bank.");
   if (found.length > 1 && !found.every(({ id }) => id.startsWith("SL.UEM."))) throw notCovered("Ask for one indicator at a time.");
   return found[0];
 }
@@ -176,10 +190,27 @@ async function loadSeries(indicator, place) {
     throw unavailable("The World Bank's answer has changed, so I can't read it safely.");
   }
   const values = {};
+  const iso3 = rows.find((row) => /^[A-Z]{3}$/.test(row?.countryiso3code))?.countryiso3code ?? null;
   for (const row of rows) {
     if (row?.indicator?.id === indicator.id && Number.isFinite(row.value) && /^\d{4}$/.test(row.date)) values[row.date] = row.value;
   }
-  return { values, updated: data[0]?.lastupdated ?? null };
+  return { values, iso3, updated: data[0]?.lastupdated ?? null };
+}
+
+// General government debt, for the many countries whose central government figure stopped years ago.
+async function newerDebt(place, iso3, wanted, now) {
+  const last = new Date(now).getUTCFullYear() - 1;
+  const { status, text } = await fetchText(`https://${FRED}/graph/fredgraph.csv?id=GGGDTA${iso3}188N`, { name: "FRED", hosts: [FRED], cf: edgeCache(86_400) });
+  if (status === 404 || !/^observation_date,/i.test(text)) return null;
+  const rows = text.trim().split(/\r?\n/).slice(1).map((line) => line.split(",")).filter(([day, cell]) => Number(day.slice(0, 4)) <= last && /^\d+(?:\.\d+)?$/.test(cell ?? ""));
+  const at = wanted === null ? rows.length - 1 : rows.findIndex(([day]) => day.startsWith(String(wanted)));
+  if (at < 0) return null;
+  const [year, value] = [Number(rows[at][0].slice(0, 4)), Number(rows[at][1])];
+  const said = `${Number(value.toFixed(2))}%`;
+  return {
+    rate_pct: value, unit: "percent", indicator: `GGGDTA${iso3}188N`, country: place.name, country_code: place.code, year, source: "FRED, Federal Reserve Bank of St. Louis", source_updated: null,
+    answer: `${said}. General government gross debt in ${place.name} was ${said} of GDP in ${year}${wanted === null ? ", the latest year published" : ""}, from FRED (GGGDTA${iso3}188N).${at > 0 ? ` In ${rows[at - 1][0].slice(0, 4)} it was ${Number(Number(rows[at - 1][1]).toFixed(2))}%.` : ""}`,
+  };
 }
 
 export async function readIndicator({ indicator: rawIndicator, country, year: rawYear }, cached, now = Date.now()) {
@@ -189,8 +220,12 @@ export async function readIndicator({ indicator: rawIndicator, country, year: ra
   const month = parseMonth(rawYear) ?? parseMonth(rawIndicator);
   const monthly = indicator.id === "SL.UEM.TOTL.ZS" && (month || wanted === null) ? await cached(`month ${place.code} ${month}`, () => monthlyRate(place, month, now)).catch(() => null) : null;
   if (monthly) return monthly;
-  const { values, updated } = await cached(`${indicator.id} ${place.code}`, () => loadSeries(indicator, place));
+  const { values, iso3, updated } = await cached(`${indicator.id} ${place.code}`, () => loadSeries(indicator, place));
   const years = Object.keys(values).sort();
+  if (indicator.id === "GC.DOD.TOTL.GD.ZS" && iso3 && (wanted === null ? Number(years.at(-1) ?? 0) < new Date(now).getUTCFullYear() - 3 : values[wanted] === undefined)) {
+    const found = await cached(`debt ${iso3} ${wanted}`, () => newerDebt(place, iso3, wanted, now)).catch(() => null);
+    if (found) return found;
+  }
   if (years.length === 0) throw notFound(`The World Bank has no ${indicator.title.toLowerCase()} for ${place.name}.`);
   const year = wanted === null ? years.at(-1) : String(wanted);
   if (values[year] === undefined && indicator.id === "SL.UEM.TOTL.ZS" && year > years.at(-1)) {
