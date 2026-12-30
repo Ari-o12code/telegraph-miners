@@ -3,9 +3,9 @@ import { scoreNow } from "../scores/score.js";
 import { gameResult, teamsIn } from "./game.js";
 import { withVenue } from "./venue.js";
 
-// One team with no date means its latest game.
+// One team with no year means its latest game.
 const find = (params, env) => gameResult(params, env).catch(async (error) => {
-  if (error.status !== 404 || teamsIn(params.game, params.question ?? "")) throw error;
+  if (error.status !== 404 || /\b(?:19|20)\d\d\b/.test(`${params.game} ${params.question ?? ""}`) || teamsIn(params.game, params.question ?? "")) throw error;
   const { status, ...latest } = await scoreNow(params, env).catch(() => { throw error; });
   return status === "final" ? latest : Promise.reject(error);
 });

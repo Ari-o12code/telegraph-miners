@@ -50,6 +50,8 @@ const shaped = (row) => {
 
 function pick(rows, { day, month, year, text, closest }) {
   let list = rows;
+  // A night game can carry the next day's date, so a series also shows the game before.
+  const eve = day ? rows.filter((row) => /^MLB|series/i.test(row.split("|")[1]) && Date.parse(day) - Date.parse(row.slice(0, 10)) === 86_400_000).at(-1) : null;
   if (day) { const same = list.filter((row) => row.startsWith(day)); const close = list.filter((row) => near(row.slice(0, 10), day)); list = same.length ? same : close.length ? close : list.filter((row) => Math.abs(Date.parse(row.slice(0, 10)) - Date.parse(day)) <= 3 * 86_400_000); }
   else if (month) list = list.filter((row) => row.slice(0, 10) >= month[0] && row.slice(0, 10) <= month[1]);
   else if (year) list = list.filter((row) => row.startsWith(year));
@@ -60,7 +62,7 @@ function pick(rows, { day, month, year, text, closest }) {
   const score = (row) => { const event = plain(row.split("|")[1]).split(" ").filter((word) => word.length > 2); return event.length ? event.filter((word) => words.includes(word)).length / event.length : 0; };
   const best = Math.max(...list.map(score));
   if (best >= 0.6 && !day) list = list.filter((row) => score(row) === best);
-  return { row: list.at(-1), count: list.length, all: list };
+  return { row: list.at(-1), count: list.length, all: list, eve: eve === list.at(-1) ? null : eve };
 }
 
 // Two teams that met before: the open records first, then the season pages.
@@ -92,7 +94,7 @@ export async function pastGame({ teams, text, day, month, year, today, closest }
       if (seen.length && (day || seen.length > 2)) break;
     }
     const best = seen.sort((x, y) => y.score - x.score || y.row.localeCompare(x.row))[0];
-    if (best) return { ...shaped(best.row), count: best.count, others: best.all.slice(0, -1).slice(-2).map(shaped), sources: [one2source(best.row)] };
+    if (best) return { ...shaped(best.row), eve: best.eve ? shaped(best.eve) : null, count: best.count, others: best.all.slice(0, -1).slice(-2).map(shaped), sources: [one2source(best.row)] };
   }
   if (closest) return year === closest.slice(0, 4) && wanted.some((one) => /^(?:nhl|nba|nfl)$/.test(one)) ? fromSeasons({ teams, year, today, wanted, closest }) : null;
   if (!when) return null;
@@ -207,7 +209,7 @@ async function fromClubs({ teams, day, month, year }) {
   const start = Number(when.slice(0, 4)) - (Number(when.slice(5, 7)) < 7 ? 1 : 0);
   const label = `${start}–${start === 1999 ? "2000" : String(start + 1).slice(2)}`;
   for (const team of teams) {
-    const pages = await pagesOn(`${label} ${team} season`, 4).catch(() => []);
+    const pages = (await Promise.all([label, when.slice(0, 4)].map((one) => pagesOn(`${one} ${team} season`, 4).catch(() => [])))).flat();
     const page = pages.find(({ title }) => /season$/.test(title) && (title.startsWith(label) || title.startsWith(when.slice(0, 4))) && closeness(team, title.replace(/^[\d–]+\s|\sseason$/g, "").replace(/\./g, "")) >= 1.5);
     if (!page) continue;
     const list = readBoxes(await pageOf(page.title).catch(() => "")).filter(({ names, date }) => teams.every((one) => names.some((name) => closeness(one, name) >= 1.5)) && (day ? near(date, day) : month ? date >= month[0] && date <= month[1] : date.startsWith(year)));

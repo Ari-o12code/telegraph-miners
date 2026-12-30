@@ -27,7 +27,7 @@ const TAIL = /\s+(?:game|match|on|in|final|score|result|nba|nfl|nhl|mlb|january|
 const trim = (name) => { let text = name.replace(/['’]s?$/, "").trim(); for (let i = 0; i < 6; i += 1) { const next = text.replace(LEAD, "").replace(TAIL, "").replace(/[.,]+$/, "").trim(); if (!next || next === text) break; text = next; } return text; };
 // "X (home) vs Y (away)", "X at home to Y", "X hosted Y" and "Y away to X" all name the same two sides.
 const VERSUS = /\s+(?:(?:were |are |playing )?(?:at )?home (?:to|against|with|vs?\.?)|(?:played |play )?(?:at )?home,? (?:to|against)|hosts?|hosted|hosting|welcomed?|entertained?|visit(?:s|ed|ing)?|(?:were |are |playing )?away (?:to|at|against)|travell?ed to|went to|'s? home game (?:with|against|vs?\.?)|home game (?:with|against|vs?\.?))\s+(?:the )?(?=[\p{Lu}\d])/gu;
-const plainer = (text) => text.replace(/\s*[([](?:the )?(?:home|away|hosts?|visitors?|visiting|road|h|a)(?: (?:side|team))?[)\]]/gi, "").replace(VERSUS, " vs ");
+const plainer = (text) => text.replace(/\s*[([](?:the )?(?:home|away|hosts?|visitors?|visiting|road|h|a)(?: (?:side|team))?[)\]]/gi, "").replace(VERSUS, " vs ").replace(/^(?!.*\s(?:vs?\.?|versus|@|at)\s)(\p{Lu}[^:?\n]*?)\s[-–]\s(?=(?:the )?\p{Lu}[\p{L}])/iu, "$1 vs ");
 export function teamsIn(...sources) {
   const texts = sources.map((one) => plainer(one ?? ""));
   for (const text of texts) for (const pattern of PAIRS) {
@@ -169,7 +169,7 @@ export async function gameResult({ game = "", question = "" }, env, now = new Da
     const asked = { teams, text, day, month, year, today };
     const past = teams ? await pastGame(asked, env?.PAST).catch(() => null) : day ? await pastDay(asked, env?.PAST).catch(() => null) : null;
     if (!past) return null;
-    const many = !day && past.count > 1 ? ` That is the latest of ${past.count} meetings ${month ? "that month" : year ? `in ${year}` : "I have on record"}. Before it: ${past.others.reverse().map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]} on ${longDay(one.date)}`).join("; ")}.` : day && past.date !== day ? ` The records give that date, not ${longDay(day)}.` : day && past.others.length ? ` They also met earlier that day: ${past.others.map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]}`).join("; ")}.` : "";
+    const many = !day && past.count > 1 ? ` That is the latest of ${past.count} meetings ${month ? "that month" : year ? `in ${year}` : "I have on record"}. Before it: ${past.others.reverse().map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]} on ${longDay(one.date)}`).join("; ")}.` : day && past.date !== day ? ` The records give that date, not ${longDay(day)}.` : day && past.others.length ? ` They also met earlier that day: ${past.others.map((one) => `${one.names[0]} ${one.score[0]}, ${one.names[1]} ${one.score[1]}`).join("; ")}.` : past.eve ? ` The day before, the score was ${past.eve.names[0]} ${past.eve.score[0]}, ${past.eve.names[1]} ${past.eve.score[1]}.` : "";
     return { ...told(past, { teams: teams ?? past.names, question, note: `${past.note}${many}` }), sources: past.sources };
   };
   const old = (day && day < recent) || (year && Number(year) < Number(recent.slice(0, 4)));
