@@ -22,6 +22,11 @@ test("past: reads a dated game from the open records", async () => {
   assert.match(cup.answer, /1-1 draw on June 9, 1996.*Chad won the shoot-out/);
 });
 
+test("past: names the nearest meeting when none was on the day asked", async () => {
+  const found = await gameResult({ game: "Chad vs Gabon, 1994-08-20", question: "Who won?" }, env, now);
+  assert.match(found.answer, /no game between Chad and Gabon on August 20, 1994\. Their nearest meeting: Gabon beat Chad 2-0 on May 1, 1994/);
+});
+
 test("past: tells two games on one day apart", async () => {
   const found = await gameResult({ game: "Iowa Dogs at Ohio Cats, July 4, 1985", question: "Final runs for both teams?" }, env, now);
   assert.match(found.answer, /Ohio Cats beat Iowa Dogs 5-4/);

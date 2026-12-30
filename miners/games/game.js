@@ -1,6 +1,6 @@
 import { badInput, notFound } from "../../lib/errors.js";
 import { addDays, findDates, findMonth, latestYear } from "../../lib/dates.js";
-import { pastDay, pastGame } from "./past.js";
+import { nearGame, pastDay, pastGame } from "./past.js";
 import { factsBox, gamesBetween, has, pagesOn, plain, readMarket, searchEvents } from "../../lib/results.js";
 
 // In these leagues the second team named is the one at home.
@@ -246,6 +246,8 @@ export async function gameResult({ game = "", question = "" }, env, now = new Da
   const pages = final?.page ? [final.page] : await pagesOn(text.replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\b(?:who|won|what|was|is|the|final|score|result|of|did|beat|verify|confirm)\b/gi, " ").replace(/\s+/g, " ").trim(), 3).catch(() => []);
   const page = /\b(?:last|latest|most recent)\b/i.test(text) ? null : pages.find(({ title, text: said }) => /\d{4}|\bfinals?\b|super bowl|\bmatch\b|\bgame\b/i.test(title) && !/relations|rivalry|season$/i.test(title) && (!year || `${title} ${said}`.includes(year)) && (!teams || teams.every((one) => fits(`${title} ${said}`, one))));
   const line = page?.text.split(/(?<=[a-z\d)][.!?])\s+(?=[A-Z])/).filter((one) => !teams || (one.length < 320 && teams.every((name) => fits(one, name)))).filter((one) => /\b(?:won|beat|defeat\w*|victory|champions?|winners?|\d+\s?[–-]\s?\d+)\b/i.test(one)).slice(0, 2).join(" ");
-  if (line) return { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: day, sources: ["Wikipedia"], answer: `${line} That is from the page on ${page.title}.` };
+  const nearest = old && (day || month) && teams ? await nearGame({ teams, text, day: day ?? month[0].replace(/\d\d$/, "15") }, env?.PAST).catch(() => null) : null;
+  if (nearest) return { ...told(nearest, { teams, question: "" }), sources: nearest.sources, answer: `${/^\W*(?:did|was|is|has)\b/i.test(question) ? "No. " : ""}The records show no game between ${teams.join(" and ")} ${day ? `on ${longDay(day)}` : "that month"}. Their nearest meeting: ${told(nearest, { teams, question: "", note: nearest.note }).answer}` };
+  if (line && (!year || `${page.title} ${line}`.includes(year))) return { winner: null, home_team: null, away_team: null, home_score: null, away_score: null, date: day, sources: ["Wikipedia"], answer: `${line} That is from the page on ${page.title}.` };
   throw notFound(`I couldn't find a finished game for ${(teams ? teams.join(" and ") : game || question).slice(0, 80)}${day ? ` on ${longDay(day)}` : ""}. Check the teams and the date.`);
 }

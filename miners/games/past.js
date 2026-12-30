@@ -11,14 +11,14 @@ const core = (name) => { const words = plain(name).split(" "); const kept = word
 // The file name of a team, which its other spellings share.
 export const slug = (name, group) => (group === "club" ? core(name) : plain(name)).replaceAll(" ", "-") || "x";
 
-const ALIAS = { usa: "united states", us: "united states", usmnt: "united states", holland: "netherlands", czechia: "czech republic", "ivory coast": "ivory coast", "cote d ivoire": "ivory coast", korea: "south korea", "korea republic": "south korea", uae: "united arab emirates", "west germany": "germany", "soviet union": "russia", ussr: "russia", turkiye: "turkey", "cape verde": "cape verde", inter: "internazionale milano", "inter milan": "internazionale milano", internazionale: "internazionale milano", psg: "paris saint germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", spurs: "tottenham hotspur", wolves: "wolverhampton wanderers", "bayern munich": "bayern munchen", bayern: "bayern munchen", "atletico madrid": "atletico madrid", "sporting lisbon": "sporting cp", "sporting": "sporting cp", cologne: "koln", gladbach: "borussia monchengladbach", dortmund: "borussia dortmund", leverkusen: "bayer 04 leverkusen", barca: "barcelona", napoli: "napoli", "red star belgrade": "crvena zvezda", canes: "carolina hurricanes", habs: "montreal canadiens", sixers: "philadelphia 76ers", blazers: "portland trail blazers", dbacks: "arizona diamondbacks", "white sox": "chicago white sox", "red sox": "boston red sox" };
+const ALIAS = { usa: "united states", us: "united states", usmnt: "united states", holland: "netherlands", czechia: "czech republic", "ivory coast": "ivory coast", "cote d ivoire": "ivory coast", korea: "south korea", "korea republic": "south korea", uae: "united arab emirates", "west germany": "germany", "soviet union": "russia", ussr: "russia", turkiye: "turkey", "cape verde": "cape verde", inter: "internazionale milano", "inter milan": "internazionale milano", internazionale: "internazionale milano", psg: "paris saint germain", "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", spurs: "tottenham hotspur", wolves: "wolverhampton wanderers", "bayern munich": "bayern munchen", bayern: "bayern munchen", "atletico madrid": "atletico madrid", "sporting lisbon": "sporting cp", "sporting": "sporting cp", cologne: "koln", gladbach: "borussia monchengladbach", dortmund: "borussia dortmund", leverkusen: "bayer 04 leverkusen", barca: "barcelona", napoli: "napoli", "red star belgrade": "crvena zvezda", canes: "carolina hurricanes", habs: "montreal canadiens", sixers: "philadelphia 76ers", blazers: "portland trail blazers", dbacks: "arizona diamondbacks", "white sox": "chicago white sox", "red sox": "boston red sox", "los angeles galaxy": "la galaxy" };
 const inside = (all, some) => some.every((word) => all.includes(word));
 function closeness(asked, name) {
   const options = [asked, ALIAS[plain(asked)] ?? ALIAS[core(asked)]].filter(Boolean).map((one) => core(one).split(" "));
   const own = core(name).split(" ");
   return Math.max(...options.map((words) => (words.join(" ") === own.join(" ") ? 3 : inside(own, words) ? 2 : inside(words, own) ? 1.5 : 0)));
 }
-const LEAGUE = [["mlb", /\b(?:mlb|baseball|innings?|runs|world series)\b/i], ["nhl", /\b(?:nhl|hockey|stanley cup|puck)\b/i], ["nba", /\b(?:nba|basketball)\b/i], ["nfl", /\b(?:nfl|super bowl|touchdowns?|gridiron)\b/i], ["nation", /\b(?:friendly|international|world cup|nations|euro|copa america|qualif\w*|senior men|national team)\b/i], ["club", /\b(?:serie [ab]|premier league|bundesliga|la liga|ligue [12]|eredivisie|championship|champions league|fc|cf)\b/i]];
+const LEAGUE = [["mlb", /\b(?:mlb|baseball|innings?|runs|world series)\b/i], ["nhl", /\b(?:nhl|hockey|stanley cup|puck)\b/i], ["nba", /\b(?:nba|basketball)\b/i], ["nfl", /\b(?:nfl|super bowl|touchdowns?|gridiron)\b/i], ["nation", /\b(?:friendly|international|world cup|nations|euro|copa america|qualif\w*|senior men|national team)\b/i], ["club", /\b(?:serie [ab]|premier league|bundesliga|la liga|ligue [12]|eredivisie|championship|champions league|european cup|fa cup|league cup|first division|mls|fc|cf)\b/i]];
 const NAMES = { mlb: "MLB", nhl: "the NHL", nba: "the NBA", nfl: "the NFL" };
 
 const shelf = new TtlCache();
@@ -28,7 +28,7 @@ async function index(files) {
 }
 
 const near = (date, day) => Math.abs(Date.parse(date) - Date.parse(day)) <= 86_400_000;
-const said = (event) => (/^friendly$/i.test(event) ? "in a friendly" : NAMES[event.toLowerCase()] ? `in ${NAMES[event.toLowerCase()]}` : /^(?:MLB|Serie|La Liga|Primera|Ligue|FA |EFL|Major)/.test(event) ? `in ${event}` : /^(?:English|Italian|German|French|Spanish|Scottish|Dutch|Portuguese|Belgian|Turkish|Swiss|Austrian|Greek)/.test(event) ? `in the ${event}` : event ? `in the ${event}` : "");
+const said = (event) => (/^friendly$/i.test(event) ? "in a friendly" : NAMES[event.toLowerCase()] ? `in ${NAMES[event.toLowerCase()]}` : /^(?:MLB|Serie|La Liga|Primera|Ligue|Major|English League)/.test(event) ? `in ${event}` : /^(?:English|Italian|German|French|Spanish|Scottish|Dutch|Portuguese|Belgian|Turkish|Swiss|Austrian|Greek)/.test(event) ? `in the ${event}` : event ? `in the ${event}` : "");
 const shaped = (row) => {
   const [date, event, home, away, a, b, neutral, note = ""] = row.split("|");
   const [first, second = ""] = note.split("~");
@@ -39,12 +39,13 @@ const shaped = (row) => {
   return { names: [home, away], score: [Number(a), Number(b)], home, neutral: neutral === "n", date, league: null, where: said(event), winner: pens && a === b ? (pens.startsWith(home) ? home : away) : null, note: `${extra ? ` It finished ${extra}.` : ""}${pens ? ` ${pens[0].toUpperCase()}${pens.slice(1)}.` : ""}${which ? ` That was the ${which} that day.` : ""}${neutral === "n" && place ? ` It was played in ${place}.` : ""}` };
 };
 
-function pick(rows, { day, month, year, text }) {
+function pick(rows, { day, month, year, text, closest }) {
   let list = rows;
   if (day) { const same = list.filter((row) => row.startsWith(day)); const close = list.filter((row) => near(row.slice(0, 10), day)); list = same.length ? same : close.length ? close : list.filter((row) => Math.abs(Date.parse(row.slice(0, 10)) - Date.parse(day)) <= 3 * 86_400_000); }
   else if (month) list = list.filter((row) => row.slice(0, 10) >= month[0] && row.slice(0, 10) <= month[1]);
   else if (year) list = list.filter((row) => row.startsWith(year));
   if (!list.length) return null;
+  if (closest) { const gap = (row) => Math.abs(Date.parse(row.slice(0, 10)) - Date.parse(closest)); return { row: list.reduce((a, b) => (gap(b) < gap(a) ? b : a)), count: 1, all: [] }; }
   // A competition named in the request picks between meetings.
   const words = plain(text).split(" ");
   const score = (row) => { const event = plain(row.split("|")[1]).split(" ").filter((word) => word.length > 2); return event.length ? event.filter((word) => words.includes(word)).length / event.length : 0; };
@@ -54,7 +55,16 @@ function pick(rows, { day, month, year, text }) {
 }
 
 // Two teams that met before: the open records first, then the season pages.
-export async function pastGame({ teams, text, day, month, year, today }, files) {
+// The meeting of two teams closest to a day on which the records show none.
+export async function nearGame({ teams, text, day }, files) {
+  const years = [-1, 0, 1].map((step) => String(Number(day.slice(0, 4)) + step));
+  const found = [];
+  for (const year of years) { const one = await pastGame({ teams, text, year, today: `${year}-12-31`, closest: day }, files).catch(() => null); if (one) found.push(one); }
+  const gap = ({ date }) => Math.abs(Date.parse(date) - Date.parse(day));
+  return found.sort((a, b) => gap(a) - gap(b))[0] ?? null;
+}
+
+export async function pastGame({ teams, text, day, month, year, today, closest }, files) {
   const wanted = LEAGUE.filter(([, words]) => words.test(text)).map(([group]) => group);
   const when = day ?? month?.[0] ?? (year ? `${year}-01-01` : null);
   if (files) {
@@ -67,7 +77,7 @@ export async function pastGame({ teams, text, day, month, year, today }, files) 
       const decades = when ? one.decades.filter((decade) => decade === when.slice(0, 3) || (day && decade === String(Number(year ?? day.slice(0, 4))).slice(0, 3))) : one.decades.slice(-2).reverse();
       for (const decade of decades) {
         const list = (await open(files, `${one.file}.${decade}.txt`)).split("\n").filter((row) => { const [, , home, away] = row.split("|"); return (one.names.includes(home) && two.names.includes(away)) || (one.names.includes(away) && two.names.includes(home)); });
-        const found = pick(list, { day, month, year, text });
+        const found = pick(list, { day, month, year, text, closest });
         if (found) { seen.push({ ...found, score }); break; }
       }
       if (seen.length && (day || seen.length > 2)) break;
@@ -75,7 +85,7 @@ export async function pastGame({ teams, text, day, month, year, today }, files) 
     const best = seen.sort((x, y) => y.score - x.score || y.row.localeCompare(x.row))[0];
     if (best) return { ...shaped(best.row), count: best.count, others: best.all.slice(0, -1).slice(-2).map(shaped), sources: [one2source(best.row)] };
   }
-  if (!when) return null;
+  if (!when || closest) return null;
   return (await fromSeasons({ teams, text, day, month, year, today, wanted })) ?? (wanted.some((one) => /^(?:mlb|nhl|nba|nfl|nation)$/.test(one)) ? null : fromClubs({ teams, day, month, year }));
 }
 const one2source = () => "open records of past results";

@@ -1,5 +1,5 @@
 // Cut open records of past games into one small file for each team, for the two sports miners.
-// Football: openfootball and international_results, both CC0. NFL: nflverse, CC BY 4.0. NBA to 2015: FiveThirtyEight, CC BY 4.0. Baseball: Retrosheet.
+// Football: openfootball and international_results, both CC0, and engsoccerdata by James Curley for the years before them. NFL: nflverse, CC BY 4.0. NBA to 2015: FiveThirtyEight, CC BY 4.0. Baseball: Retrosheet.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { NBA, NFL } from "../miners/games/teams.js";
@@ -64,6 +64,28 @@ async function clubs() {
     }
   }
 }
+const ENGLISH = (tier, season) => (season < 1992 ? ["English First Division", "English Second Division", "English Third Division", "English Fourth Division"] : season < 2004 ? ["Premier League", "English First Division", "English Second Division", "English Third Division"] : ["Premier League", "English Championship", "English League One", "English League Two"])[tier - 1];
+// File, competition, and the first season that the other football records hold.
+const HISTORY = [["england", null, 2010], ["facup", "FA Cup", 9999], ["leaguecup", "EFL Cup", 9999], ["champs", "European Cup", 2011], ["spain", "La Liga", 2012], ["germany", "Bundesliga", 2010], ["italy", "Serie A", 2013], ["france", "Ligue 1", 2014], ["holland", "Eredivisie", 2018], ["belgium", "Belgian First Division", 2018], ["portugal", "Primeira Liga", 2018], ["turkey", "Süper Lig", 2018], ["greece", "Greek Super League", 2018], ["scotland", "Scottish top division", 2018], ["mls", "Major League Soccer", 9999], ["safrica", "South African Premier Division", 9999]];
+const SHORT = { "Sp Lisbon": "Sporting CP", "Sp Braga": "SC Braga", Guimaraes: "Vitoria Guimaraes", "Man United": "Manchester United", "Man City": "Manchester City" };
+async function history() {
+  for (const [file, league, until] of HISTORY) {
+    const [head, ...rows] = (await read(`${RAW}/jalapic/engsoccerdata/master/data-raw/${file}.csv`)).split(/\r?\n/).map(cells);
+    const of = (row, name) => row[head.indexOf(name)] ?? "NA";
+    for (const row of rows) {
+      const season = Number(of(row, "Season"));
+      if (!season || season >= until) continue;
+      const [home, away] = [of(row, "home"), of(row, "visitor")].map((name) => SHORT[name] ?? name);
+      const late = file === "champs" ? [of(row, "aethgoal"), of(row, "aetvgoal")] : [of(row, "hgoalaet"), of(row, "vgoalaet")];
+      const [a, b] = file === "champs" && late.every((one) => /^\d+$/.test(one)) ? late.map(Number) : [Number.parseInt(of(row, "hgoal"), 10), Number.parseInt(of(row, "vgoal"), 10)];
+      const pens = [`${of(row, "hp")}-${of(row, "vp")}`, `${of(row, "hpen")}-${of(row, "vpen")}`, of(row, "pens")].map((one) => one.match(/^(\d+)-(\d+)$/)).find(Boolean);
+      const tier = Number(of(row, "tier"));
+      const event = file === "england" ? ENGLISH(tier, season) : file === "champs" && season >= 1992 ? "UEFA Champions League" : file === "germany" && tier === 2 ? "Deutsche 2. Bundesliga" : league;
+      const round = of(row, "round");
+      game("club", { date: of(row, "Date"), event: /^(?:final|f)$/i.test(round) ? `${event} final` : event, home, away, a, b, neutral: /yes/i.test(of(row, "neutral")) || /^final$/i.test(round), note: [/^(?:1|yes|true)$/i.test(of(row, "aet")) || (file === "champs" && late.every((one) => /^\d+$/.test(one))) ? "after extra time" : "", pens ? `${Number(pens[1]) > Number(pens[2]) ? home : away} won the shoot-out ${Math.max(pens[1], pens[2])}-${Math.min(pens[1], pens[2])}` : ""].filter(Boolean).join("~") });
+    }
+  }
+}
 async function gridiron() {
   const [head, ...rows] = (await read(`${RAW}/nflverse/nfldata/master/data/games.csv`)).split("\n").map(cells);
   const at = (row, name) => row[head.indexOf(name)];
@@ -95,8 +117,8 @@ async function baseball() {
 }
 
 if (process.argv[1]?.endsWith("results.js")) {
-  await Promise.all([nations(), clubs(), gridiron(), hoops(), baseball()]);
-  const least = { nation: 45_000, club: 60_000, nfl: 6000, nba: 55_000, mlb: 200_000 };
+  await Promise.all([nations(), clubs(), history(), gridiron(), hoops(), baseball()]);
+  const least = { nation: 45_000, club: 350_000, nfl: 6000, nba: 55_000, mlb: 200_000 };
   for (const [group, wanted] of Object.entries(least)) {
     const lines = [...files].filter(([key]) => key.startsWith(`${group}-`)).reduce((sum, [, list]) => sum + list.length, 0) / 2;
     console.log(group, lines);
