@@ -71,3 +71,18 @@ test("answers with notes from the encyclopedia, and credits only those it used",
   assert.deepEqual([found.short_answer, found.sources], ["Chinua Achebe", ["Wikipedia: Things Fall Apart"]]);
   assert.match(ai.run.mock.calls[0].arguments[1].messages[1].content, /Looked up in Wikipedia: Things Fall Apart: /);
 });
+
+test("checks a document by its dates, sums and marks when the model is out", async () => {
+  const of = async (document) => { const found = await checkDocument({ document }, out); return [found.verdict, found.judged_by]; };
+  assert.deepEqual(await of("Tenancy agreement dated 31 April 2026, signed by both parties."), ["suspicious", "rules"]);
+  assert.deepEqual(await of("Invoice 88 of 3 May 2026: chairs $80.00, delivery $15.00, total $95.00."), ["authentic", "rules"]);
+  assert.deepEqual(await of("Invoice 88 of 3 May 2026: chairs $80.00, delivery $15.00, total $125.00."), ["suspicious", "rules"]);
+  assert.deepEqual(await of("Ministry of Lands letter, 2 June 2026, from lands.office@yahoo.com, sent with a different font in the amount and edited in Photoshop."), ["forged", "rules"]);
+  await assert.rejects(of("How do examiners date the ink on a will?"), { status: 503 });
+});
+
+test("answers from the passage given when the model is out", async () => {
+  const found = await reply({ question: "Context: The ferry leaves at noon from pier four each day. Tickets cost nine pounds for adults and four for children. Question: How much do adult tickets cost?" }, out);
+  assert.match(found.answer, /nine pounds/);
+  assert.equal(found.judged_by, "the closest passage");
+});

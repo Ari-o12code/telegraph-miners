@@ -38,6 +38,15 @@ export function bestSentence(pages, text) {
   return best && best.score >= 2 ? best : null;
 }
 
+const first = (text, count = 2) => (text.match(/[^.!?]+(?:[.!?](?=\s|$)|$)(?:(?<=\b(?:Inc|Ltd|Co|Dr|Mr|St|U\.S)\.)[^.!?]*[.!?])?/g) ?? [text]).slice(0, count).join("").trim();
+
+// Without the model: the sentence nearest the question, then the opening of the first page.
+export function closest(wiki, text) {
+  const best = bestSentence(wiki, text);
+  const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
+  return !best || opening.includes(best.line) ? opening : `${best.line} (Wikipedia, "${best.title}") ${first(wiki[0].text, 1)}`;
+}
+
 // The paragraphs of an article that share most words with the question, in their own order.
 export function passages(article, text, count = 3) {
   const wanted = roots(text);

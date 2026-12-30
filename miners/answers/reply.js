@@ -1,5 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
+import { bestSentence, closest, encyclopedia } from "../search/pages.js";
 import { lookUp } from "./wiki.js";
 
 const RULES = `You answer one question correctly and briefly.
@@ -8,6 +9,17 @@ const RULES = `You answer one question correctly and briefly.
 - The first sentence is the answer itself, with the exact name, figure, date or yes or no. Then one to three sentences with the facts that explain it. Answer every part of the question.
 - If the question rests on something false, say what is wrong with it and give the true fact. If the answer isn't known or has changed too recently to be sure, say that. Never invent a source.
 Fields: "answer": the full reply in plain sentences. "short": the bare answer in a few words. "confidence": a number from 0 to 1. "used": the titles of the notes you used, or [].`;
+
+// Without the model: the nearest sentence in the passage given, or in Wikipedia.
+async function nearest(question, given) {
+  if (given) {
+    const [, passage, asked] = question.match(/(?:context|passage)[^:]{0,20}:([\s\S]+?)(?:\bquestion\s*:\s*([\s\S]+))?$/i) ?? [];
+    const best = passage && bestSentence([{ title: "", text: passage.trim() }], asked ?? question.replace(passage, " "));
+    return best && { answer: best.line, short_answer: null, confidence: 0.5, sources: ["the passage given"] };
+  }
+  const pages = await encyclopedia(question).catch(() => []);
+  return pages.length ? { answer: closest(pages, question), short_answer: null, confidence: 0.5, sources: [`Wikipedia: ${pages[0].title}`] } : null;
+}
 
 export async function reply({ question }, ai, now = Date.now()) {
   if (!/\p{L}{2}|\d/u.test(question)) throw badInput("Send the question to answer.");
@@ -19,6 +31,10 @@ export async function reply({ question }, ai, now = Date.now()) {
     if (!body) return null;
     const titles = new Set((Array.isArray(used) ? used : []).map(String));
     return { answer: body, short_answer: tidy(short, 200) || null, confidence: sure >= 0 && sure <= 1 ? sure : null, sources: notes.filter(({ title }) => titles.has(title)).map(({ title }) => `Wikipedia: ${title}`) };
-  }, { model: MODEL_SMALL, maxTokens: 2200 });
-  return { ...said, judged_by: SMALL_NAME };
+  }, { model: MODEL_SMALL, maxTokens: 2200 }).then((found) => ({ ...found, judged_by: SMALL_NAME })).catch(async (error) => {
+    const found = await nearest(question, given);
+    if (!found) throw error;
+    return { ...found, judged_by: "the closest passage" };
+  });
+  return said;
 }

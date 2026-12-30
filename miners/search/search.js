@@ -1,22 +1,13 @@
 import { badInput, notFound } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, ask, tidy } from "../../lib/model.js";
 import { headlines, liveFigures } from "./live.js";
-import { bestSentence, encyclopedia, posted, terms } from "./pages.js";
+import { closest, encyclopedia, posted, terms } from "./pages.js";
 
 const RULES = `You answer a question from search results that were just fetched.
 - The first sentence is the answer itself, with the exact name, figure, version or date, and as of when. Then one to three sentences with the facts that support it and which source says so. Answer every part of the question.
 - Use the results. "Live figures" were read seconds ago and outrank everything else, then the newest dated result. Never use remembered facts for anything that changes, such as prices, office holders, versions, scores or events.
 - If the results don't hold the answer, say so in the first sentence, then give the nearest thing they do say. For advice or background that doesn't change with time, you may add what you know and call it general knowledge. Never invent a source, a figure or a date.
 Fields: "answer": the full reply in plain sentences. "used": the numbers of the results you used.`;
-
-const first = (text, count = 2) => (text.match(/[^.!?]+(?:[.!?](?=\s|$)|$)(?:(?<=\b(?:Inc|Ltd|Co|Dr|Mr|St|U\.S)\.)[^.!?]*[.!?])?/g) ?? [text]).slice(0, count).join("").trim();
-
-// Without the model: the sentence nearest the question, then the opening of the first page.
-function closest(wiki, text) {
-  const best = bestSentence(wiki, text);
-  const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
-  return !best || opening.includes(best.line) ? opening : `${best.line} (Wikipedia, "${best.title}") ${first(wiki[0].text, 1)}`;
-}
 
 export async function search({ query, question = "" }, env, now = Date.now()) {
   const text = question && question !== query && question.length > query.length ? question : query;

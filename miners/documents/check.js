@@ -1,5 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_SMALL, SMALL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
+import { byRules } from "./rules.js";
 
 const RULES = `You judge whether a document is authentic, from its text or its description, as a document examiner would.
 Check: whether its dates, sums, names, numbers and terms agree with each other and with the world (a day that doesn't exist, a body that didn't exist then, a law or a form that isn't real, a currency or an address that is wrong); whether its issuer writes such documents and in that style; seals, signatures, serial numbers and formats that are described; metadata or edits that are described; signs of a scam (pressure, a fee to release money, a free mail address for an official body, spelling faults in an official letter); and signs of tampering.
@@ -16,11 +17,15 @@ export async function checkDocument({ document, question = "" }, ai) {
   const found = await askAbout(ai, RULES, text, ({ verdict, confidence, evidence, reason, next }) => {
     const [why, sure, list] = [tidy(reason, 700), Number(confidence), phrases(evidence, 6, 200)];
     if (!VERDICTS.includes(verdict) || !why || !list.length) return null;
-    return { verdict, confidence: sure >= 0 && sure <= 1 ? Math.round(sure * 100) / 100 : null, evidence: list, why, next: tidy(next, 200) };
-  }, { model: MODEL_SMALL, maxTokens: 2200, effort: "medium" });
+    return { verdict, confidence: sure >= 0 && sure <= 1 ? Math.round(sure * 100) / 100 : null, evidence: list, why, next: tidy(next, 200), by: SMALL_NAME };
+  }, { model: MODEL_SMALL, maxTokens: 2200, effort: "medium" }).catch((error) => {
+    const plain = byRules(text);
+    if (!plain) throw error;
+    return plain;
+  });
   if (found.general) return explained(found);
   return {
-    document: tidy(document, 120), authentic: found.verdict === "inconclusive" ? null : found.verdict === "authentic", verdict: found.verdict, confidence: found.confidence, evidence: found.evidence, judged_by: SMALL_NAME,
+    document: tidy(document, 120), authentic: found.verdict === "inconclusive" ? null : found.verdict === "authentic", verdict: found.verdict, confidence: found.confidence, evidence: found.evidence, judged_by: found.by,
     answer: `${found.reply ? `${found.reply} ` : ""}${LEAD[found.verdict]}. ${found.why} Evidence: ${found.evidence.join("; ")}.${found.next ? ` ${found.next}` : ""}`,
   };
 }
