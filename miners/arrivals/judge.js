@@ -3,7 +3,7 @@ import { DATE, after, before, dayIn, open, span } from "./calendar.js";
 import { FREIGHT, coastOf, seaDays } from "./services.js";
 
 const NOW_HERE = /\b(?:deliver(?:ed|y)|arriv(?:ed|es)|receiv(?:ed)|came|got (?:it|here|there)|turned up|reached|landed|signed for)\b[^.?!]{0,32}$/i;
-const STILL = /\b(?:still|hasn'?t|has not|not (?:yet )?(?:here|arrived|delivered)|no sign|waiting|nothing)\b[^.?!]{0,40}$/i;
+const STILL = /\b(?:it(?:'s| is)(?: now)?|today is|as of|still|hasn'?t|has not|not (?:yet )?(?:here|arrived|delivered)|no sign|waiting|nothing)\b[^.?!]{0,40}$/i;
 const PROMISE = /\b(?:promis\w*|due|expected|estimated|guarante\w*|scheduled|window|between|deadline|by|quoted|supposed|should (?:have )?(?:arrive|been))\b[^.?!]{0,32}$/i;
 const GONE = /\b(?:ship(?:ped|s)?|sent|left|dispatched|posted|mailed|picked up|collected|handed over|dropped off|ordered|placed|departed|sailed|tendered|label)\b[^.?!]{0,32}$/i;
 

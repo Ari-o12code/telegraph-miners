@@ -64,6 +64,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `arrivals` | `/v1/window?carrier=&route=` | How long a parcel or freight shipment takes, and whether it kept its date | carriers' published service times, GeoNames (CC BY 4.0) for distances |
 | `carriers` | `/v1/coverage?carrier=&area=` | Whether a carrier delivers to an address or postal code, and with which services | carriers' published service areas, GeoNames (CC BY 4.0) for places |
 | `returns` | `/v1/returns?retailer=` | How long a shop takes returns, on what terms, and whether a purchase is still in time | published return policies |
+| `driving` | `/v1/trip?origin=&destination=` | How long a trip takes by road, bike or on foot, and when to leave | OpenStreetMap, FOSSGIS route service |
 | `tickets` | `/v1/ticket?ticket=` | How to resolve a support ticket | A language model, with a playbook behind it |
 | `grade` | `/v1/grade?task=&output=` | A rating and score for a language model's answer | A language model |
 | `grammar` | `/v1/proofread?text=` | A corrected text, with each correction | A language model |
@@ -166,4 +167,4 @@ Town names are from GeoNames, under CC BY 4.0. Weather data is by [Open-Meteo.co
 
 © 2026 The MITRE Corporation. The ATT&CK names in this work are reproduced and distributed with the permission of The MITRE Corporation.
 
-Satellite figures contain modified Copernicus Sentinel data 2026. Place search is © OpenStreetMap contributors, under the Open Database License. Text and staff counts from Wikipedia are under CC BY-SA 4.0.
+Satellite figures contain modified Copernicus Sentinel data 2026. Place search and routes are © OpenStreetMap contributors, under the Open Database License. Text and staff counts from Wikipedia are under CC BY-SA 4.0.

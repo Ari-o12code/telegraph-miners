@@ -1,0 +1,78 @@
+version: "1"
+kind: miner
+slug: plain-trip-time
+protocol: generic
+name: Plain Trip Time
+description: >-
+  How long it takes to drive between two places, with the distance, the arrival time for a given start and the time to leave for a given deadline. Reads towns, addresses, airports and coordinates, takes stops on the way, and covers cycling and walking too.
+base_url: https://miner-driving.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/trip
+    external_path: /v1/trip
+    method: GET
+    description: The travel time and distance between two places.
+    intents: [ROUTE_ETA_GENERAL]
+    params:
+      query:
+        required:
+          - name: origin
+            type: string
+            intents: ["*"]
+            description: Where the trip starts, as a town, an address, an airport or coordinates.
+          - name: destination
+            type: string
+            intents: ["*"]
+            description: Where the trip ends, as a town, an address, an airport or coordinates.
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [ROUTE_ETA_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [origin, destination]
+  properties:
+    origin:
+      type: string
+      description: Where the trip starts, as a town, an address, an airport or coordinates.
+    destination:
+      type: string
+      description: Where the trip ends, as a town, an address, an airport or coordinates.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    duration: { type: [number, "null"] }
+    distance_km: { type: [number, "null"] }
+    distance_miles: { type: [number, "null"] }
+    mode: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  ROUTE_ETA_GENERAL:
+    endpoint: /v1/trip
+    input:
+      origin: { from: origin }
+      destination: { from: destination }
+      question: { from: question }
+    output:
+      duration: { path: duration }
+      distance_km: { path: distance_km }
+      distance_miles: { path: distance_miles }
+      mode: { path: mode }

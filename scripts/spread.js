@@ -80,6 +80,13 @@ const COVERAGE = [
   covers("FedEx", "Moscow, Russia", "", /^No\. .*sanctions/), covers("any", "96815", "Which carriers deliver to 96815?", /UPS, FedEx, USPS.*Hawaii/), covers("Canada Post", "X0A 0H0", "", /^Yes\. .*northern territories/), covers("GIG Logistics", "Kano, Nigeria", "", /^Yes\. .*Kano, Nigeria/), covers("our courier", "30418", "Our courier serves ZIP codes 30000-30399 and 31100-31199. Is 30418 covered?", /^No\. 30418 is outside/),
   covers("our carrier", "customer address", "The carrier's service area is within 25 miles of the depot. The customer is 32 miles away. Can it deliver?", /^No\. The limit is 25 miles/), covers("carrier", "general", "What is a remote area surcharge?", /surcharge and a day or more/), covers("Yodel", "Paris", "", /^No\. /), covers("UPS and FedEx", "Honolulu, HI", "", /^Yes, both/), covers("Blue Dart", "110001", "", /^Yes\. .*India/),
 ];
+const trip = (origin, destination, question, pattern) => ["driving", "/v1/trip", { origin, destination, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
+const TRIPS = [
+  trip("Leeds", "London", "Leaving Leeds at 7 am, when will I reach London?", /arrive at about (?:10|11):\d\d AM/), trip("Lagos", "Ibadan", "", /^Driving from Lagos.* takes about [1-3] hour/), trip("Philadelphia", "JFK Airport", "I need to be at JFK by 5:30 pm from Philadelphia. When should I leave?", /^Leave by about [23]:\d\d PM/),
+  trip("New York", "London", "Drive from New York to London?", /no road route/), trip("Chicago", "Milwaukee", "Can I drive from Chicago to Milwaukee in under an hour?", /^No\. .*1 hour/), trip("Utrecht", "Amsterdam", "How long does it take to cycle from Utrecht to Amsterdam?", /^Cycling .* [23] hours?/),
+  trip("Times Square, New York", "Central Park Zoo", "How long is the walk?", /^Walking .* minutes/), trip("Berlin", "Munich", "Is it faster to drive or fly from Berlin to Munich?", /faster/), trip("Sydney", "Hobart", "", /ferry|no road route|hours/),
+  trip("the depot", "the store", "The van has 240 miles left at 60 mph. How long will it take?", /^It takes 4 hours/), trip("home", "work", "I left at 8:15 am with 330 miles to go at 55 mph and two 15 minute breaks. When do I arrive?", /2:45 PM/), trip("Xyzzyqqq", "London", "", /./),
+];
 const shop = (retailer, question, pattern) => ["returns", "/v1/returns", { retailer, ...(question ? { question } : {}) }, "answer", (answer) => pattern.test(answer)];
 const SHOPS = [
   shop("Target", "", /^Target's return window is 90 days/), shop("Costco", "", /no time limit.*electronics 90 days/), shop("IKEA", "", /365 days.*opened items 180 days/), shop("Walmart", "Can I return a TV to Walmart after 45 days?", /^No\. .*30 days for electronics/), shop("Amazon", "Is Amazon's return window 60 days?", /^No\. .*30 days, not 60/), shop("Zara", "Does Zara charge for returns by mail?", /^Yes/), shop("John Lewis", "", /30 days/),
@@ -266,7 +273,7 @@ export const SPREAD = [...FORECASTS, ...RECORDS, ...STORMS, ...SUPPLIES, ...SHAR
 // Written after the miners were changed, and not used to change them.
 const pct = ask("rates", "/v1/rate", "rate_pct", number);
 export const FRESH = [
-  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...KINDS,
+  ...PAYMENTS, ...AGREEMENTS, ...AIR, ...TRANSFERS, ...STATES, ...WASHES, ...WINDOWS, ...COVERAGE, ...SHOPS, ...TRIPS, ...KINDS,
   ...[
     ["retrieval-augmented generation", /knowledge-intensive nlp/i], ["low-rank adaptation of large language models", /^LoRA/], ["What are the key papers on chain-of-thought prompting?", /elicits reasoning/i], ["graph attention networks", /^graph attention networks$/i],
     ["Find papers about the lottery ticket hypothesis", /^the lottery ticket hypothesis/i], ["batch normalization", /internal covariate shift/i], ["generative adversarial networks", /generative adversarial net/i], ["knowledge distillation", /knowledge distillation/i],
