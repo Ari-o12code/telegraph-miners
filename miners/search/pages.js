@@ -25,11 +25,13 @@ const tidyText = (text, max) => clean(text.replace(/\[\[File:[^\]]*\]*\s*/g, "")
 
 const roots = (text) => [...new Set(terms(text).toLowerCase().split(" ").filter((word) => word.length > 2).map((word) => word.replace(/(?:ing|ed|es|s|ies|y)$/, "")))];
 
+const WON = /\b(?:who|which (?:team|country|side|club|party|film|player)) (?:won|wins)\b|\bwinner\b/i;
 const MEASURE = [
   [/\bhow (?:tall|high|deep|long|far|wide)\b(?! (?:does|did|will|is it safe|can|should|before))/i, /\d[\d,.]*\s*(?:m|metres?|meters?|km|kilomet\w+|ft|feet|miles?)\b/, /\belevation\b|\bheight\b|\bsea level\b|\btall(?:est)?\b|\bhighest\b|\blong(?:est)?\b|\blength\b|\bdeep(?:est)?\b|\bdepth\b|\bdistance\b/i],
   [/\bhow (?:long|much time) (?:does|did|will|can|should|before)\b/i, /\d+\s*(?:to \d+ )?(?:minutes?|hours?|days?|weeks?|months?|years?)\b/],
   [/\b(?:how many people|population)\b/i, /\d[\d,.]*\s*(?:million|billion|people|inhabitants)\b|\bpopulation of (?:about |over |around )?\d/i],
-  [/\bwhen\b|\bwhat (?:year|date)\b/i, /\b(?:1\d|20)\d\d\b/],
+  [/\bwhen\b|\bwhat (?:year|date)\b/i, /\b(?:1\d|20)\d\d\b/, /\b(?:founded|established|created|formed|launched|opened|born|died|built|completed|signed|began|started|released|discovered|invented)\s+(?:on |in |by )?/i],
+  [WON, /\bdefeat\w*|\bbeat\b|\bwon\b|\bchampions?\b|\bvictory\b/i, /\b\d+\s?[-–]\s?\d+\b|\bdefeated\b|\bbeat\b/i],
   [/\bhow (?:many|much)\b/i, /\d/],
 ];
 
@@ -42,10 +44,12 @@ export function bestSentence(pages, text) {
   for (const [rank, { title, text: opening, passages: parts = [] }] of pages.slice(0, 3).entries()) {
     const named = title.toLowerCase();
     // A paragraph carries its section's name first and can be cut short at the end.
-    const lines = [opening, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, ""))].flatMap(sentences).filter((line) => /[.!?]["')\]]*$/.test(line));
-    for (const line of lines) {
+    const whole = (line) => /[.!?]["')\]]*$/.test(line);
+    const opens = sentences(opening).filter(whole);
+    const lines = [...opens, ...parts.map((part) => part.replace(/^[^.:]{2,60}: (?=[A-Z])/, "")).flatMap(sentences).filter(whole)];
+    for (const [at, line] of lines.entries()) {
       const lower = line.toLowerCase();
-      const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * (figure ? 2.5 : 0.5) + (figure?.test(line) ? 2 : 0) + (near?.test(line) ? 2 : 0);
+      const score = wanted.filter((word) => lower.includes(word)).length + wanted.filter((word) => lower.includes(word) && !named.includes(word)).length - rank * (figure ? 2.5 : 0.5) + (figure?.test(line) ? 2 : 0) + (near?.test(line) ? 2 : 0) + (at < opens.length ? (WON.test(text) ? 4 : 1) : 0);
       if (line.length > 30 && line.length < 500 && (!best || score > best.score)) best = { line: line.trim(), title, score };
     }
   }
@@ -62,6 +66,7 @@ const BOX = [
   [/\bhow long\b|\blength\b/i, /^length\b/],
   [/\bwho (?:is|leads|runs|heads)\b|\b(?:president|prime minister|ceo|chief executive|governor|king|queen|chair\w*|secretary[- ]general|mayor|head of)\b/i, /^(?:incumbent|leader name1?|key people|ceo|governor|mayor|director general)\b/],
   [/\bwho (?:wrote|directed|painted|composed|designed|invented|founded|created|made)\b/i, /^(?:author|writer|director|artist|composer|designer|inventor|founders?|creator|developer|manufacturer)\b/],
+  [/\b(?:who|which (?:company|firm|maker)) (?:makes|builds|manufactures|made|built)\b/i, /^(?:manufacturer|developer|maker|producer)\b/],
   [/\b(?:born|birthday|how old)\b/i, /^birth date\b/],
   [/\b(?:die|died|death)\b/i, /^death date\b/],
   [/\bwhen\b[^?]*\b(?:founded|established|started|created|built|opened|formed)\b/i, /^(?:founded|foundation|established|opened|opening|inception|formation|built)\b/],
@@ -76,11 +81,15 @@ const BOX = [
 
 export function boxFact({ title, facts = "" }, text) {
   const wanted = BOX.filter(([asked]) => asked.test(text)).map(([, field]) => field);
-  const line = wanted.length ? facts.split("; ").find((one) => wanted.some((field) => field.test(one)) && !/\b(?:year|rank|ref|note)s?:/.test(one)) : null;
-  const [, field, value] = line?.match(/^([^:]+): (.+)$/) ?? [];
-  if (!value || value.length < 2) return null;
-  const [, name, unit] = field.match(/^(.+?)(?: (m|ft|km|mi|km2))?$/);
-  return `${title}: ${name.replace(/(?<=[a-z])\d+$/, "")} ${value.replace(/[;,. ]+$/, "")}${unit ? ` ${unit}` : ""}.`;
+  const lines = facts.split("; ").filter((one) => !/\b(?:year|rank|ref|note)s?:/.test(one));
+  // A question in two parts, such as who and when, gets a line for each.
+  const held = [...new Set(wanted.map((field) => lines.find((one) => field.test(one))).filter(Boolean))].slice(0, 2).map((line) => {
+    const [, field, value] = line.match(/^([^:]+): (.+)$/) ?? [];
+    if (!value || value.length < 2) return null;
+    const [, name, unit] = field.match(/^(.+?)(?: (m|ft|km|mi|km2))?$/);
+    return `${name.replace(/(?<=[a-z])\d+$/, "")} ${value.replace(/[;,. ]+$/, "")}${unit ? ` ${unit}` : ""}`;
+  }).filter(Boolean);
+  return held.length ? `${title}: ${held.join("; ")}.` : null;
 }
 
 // Without the model: a line of the facts box, the sentence nearest the question, then the opening of the first page.
@@ -89,7 +98,7 @@ export function closest(wiki, text) {
   const wanted = roots(text).filter((word) => !/^\d+$/.test(word));
   const about = `${wiki[0].title} ${wiki[0].text}`.toLowerCase();
   if (wanted.length && wanted.filter((word) => about.includes(word)).length < Math.min(2, wanted.length) && !bestSentence(wiki, text)) return null;
-  const fact = boxFact(wiki[0], text);
+  const fact = (MOST.test(text) && wiki[0].leads) || boxFact(wiki[0], text);
   if (fact) return `${fact} ${first(wiki[0].text, 1)} (Wikipedia, "${wiki[0].title}")`;
   const best = bestSentence(wiki, text);
   const opening = `${first(wiki[0].text)} (Wikipedia, "${wiki[0].title}")`;
@@ -111,28 +120,50 @@ export function passages(article, text, count = 3) {
 
 // An article's wikitext as plain lines, with its section headings kept.
 export function plainText(wikitext) {
-  let text = wikitext.replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/gi, "").replace(/\{\|[\s\S]*?\n\|\}/g, "")
+  let text = wikitext.replace(/<br\s*\/?>/gi, " ").replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/gi, "").replace(/\{\|[\s\S]*?\n\|\}/g, "")
     .replace(/\{\{(?:convert|cvt)\|([\d.,]+)\|([^|{}]+)[^{}]*\}\}/gi, "$1 $2").replace(/\{\{(?:lang|langx|transl)\|[^|{}]*\|([^|{}]*)[^{}]*\}\}/gi, "$1").replace(/\{\{(?:nowrap|small|nobr|circa|c\.)\|([^{}|]*)[^{}]*\}\}/gi, "$1");
   for (let turn = 0; turn < 8 && /\{\{[^{}]*\}\}/.test(text); turn += 1) text = text.replace(/\{\{[^{}]*\}\}/g, "");
   return text.replace(/\[\[(?:File|Image|Category):[^[\]]*(?:\[\[[^\]]*\]\][^[\]]*)*\]\]/gi, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/\[https?:\S+ ([^\]]*)\]/g, "$1").replace(/'{2,}|<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/^[*#:;]+\s*/gm, "").replace(/\n{2,}/g, "\n").trim();
+}
+
+const MOST = /\b(?:tall|high|larg|bigg|long|deep|old|rich|fast|heavi|small|short|bus)est\b|\bmost (?:populous|populated|expensive|visited|valuable)\b/i;
+
+// The row that leads an article's first ranked table, as "heading: value" pairs. Null when there is no such table.
+export function leadingRow(wikitext) {
+  for (const [table] of wikitext.matchAll(/\{\|[^\n]*wikitable[\s\S]*?\n\|\}/g)) {
+    const rows = table.replace(/\n\|\}$/, "").split(/\n\|-[^\n]*/).slice(0, 6);
+    const cells = (row, mark) => row.split(mark === "!" ? /\n!|!!/ : /\n[|!](?![}+-])|\|\||(?<=\n![^\n]*)!!/).slice(1).map((cell) => plainText(cell.replace(/^\s*(?:(?:style|scope|class|data-[\w-]+|align|colspan|rowspan|width|bgcolor)\s*=\s*"?[^|"]*"?\s*)+\|/i, "")).replace(/\s+/g, " ").trim());
+    const heads = rows.map((row) => cells(row, "!")).find((found) => found.length >= 3);
+    if (!heads || !/^(?:rank|no\.?|#|position)/i.test(heads[0])) continue;
+    const row = rows.slice(1).map((one) => cells(one, "|")).find((found) => found.length >= 3 && /^1\b/.test(found[0]));
+    if (!row) continue;
+    const pairs = heads.map((head, at) => [head, row[at]]).slice(1).filter(([head, value]) => head && value && value.length < 80 && !/image|photo|ref|notes?/i.test(head)).slice(0, 5);
+    if (pairs.length >= 2) return pairs;
+  }
+  return null;
 }
 
 // The page whose title fits the question best. A year that wasn't asked about, or a bare list, counts against it.
 export function fitting(pages, text) {
   const wanted = roots(text.replace(/\b(?:country|city|year|person|company|name|number|place|day|date)\b/gi, " "));
   const lower = text.toLowerCase();
-  const weigh = (word) => (/\d/.test(word) && !/^\d+$/.test(word) ? 3 : 1);
+  // What comes after the last "of" or "in" is the subject: "the boiling point of ethanol".
+  const subject = lower.match(/\b(?:of|in|for|from)\s+(?:the\s+)?((?:[\p{L}'-]+\s?){1,3})\W*$/u)?.[1] ?? "";
+  const weigh = (word) => (/\d/.test(word) && !/^\d+$/.test(word) ? 3 : subject.includes(word) ? 1.7 : 1);
+  const short = text.match(/\b[A-Z]{2,6}\b/g) ?? [];
   const fit = ({ title, text: opening = "" }, at) => {
+    const initials = (title.match(/\b[A-Z]/g) ?? []).join("");
+    const spelled = short.filter((word) => !title.includes(word) && initials.includes(word)).length;
     const named = title.toLowerCase();
     const start = opening.slice(0, 400).toLowerCase();
     const hits = wanted.filter((word) => named.includes(word));
     const told = wanted.filter((word) => !named.includes(word) && start.includes(word)).reduce((sum, word) => sum + weigh(word) / 2, 0);
-    const missed = wanted.filter((word) => weigh(word) > 1 && !named.includes(word) && !start.includes(word)).length * 2;
+    const missed = wanted.filter((word) => weigh(word) === 3 && !named.includes(word) && !start.includes(word)).length * 2;
     const years = (title.match(/\b(?:19|20)\d\d\b/g) ?? []).filter((year) => !text.includes(year)).length;
     const list = /^(?:List of|Outline of|Index of|Timeline of)/.test(title) && !/\b(?:list|timeline)\b/i.test(text) ? 0.8 : 0;
     // Of two titles that fit, the one with less besides is the subject itself.
     const besides = hits.length ? (named.match(/[\p{L}]{3,}/gu) ?? []).filter((word) => !lower.includes(word.replace(/(?:es|s)$/, "")) && !/^(?:the|and|for)$/.test(word)).length * 0.5 : 0;
-    return hits.reduce((sum, word) => sum + weigh(word), 0) + told - missed - (missed ? 0 : years) - list - besides - at * 0.4;
+    return hits.reduce((sum, word) => sum + weigh(word), 0) + told + spelled - missed - (missed ? 0 : years) - list - besides - at * 0.4;
   };
   return pages.map((one, at) => ({ one, fit: fit(one, at) })).sort((a, b) => b.fit - a.fit).map(({ one }) => one);
 }
@@ -147,6 +178,8 @@ export async function encyclopedia(text) {
     // One more call brings the whole article, for its facts box and the paragraphs that fit.
     const wikitext = await whenFree(() => fetchJson(`https://${WIKI}/w/api.php?${new URLSearchParams({ action: "parse", page: top.title, prop: "wikitext", format: "json", formatversion: "2", redirects: "1" })}`, { hosts: [WIKI], name: "Wikipedia", timeoutMs: 7000, maxBytes: 3_000_000, cf: edgeCache(1800) }), [700, 2000]).then(({ data: page }) => page?.parse?.wikitext ?? "").catch(() => "");
     top.facts = factsBox(wikitext);
+    const row = MOST.test(text) ? leadingRow(wikitext) : null;
+    top.leads = row && `${row[0][1]} is first in Wikipedia's ranking: ${row.slice(1).map(([head, value]) => `${head.toLowerCase()} ${value}`).join(", ")}.`;
     const body = wikitext.search(/^==[^=]/m);
     top.passages = body > 0 ? passages(plainText(wikitext.slice(body)), text) : [];
   }

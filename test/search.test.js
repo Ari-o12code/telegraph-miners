@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { plan } from "../miners/search/live.js";
-import { boxFact, closest, factsBox, fitting, plainText, terms } from "../miners/search/pages.js";
+import { boxFact, closest, factsBox, fitting, leadingRow, plainText, terms } from "../miners/search/pages.js";
 import { search } from "../miners/search/search.js";
 import { json, mockFetch } from "./helpers.js";
 
@@ -50,4 +50,11 @@ test("puts the page that fits the question first, and reads an article as plain 
   assert.equal(plainText("== Uses ==\n'''It''' is {{convert|5|km|mi}} long.<ref>{{cite web|url=x}}</ref>\n* See [[Oslo|the city]]{{efn|{{nowrap|a}}}}\n[[File:a.png|thumb|A [[map]]]]"), "== Uses ==\nIt is 5 km long.\nSee the city");
   assert.equal(plan("What is the exchange rate of the euro to the naira today?")[0].params.to_currency, "NGN");
   assert.equal(boxFact({ title: "2025 Booker Prize", facts: "date: 10 November 2025; winner: A. Writer" }, "Who won the 2025 Booker Prize?"), "2025 Booker Prize: winner A. Writer.");
+});
+
+test("reads the leader of a ranked table, and both halves of a who and when question", () => {
+  const table = '{| class="wikitable sortable"\n! Rank !! Tower !! City !! Height<br>m\n|-\n| 1 || [[Blue Tower]] || [[Kano]] || {{convert|300|m|ft}}\n|-\n| 2 || Red Tower || Jos || 200\n|}';
+  assert.deepEqual(leadingRow(table), [["Tower", "Blue Tower"], ["City", "Kano"], ["Height m", "300 m"]]);
+  assert.equal(leadingRow("no table here"), null);
+  assert.match(boxFact({ title: "Acme", facts: "founders: Ann Bee; founded: 1971" }, "Who founded Acme and when was it founded?"), /Ann Bee.*1971/);
 });

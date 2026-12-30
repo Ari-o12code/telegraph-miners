@@ -100,7 +100,7 @@ const WEAK = {
   "CWE-78": ["os.system('ping ' + host)", "subprocess.run(cmd, shell=True)", "exec(`ls ${dir}`)"],
   "CWE-95": ["eval(userInput)", "new Function(code)()"],
   "CWE-502": ["pickle.loads(data)", "yaml.load(f)"],
-  "CWE-798": ['password = "hunter2hunter2"', 'const apiKey = "sk_live_abcdefgh"'],
+  "CWE-798": [`password = "${"x7".repeat(7)}"`, `const apiKey = "${"q".repeat(16)}"`],
   "CWE-79": ["el.innerHTML = location.hash", "document.write(name)"],
   "CWE-120": ["char b[8]; strcpy(b, argv[1]);"],
   "CWE-295": ["requests.get(url, verify=False)"],
