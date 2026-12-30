@@ -8,8 +8,11 @@ const toKm = (value, unit) => (/^(?:mi|mile|mph)/i.test(unit) ? value * KM : /^(
 export const speedIn = (text) => { const match = text.match(/(\d[\d,]*(?:\.\d+)?)\s*(mph|miles (?:per|an|a) hour|mi\/h|km\/?h|kph|kmh|kilomet(?:er|re)s (?:per|an|a) hour|knots?)\b/i); return match ? { kmh: toKm(number(match[1]), match[2]), said: `${match[1]} ${/^(?:mph|miles|mi)/i.test(match[2]) ? "mph" : /^kn/i.test(match[2]) ? "knots" : "km/h"}` } : null; };
 export const distancesIn = (text) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)[ -]*(miles?|mi|km|kilomet(?:er|re)s?|nautical miles?|nm)\b(?!\s*(?:per|an|a) hour|\/h|h\b)/gi)].map((match) => ({ km: toKm(number(match[1]), match[2]), said: `${match[1]} ${/^(?:miles?|mi)$/i.test(match[2]) ? "miles" : /^n/i.test(match[2]) ? "nautical miles" : "km"}` }));
 // Stops that a trip makes: "two 15 minute breaks", "a 30-minute stop".
-export function breaksIn(text) {
+export function breaksIn(text, moving = 0) {
   let total = 0;
+  // "45 minutes every 4.5 hours": no stop is needed at the very end.
+  const every = text.match(/\b(\d+)[- ]*min(?:ute)?s?\b[^.?!]{0,30}?\b(?:every|after(?: each| every)?|per)\s+(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i) ?? text.match(/\b(?:every|after(?: each| every)?)\s+(?<gap>\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b[^.?!]{0,40}?\b(?<stop>\d+)[- ]*min/i);
+  if (every && moving) return Math.max(0, Math.ceil(moving / 3600 / Number(every.groups?.gap ?? every[2]) - 0.001) - 1) * Number(every.groups?.stop ?? every[1]) * 60;
   for (const match of text.matchAll(/\b(?:(a|an|one|two|three|four|\d)\s+)?(\d+(?:\.\d+)?|half an|an|one)[- ]*(min(?:ute)?s?|hours?|hrs?)[- ](?:[a-z]+ ){0,2}?(?:breaks?|stops?|rests?|delays?|layover|lunch|detour)\b/gi)) {
     const count = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 }[match[1]?.toLowerCase()] ?? (match[1] ? Number(match[1]) : 1);
     const each = /half/i.test(match[2]) ? 0.5 : Number(match[2]) || 1;
@@ -25,7 +28,7 @@ export function fromFigures(text) {
   const [distance] = distancesIn(text);
   if (!distance) return null;
   const speed = speedIn(text);
-  const rest = breaksIn(text);
+  const rest = breaksIn(text, speed ? (distance.km / speed.kmh) * 3600 : 0);
   if (speed) {
     const legs = distancesIn(text);
     const speeds = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(mph|km\/?h|kph|kmh)\b/gi)].map((match) => ({ kmh: toKm(number(match[1]), match[2]), said: `${match[1]} ${/^m/i.test(match[2]) ? "mph" : "km/h"}` }));

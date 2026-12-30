@@ -30,3 +30,10 @@ test("fares: reads fare basis codes and the general rules", () => {
   assert.match(ask("x", "The airline cancelled my flight. My ticket is non-refundable. Can I get a refund?").answer, /^Yes\./);
   assert.match(ask("Zephyr Air Saver").answer, /no published rules/);
 });
+
+test("fares: works out tiers, both directions and the fares of one airline", () => {
+  assert.match(ask("x", "Terms: 70% refund up to 72 hours before departure, 20% refund after that. I paid $500 and I cancel 10 hours before. Refund?").answer, /\$100 back/);
+  assert.match(ask("x", "The ticket is changeable for a fee of $90 per direction. I must change both directions and the fare went up $10 each way. Total?").answer, /\$200/);
+  assert.match(ask("Delta", "Which should I buy if I might cancel, Delta Main Basic or Main Classic?").answer, /^Main Classic/);
+  assert.match(ask("x", "Rules: changes before departure USD 70, after departure USD 130. I want to change after flying out. Cost?").answer, /130 USD/);
+});

@@ -13,7 +13,7 @@ const MILE = 1.609344;
 const MODES = [
   ["walk", /\bwalk\w*|\bon foot\b|\bhik(?:e|ing)\b/i, "Walking", "foot"],
   ["cycle", /\bcycl\w*|\bbik(?:e|ing)\b|\bbicycle\b/i, "Cycling", "bike"],
-  ["fly", /\bfly(?:ing)?\b|\bflights?\b|\bplane\b/i, "Flying", null],
+  ["fly", /\bfly(?:ing)?\b(?! (?:in|out|into)\b)|(?<!\b(?:my|our|the|a|m|am|for (?:my|a|the)) )\bflights?\b(?! (?:lands|arrives|leaves|departs|is at|at))|\bplane\b|\bby (?:air|flight)\b/i, "Flying", null],
   ["train", /\btrains?\b|\b(?:by|high-speed) rail\b|\bshinkansen\b|\beurostar\b|\bamtrak\b|\btgv\b/i, "The train", null],
   ["bus", /\b(?:by|take|taking|the|a) (?:bus|coach|metro|subway|tube)\b|\bpublic transport\w*|\btransit\b/i, "Public transport", null],
   ["drive", /./, "Driving", "car"],
@@ -33,9 +33,17 @@ async function onMap(text) {
   if (!one) return null;
   const parts = one.display_name.split(", ");
   // A map name with none of the words asked for, such as a school in the district, would mislead.
-  const asked = plain(text).split(" ").filter((word) => word.length > 3);
+  const asked = plain(text.split(",")[0]).split(" ").filter((word) => word.length > 3);
   if (asked.length && !asked.some((word) => plain(one.name ?? "").includes(word))) return { label: [text.split(",")[0], parts.at(-1)].join(", ").slice(0, 120), lat: Number(one.lat), lon: Number(one.lon) };
-  return { label: [...new Set([one.name || parts.slice(0, 2).join(" "), parts.at(-1)])].join(", ").slice(0, 120), lat: Number(one.lat), lon: Number(one.lon) };
+  return { label: [...new Set([one.name || parts.slice(0, 2).join(" "), parts.at(-1)])].join(", ").slice(0, 120), lat: Number(one.lat), lon: Number(one.lon), known: Number(one.importance) || 0 };
+}
+// A town's name can be found in several countries. Two ends far apart, with the second
+// named alone, are looked up again in the first one's country.
+async function nearby(from, text, found) {
+  const land = from.label.split(", ").at(-1);
+  if (/,/.test(text) || found.label.endsWith(land) || crow(from, found) < 2500) return found;
+  const one = await onMap(`${tidy(text)}, ${land}`).catch(() => null);
+  return one && one.known > 0.5 && one.label.endsWith(land) && plain(one.label.split(",")[0]).includes(plain(tidy(text))) && crow(from, one) < 1500 ? one : found;
 }
 export async function placeOf(raw) {
   const text = tidy(raw);
@@ -107,6 +115,10 @@ export async function tripTime({ origin = "", destination = "", question = "" })
   const places = await Promise.all([from, ...stops, to].map(placeOf));
   const lost = [from, ...stops, to].find((_, at) => !places[at]);
   if (lost) throw badInput(`I couldn't find ${tidy(lost).slice(0, 60)} on the map. Add its city and country.`);
+  if (!stops.length) {
+    const [near, far] = await Promise.all([nearby(places[0], to, places[1]), nearby(places[1], from, places[0])]);
+    if (near !== places[1]) places[1] = near; else places[0] = far;
+  }
   const [start, end] = [places[0], places.at(-1)];
   const line = crow(start, end);
   const name = `${start.label} to ${end.label}${stops.length ? ` by way of ${places.slice(1, -1).map(({ label }) => label.split(",")[0]).join(" and ")}` : ""}`;
@@ -130,7 +142,7 @@ export async function tripTime({ origin = "", destination = "", question = "" })
   const base = { origin: start.label, destination: end.label, mode: first.mode };
   if (first.none) return { ...base, duration: null, distance_km: Math.round(line), answer: `There is no road route from ${name}, because water or a gap in the road network lies between them. They are ${sizes(line)} apart in a straight line, which is about ${sayTrip((line / 800) * 3600 + 1800)} in the air.` };
 
-  const rest = breaksIn(text);
+  const rest = breaksIn(text, first.seconds);
   const total = first.seconds + rest;
   const { leave, arrive } = times(text);
   const { answer: lead, extra } = asked({ text, question, total, first, trips, leave, arrive });
@@ -161,6 +173,11 @@ function asked({ text, question, total, first, trips, leave, arrive }) {
     const door = (trip) => trip.seconds + (trip.air ? 9000 : 0);
     const best = [...trips].sort((a, b) => door(a) - door(b))[0];
     return { answer: `${best.said} is faster${best.air || trips.some((trip) => trip.air) ? " door to door, with about 2 and a half hours counted for the airport" : ""}. `, extra: {} };
+  }
+  const daily = text.match(/\b(\d{1,2}(?:\.\d+)?)[- ]?(?:hours?|hrs?|h)\b[^.?!,]{0,20}?\b(?:a|per|each|every) day\b/i);
+  if (daily && Number(daily[1]) > 0 && Number(daily[1]) <= 24) {
+    const days = Math.ceil(total / 3600 / Number(daily[1]) - 0.05);
+    return { answer: `It takes ${days} ${days === 1 ? "day" : "days"} at ${daily[1]} hours a day. `, extra: { days } };
   }
   const claim = lengths(text).filter(({ seconds, at }) => seconds >= 60 && !/\b(?:break|stop|rest|delay)/i.test(text.slice(at, at + 40))).at(0);
   if (claim && /\?|\b(?:verify|confirm|check)\b/i.test(text)) {

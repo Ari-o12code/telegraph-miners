@@ -4,12 +4,19 @@ const CASH = "(?:(US\\$|A\\$|C\\$|S\\$|\\$|£|€|₦|₹|USD|EUR|GBP|NGN|INR|AU
 const cash = (match, at = 1) => ({ value: Number((match[at + 1] ?? match[at + 2]).replaceAll(",", "")), sign: match[at] ?? match[at + 3] });
 const show = ({ value, sign }) => { const figure = value.toLocaleString("en-US", { maximumFractionDigits: 2 }); return /^[A-Za-z]{3,}$/.test(sign) ? `${figure} ${sign}` : `${sign}${figure}`; };
 const near = (text, words, after = 60) => { const match = text.match(new RegExp(`(?:${words})[^.;\\n]{0,${after}}?${CASH}`, "i")); if (match) return cash(match); const back = text.match(new RegExp(`${CASH}[^.;,\\n]{0,30}?(?:${words})`, "i")); return back ? cash(back) : null; };
-const CHANGES = "change|changes|changing|rebook\\w*|reissue\\w*|modif\\w*|amend\\w*|reschedul\\w*";
+const CHANGES = "changeable|change|changes|changing|rebook\\w*|reissue\\w*|modif\\w*|amend\\w*|reschedul\\w*";
 const CANCELS = "cancel\\w*|refund\\w*";
 
 // Fees by how long before departure: "more than 7 days before departure $50, within 7 days $150".
 function tiers(text) {
   const rows = [];
+  // "Up to 48 hours before ..., 25% after that": the second rule starts where the first ends.
+  const then = text.match(/(\d{1,3})\s?%([^.;,]{0,40})\b(?:up to|until|more than|at least)\s+([^.;,]{2,24}?)(?: before[^.;,]*)?,\s*(?:and |or |but )?(?:(\d{1,3})\s?%([^.;,]{0,20})|(nothing|no refund)[^.;,]{0,20}?)\b(?:after(?: that)?|later|otherwise|within that)/i);
+  if (then && lengths(then[3])[0]) {
+    const edge = lengths(then[3])[0].seconds;
+    const kind = /refund|back/i.test(then[2]) ? "refund" : /fee|charge|penalt/i.test(then[2]) ? "fee" : "refund";
+    return [{ edge, over: true, share: Number(then[1]), said: `${then[1]}% ${kind} up to ${then[3]} before departure` }, { edge, over: false, share: then[4] ? Number(then[4]) : null, none: then[4] ? null : "none", said: then[4] ? `${then[4]}% ${kind} after that` : "no refund after that" }];
+  }
   for (const part of text.split(/[.;\n]|,(?!\d)|\band\b/)) {
     const time = lengths(part)[0];
     const money = part.match(new RegExp(CASH, "i"));
@@ -30,8 +37,9 @@ function inTier(rows, seconds) {
 // The rules written out in the request, applied to what is asked.
 export function fromTerms(text, asked) {
   const body = asked && text.includes(asked) && text.length > asked.length + 20 ? text.replace(asked, " ") : text;
-  const shut = /\bnon-?refundable\b|\bno refunds?\b|\bnot refundable\b|\brefunds? (?:are |is )?not (?:permitted|allowed)|\bNONREF\b/i.test(body);
-  const open = /\bfully refundable\b|(?<!non-?|not |non )\brefundable\b|\brefunds? (?:are |is )?(?:permitted|allowed)/i.test(body);
+  const cancelBody = body.replace(/\bno[- ]?shows?\b[^.;\n]*/gi, " ");
+  const shut = /\bnon-?refundable\b|\bno refunds?\b|\bnot refundable\b|\brefunds? (?:are |is )?not (?:permitted|allowed)|\bNONREF\b/i.test(cancelBody);
+  const open = /\bfully refundable\b|(?<!non-?|not |non )\brefundable\b|\b(?:refunds?|cancell?ations?) (?:are |is )?(?:permitted|allowed)/i.test(body);
   const barred = /\bno changes?\b(?! fee)|\bchanges? (?:are |is )?not (?:permitted|allowed)|\bnon-?changeable\b|\bcan(?:'t|not) be changed\b/i.test(body);
   const freely = /\bfree changes?\b|\bno change fees?\b|\bchanges? (?:are |is )?free\b|\bchanges? (?:permitted |allowed )?(?:without|at no) (?:charge|fee|cost)/i.test(body);
   const changing = near(body, CHANGES);
@@ -40,30 +48,41 @@ export function fromTerms(text, asked) {
   const percent = share ? Number(share[1] ?? share[2]) : null;
   const facts = [shut, open, barred, freely, changing, cancelling, percent !== null].filter(Boolean).length;
   const rows = tiers(body);
-  // One stray fact beside an airline's name is a claim to check, and not a set of terms.
-  if (!rows && (facts < 2 || !/\b(?:fare|ticket|rule|policy|terms|condition|penalt\w*|fee|says?|states?|allows?|permits?)\b/i.test(body))) return null;
-
+  // "Before departure EUR 80, after departure EUR 150."
+  const flown = /\bafter (?!departure (?:[A-Z]{3}|[$£€\d]))(?:departure|flying|i (?:fly|leave)|the (?:outbound|first))|\b(?:already|once) (?:flown|travel\w*|left)|\bpart(?:ly|ially)? (?:used|flown)|\b(?:from|while) (?:abroad|there)\b/i.test(text);
+  const sides = ["before", "after"].map((side) => near(body, `${side} departure`, 25));
+  if (sides[0] && sides[1] && sides[0].value !== sides[1].value) {
+    const due = sides[flown ? 1 : 0];
+    return { refundable: shut ? false : null, change_fee: new RegExp(CHANGES, "i").test(body) ? due.value : null, rules: [`before departure: ${show(sides[0])}`, `after departure: ${show(sides[1])}`], answer: `It costs ${show(due)}, the fee for ${flown ? "after" : "before"} departure, plus any difference in fare. The fee ${flown ? "before" : "after"} departure is ${show(sides[flown ? 0 : 1])}.` };
+  }
   const paid = near(text, "paid|cost|price|worth|bought (?:it |the ticket )?for|ticket (?:is|was|of|for)|fare (?:is|was|of)", 25);
-  const extra = near(text, "new (?:fare|flight|ticket)[^.?]{0,20}|fare difference|difference|more expensive|costs? more|higher", 30);
+  const extra = near(text, "new (?:fare|flight|ticket)[^.?]{0,20}|fare difference|difference|more expensive|costs? more|higher|went up|goes up|rose(?: by)?", 30);
+  // One stray fact beside an airline's name is a claim to check, and not a set of terms.
+  if (!rows && ((facts < 2 && !(changing && extra)) || !/\b(?:fare|ticket|rule|policy|terms|condition|penalt\w*|fee|says?|states?|ticket|allows?|permits?)\b/i.test(body))) return null;
+
   const wantsChange = new RegExp(CHANGES, "i").test(asked) && !new RegExp(CANCELS, "i").test(asked.slice(0, Math.max(0, asked.search(new RegExp(CHANGES, "i")))));
   const base = { refundable: shut ? false : open || percent !== null || (cancelling !== null && !shut) ? true : null, change_fee: barred ? null : freely ? 0 : changing?.value ?? null, rules: body.split(/[.;\n]/).map((part) => part.trim()).filter((part) => part.length > 8).slice(0, 6) };
 
   if (rows) {
-    const ask = lengths(asked)[0] ?? lengths(text.slice(text.search(/\b(?:i|we|my|passenger)\b/i)))[0];
+    const own = lengths(text).filter(({ seconds }) => !rows.some(({ edge }) => edge === seconds));
+    const ask = own.at(-1) ?? lengths(asked)[0];
     const row = ask ? inTier(rows, ask.seconds) : null;
     if (row) {
       const cost = row.none === "free" ? "nothing" : row.none === "none" ? "the whole fare" : row.money ? show(row.money) : `${row.share}% of the fare`;
       const sum = paid && row.share && !row.money ? { value: (paid.value * row.share) / 100, sign: paid.sign } : row.money;
       const back = /\brefund|\bback\b/i.test(asked) && paid && (sum || row.none);
       const refund = back ? (row.none === "none" ? 0 : row.none === "free" ? paid.value : /refund\w*[^.;]{0,12}%|%[^.;]{0,10}refund/i.test(row.said) ? sum.value : paid.value - sum.value) : null;
-      return { ...base, change_fee: wantsChange && row.money ? row.money.value : base.change_fee, answer: `${refund !== null ? `You would get ${show({ value: refund, sign: paid.sign })} back. ` : ""}The rule that applies is "${row.said}", so it costs ${cost}${sum && !row.money ? `, which is ${show(sum)}` : ""}.` };
+      return { ...base, change_fee: wantsChange && row.money ? row.money.value : base.change_fee, answer: `${refund !== null ? `You would get ${show({ value: refund, sign: paid.sign })} back. ` : ""}The rule that applies is "${row.said}", ${/refund/i.test(row.said) && row.share ? "so the rest is lost" : `so it costs ${cost}${sum && !row.money ? `, which is ${show(sum)}` : ""}`}.` };
     }
   }
   const yesNo = /^\W*(?:can|could|is|are|does|do|will|would|may|am|if)\b/i.test(asked);
   if (wantsChange) {
     if (barred) return { ...base, answer: `${yesNo ? "No. " : ""}The rules don't allow changes to this fare${shut ? " and it is non-refundable, so a different date means buying a new ticket" : ""}.` };
     if (freely) return { ...base, answer: `${yesNo ? "Yes. " : ""}The change itself is free${extra ? `, so you pay only the ${show(extra)} difference in fare` : ", and you pay only any difference in fare"}.` };
-    if (changing) { const total = extra ? { value: changing.value + extra.value, sign: changing.sign } : null; return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}${total ? `The change costs ${show(total)}: the ${show(changing)} change fee plus ${show(extra)} difference in fare.` : `Changing it costs ${show(changing)}, plus any difference in fare.`}${shut ? " The fare is non-refundable, so cancelling gives nothing back unless the airline cancels." : ""}` }; }
+    if (changing) { const ways = /\b(?:both (?:directions|ways|flights|legs)|round[- ]trip|each way|per direction)\b/i.test(text) && /\b(?:per|each) (?:direction|way|flight|leg|sector)\b/i.test(body) && /\bboth\b|\bround[- ]trip\b/i.test(text) ? 2 : 1;
+      const people = Number(text.match(/\b(\d) (?:passengers|people|travell?ers|tickets)\b/i)?.[1] ?? 1);
+      if (ways * people > 1) { const unit = changing.value + (extra?.value ?? 0); return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}The total is ${show({ value: unit * ways * people, sign: changing.sign })}: ${show(changing)}${extra ? ` plus ${show(extra)} difference in fare` : ""}${ways > 1 ? ", for 2 directions" : ""}${people > 1 ? `${ways > 1 ? " and" : ", for"} ${people} passengers` : ""}.` }; }
+      const total = extra ? { value: changing.value + extra.value, sign: changing.sign } : null; return { ...base, answer: `${yesNo ? "Yes, for a fee. " : ""}${total ? `The change costs ${show(total)}: the ${show(changing)} change fee plus ${show(extra)} difference in fare.` : `Changing it costs ${show(changing)}, plus any difference in fare.`}${shut ? " The fare is non-refundable, so cancelling gives nothing back unless the airline cancels." : ""}` }; }
   }
   if (paid && (cancelling || percent !== null) && !shut) {
     const taken = percent !== null ? (paid.value * percent) / 100 : cancelling.value;

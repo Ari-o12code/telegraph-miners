@@ -1,7 +1,7 @@
 const CLASSES = { F: "full-fare first class", A: "first class", P: "first or premium class", J: "full-fare business class", C: "business class", D: "discounted business class", I: "discounted business class", Z: "discounted business class", R: "premium class", W: "premium economy", Y: "full-fare economy", B: "flexible economy", H: "economy", K: "discounted economy", L: "discounted economy", M: "economy", N: "discounted economy", Q: "discounted economy", S: "discounted economy", T: "discounted economy", U: "discounted economy", V: "discounted economy", X: "deeply discounted economy", G: "group or deeply discounted economy", E: "deeply discounted economy", O: "deeply discounted economy" };
 // A fare basis code such as KLX14NR. It needs a digit pair or a marker, so that plain words don't count.
 export function fromCode(text, asked) {
-  const code = text.match(/\b(?=[A-Z\d]*\d)([A-Z][A-Z\d]{4,12})\b/g)?.find((one) => !/^(?:[A-Z]{1,3}\d{1,4}|COVID\d*|EU261|UK261|A3\d\d|B7\d\d)$/.test(one) && /(?:NR|OW|RT|AP|\d{1,2}[A-Z]|[A-Z]\d{2})/.test(one)) ?? text.match(/\b([A-Z]{3,9}(?:NR|OW|RT))\b/)?.[1];
+  const code = text.match(/\b(?=[A-Z\d]*\d)([A-Z][A-Z\d]{4,12})\b/g)?.find((one) => !/^(?:[A-Z]{1,3}\d{1,4}|COVID\d*|EU261|UK261|A3\d\d|B7\d\d)$/.test(one) && /(?:NR|OW|RT|AP|\d{1,2}[A-Z]|[A-Z]\d{2})/.test(one)) ?? text.match(/\b([A-Z]{1,9}(?:NR|OW|RT))\b/)?.[1];
   if (!code || (text.trim() !== code && !/\b(?:fare|basis|code|ticket|refund\w*|mean\w*|class)\b/i.test(text))) return null;
   const cabin = CLASSES[code[0]] ?? "an airline's own class";
   const rest = code.slice(1);
