@@ -13,7 +13,10 @@ function told(text, today) {
     // The nearest word before the date says what the date is.
     const at = (pattern) => { const found = lead.match(pattern); return found ? found.index : -1; };
     const kinds = [["still", at(STILL)], ["gone", at(GONE)], ["here", at(NOW_HERE)], ["promise", at(PROMISE)]].filter(([, index]) => index >= 0).sort((a, b) => b[1] - a[1]);
-    return { iso: dayIn(match[0], today, false), kind: kinds[0]?.[0] ?? null, said: match[0] };
+    const iso = dayIn(match[0], today, false);
+    // "Says it arrives on Friday" is still a promise.
+    const kind = kinds[0]?.[0] === "here" && iso > today && /\barriv(?:e|es|ing)\b[^.?!]{0,32}$/i.test(lead) ? "promise" : kinds[0]?.[0] ?? null;
+    return { iso, kind, said: match[0] };
   }).filter((one) => one.iso);
 }
 const between = (from, to, working) => { let count = 0; for (let date = from; date < to;) { date = addDays(date, 1); if (!working || open(date)) count += 1; } return count; };
@@ -94,7 +97,7 @@ export function converted(text, today) {
   return { transit_days_min: count, transit_days_max: count, is_estimate: true, answer: `About ${count + weeks * 2}${rest ? ` to ${count + weeks * 2 + 2}` : ""} calendar days. ${count} business days is ${weeks ? `${plural(weeks, "week")}${rest ? ` and ${plural(rest, "day")}` : ""}` : plural(rest, "day")} of Monday to Friday, plus the weekends in between and any public holiday.` };
 }
 
-const WEEKEND = [
+export const WEEKEND = [
   [/\bhome delivery\b/i, "FedEx Home Delivery runs every day of the week, Sundays included, to most US homes."],
   [/\bfed\s?ex ground\b/i, "FedEx Ground delivers to businesses Monday to Friday. Homes are served by Home Delivery, which also runs at weekends."],
   [/\bpriority (?:mail )?express\b/i, "USPS Priority Mail Express can arrive any day of the year, with Sundays and holidays at extra cost in many places."],

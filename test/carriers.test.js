@@ -32,3 +32,10 @@ test("carriers: lists carriers for a place and owns up to one it doesn't know", 
   assert.equal(ask("Nowhere Couriers", "Denver, CO").serviceable, null);
   assert.throws(() => ask("", "", "Hello there"), /Name the carrier/);
 });
+
+test("carriers: answers denied claims, weekends and small territories", () => {
+  assert.match(ask("", "", "A forum says UPS doesn't deliver to Halifax, Canada. Is that true?").answer, /^No, that isn't right/);
+  assert.match(ask("", "", "Does FedEx deliver to 80202 on Sundays?").answer, /^FedEx brings Home Delivery at weekends/);
+  assert.match(ask("", "96799").area, /American Samoa/);
+  assert.match(ask("", "", "Do FedEx and DHL Express ship to North Korea?").answer, /^Neither FedEx nor DHL Express/);
+});

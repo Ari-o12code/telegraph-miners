@@ -2,6 +2,7 @@ import { badInput } from "../../lib/errors.js";
 import { countryName } from "../../lib/countries.js";
 import { NETWORKS, PHONE } from "./carriers.js";
 import { NAMES, readArea } from "./areas.js";
+import { WEEKEND } from "../arrivals/judge.js";
 
 const has = (list, code) => Boolean(list) && (list === "*" || list.split(" ").includes(code));
 const say = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
@@ -108,7 +109,29 @@ function every(area) {
   return { carrier: say(yes.map((row) => row.carrier)), area: area.label, serviceable: true, services: yes.map((row) => `${row.carrier}: ${row.services.slice(0, 3).join(", ")}`), answer: `${say(yes.map((row) => row.carrier))} ${yes.length === 1 ? "delivers" : "deliver"} to ${area.label}. ${no.length ? `${say(no.map((row) => row.carrier))} ${no.length === 1 ? "doesn't" : "don't"}. ` : ""}${area.military ? "USPS charges domestic prices for military addresses." : area.box ? "Only the postal service delivers straight to a PO Box." : "The postal service reaches every address, while couriers can add a surcharge for remote ones."}` };
 }
 
-export function serviceability({ carrier = "", area = "", question = "" }) {
+// Saturday and Sunday delivery, as each carrier runs it.
+const weekend = (text, names) => {
+  const facts = names.map((name) => WEEKEND.find(([pattern]) => pattern.test(name))?.[1]).filter(Boolean);
+  return facts.length ? facts.join(" ") : "Weekend delivery depends on the carrier and the service. Many postal services and couriers deliver parcels on Saturday in cities, while express services usually charge extra for it and few run on Sunday.";
+};
+
+export function serviceability(asked) {
+  const result = covers(asked);
+  const said = asked.question || `${asked.carrier ?? ""} ${asked.area ?? ""}`;
+  if (typeof result.serviceable !== "boolean" || !result.carrier) return result;
+  const place = readArea(asked.area ?? "", said);
+  if (/\b(?:saturdays?|sundays?|weekends?)\b/i.test(said) && result.serviceable && !place?.military) {
+    const names = NETWORKS.filter(({ said: pattern }) => pattern.test(said)).map(({ name }) => name);
+    const facts = weekend(said, names);
+    return { ...result, answer: `${facts} ${result.answer.replace(/^Yes(?:, both)?\. /, "")}` };
+  }
+  // "Someone says UPS doesn't serve Guam. Is that right?" asks about the claim.
+  const denied = /\b(?:doesn'?t|does not|don'?t|do not|can'?t|cannot|won'?t|no longer|never|isn'?t|not)\s+(?:\w+ ){0,3}?(?:serv\w*|deliver\w*|ship\w*|cover\w*|reach\w*|go to|available)\b/i.test(said) && /\b(?:is (?:that|this|it) (?:right|true|correct|so|accurate)|true\?|right\?|correct\?|verify|confirm|claims?|says?|told)\b/i.test(said);
+  if (denied && /^(?:Yes|No)\. /.test(result.answer)) return { ...result, answer: result.answer.replace(/^(?:Yes|No)\. /, result.serviceable ? "No, that isn't right. " : "Yes, that's right. ") };
+  return result;
+}
+
+function covers({ carrier = "", area = "", question = "" }) {
   const text = [question, carrier && !question.includes(carrier) ? carrier : "", area && !question.includes(area) ? area : ""].filter(Boolean).join("\n");
   if (!/[\p{L}\d]/u.test(text)) throw badInput("Name the carrier and the address or postal code to check, such as UPS and 60614.");
   const given = givenArea(question || text);
@@ -132,5 +155,5 @@ export function serviceability({ carrier = "", area = "", question = "" }) {
   const rows = networks.slice(0, 4).map((network) => one(network, place));
   const yes = rows.filter((row) => row.serviceable);
   const no = rows.filter((row) => !row.serviceable);
-  return { carrier: say(rows.map((row) => row.carrier)), area: place.label, serviceable: yes.length > 0, services: yes.flatMap((row) => row.services.slice(0, 3).map((name) => `${row.carrier} ${name}`)), answer: `${no.length ? `${yes.length ? `${say(yes.map((row) => row.carrier))} ${yes.length === 1 ? "delivers" : "deliver"} to ${place.label}, and ${say(no.map((row) => row.carrier))} ${no.length === 1 ? "doesn't" : "don't"}` : `None of ${say(rows.map((row) => row.carrier))} delivers to ${place.label}`}. ${no.map((row) => row.answer.replace(/^(?:No|Only in part|Mostly not)\. /, "")).slice(0, 2).join(" ")}` : `Yes. ${say(rows.map((row) => row.carrier))} all deliver to ${place.label}. ${yes.map((row) => `${row.carrier} offers ${say(row.services.slice(0, 3))}`).join(". ")}.`}`.replace("Yes. ", rows.length === 2 && !no.length ? "Yes, both. " : "Yes. ").replace(rows.length === 2 ? " all deliver" : "§", " deliver") };
+  return { carrier: say(rows.map((row) => row.carrier)), area: place.label, serviceable: yes.length > 0, services: yes.flatMap((row) => row.services.slice(0, 3).map((name) => `${row.carrier} ${name}`)), answer: `${no.length ? `${yes.length ? `${say(yes.map((row) => row.carrier))} ${yes.length === 1 ? "delivers" : "deliver"} to ${place.label}, and ${say(no.map((row) => row.carrier))} ${no.length === 1 ? "doesn't" : "don't"}` : (rows.length === 2 ? `Neither ${rows[0].carrier} nor ${rows[1].carrier} delivers to ${place.label}` : `None of ${say(rows.map((row) => row.carrier))} delivers to ${place.label}`)}. ${no.map((row) => row.answer.replace(/^(?:No|Only in part|Mostly not)\. /, "")).slice(0, 2).join(" ")}` : `Yes. ${say(rows.map((row) => row.carrier))} all deliver to ${place.label}. ${yes.map((row) => `${row.carrier} offers ${say(row.services.slice(0, 3))}`).join(". ")}.`}`.replace("Yes. ", rows.length === 2 && !no.length ? "Yes, both. " : "Yes. ").replace(rows.length === 2 ? " all deliver" : "§", " deliver") };
 }

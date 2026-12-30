@@ -28,3 +28,10 @@ test("returns: checks a claim, compares shops and doesn't guess", () => {
   const unknown = ask("Bob's Corner Hardware");
   assert.deepEqual([unknown.verified, unknown.return_window_days], [false, null]);
 });
+
+test("returns: a yes or no comes first when one is asked for", () => {
+  assert.match(ask("Old Navy", "I washed the shirt from Old Navy. Will they still take it?").answer, /^Not usually/);
+  assert.match(ask("IKEA", "Can I return a plant to IKEA?").answer, /^No, not usually/);
+  assert.match(ask("Target", "Can I return a blender to Target?").answer, /^Yes, within 90 days/);
+  assert.equal(ask("Decathlon").return_window_days, 30);
+});

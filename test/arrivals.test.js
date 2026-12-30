@@ -44,3 +44,10 @@ test("arrivals: compares carriers and modes, and asks for what is missing", () =
   assert.match(ask("", "", "Which is quicker from Shenzhen to Hamburg: air, rail or sea?").answer, /^Air is fastest/);
   assert.throws(() => ask("", "", "When is it coming?"), /Name the carrier/);
 });
+
+test("arrivals: names of services aren't promises, and one carrier's services compare", () => {
+  assert.match(ask("", "", "Sent by UPS 2nd Day Air on Tuesday December 22, 2026. Will it be here before new year's eve?").answer, /^Yes\. .*24 Dec 2026/);
+  assert.match(ask("", "", "Is Royal Mail Tracked 48 or Tracked 24 the quicker one?").answer, /^Royal Mail Tracked 24 is faster/);
+  assert.match(ask("", "", "A seller says FedEx Ground takes one day from Portland, Oregon to Atlanta. Realistic?").answer, /^No\./);
+  assert.match(ask("", "", "It shows out for delivery. Will I get it tonight?").answer, /same day/);
+});

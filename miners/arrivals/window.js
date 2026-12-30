@@ -21,7 +21,11 @@ function stages(text) {
   }
   return rows.length >= 2 ? rows : null;
 }
+const COUNT = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const TOPICS = [
+  [/\bout for delivery\b/i, "Out for delivery means the parcel is on the van, so it normally comes the same day, by about 8 or 9 PM local time. If it doesn't, it goes back to the depot and is usually tried again the next working day. Ask the carrier once a full day has passed."],
+  [/\b(?:label created|pre-?shipment|awaiting (?:item|collection|pick-?up)|shipping label)\b/i, "That status means the sender has made a label but the carrier hasn't scanned the parcel yet, so the delivery time hasn't started. If it stays that way for 2 or 3 working days, ask the sender whether it was handed over."],
+  [/\b(?:tracking|status)\b[^?]*\b(?:not? (?:been )?(?:updat|mov|chang)\w*|stuck|hasn'?t (?:updat|mov|chang)\w*|no updates?)|\bstuck\b[^?]*\b(?:transit|tracking)\b/i, "Tracking often stays the same for 1 to 3 days while a parcel travels between depots, and for up to a week on a sea or postal route abroad. Contact the carrier when nothing has changed for 5 working days at home or 10 abroad."],
   [/\b(?:business|working) days?\b[^?]*\b(?:calendar|weekend|mean|count|include|differen\w*|holiday)|\b(?:calendar|weekends?|saturday|sunday)\b[^?]*\b(?:business|working) days?\b|\b(?:do|does|are) weekends? count/i, "Business days are Monday to Friday, without public holidays. The count starts the working day after the carrier takes the parcel, so a 3-day service handed over on a Thursday is due the next Tuesday. Calendar days count every day, which is how sea and postal times from Asia are often quoted."],
   [/\bcut-?off\b/i, "A cut-off is the latest time a parcel can be handed over and still count as shipped that day. After it, the clock starts the next working day, which adds a day, or three over a weekend."],
   [/\bcustoms\b/i, "Customs usually clears a parcel within a day, and 1 to 3 days is common for freight. Missing papers, a vague description, unpaid duty or an inspection can add a week or more. Carriers' published times often leave customs out."],
@@ -71,13 +75,15 @@ function sideBySide(rivals, text, ends) {
 }
 
 export function deliveryWindow({ carrier: given = "", route = "", question = "" }, now = Date.now()) {
-  const text = [question, route && !question.includes(route) ? route : "", given && !question.includes(given) ? given : ""].filter(Boolean).join("\n");
+  const text = [question, route && !question.includes(route) ? route : "", given && !question.includes(given) ? given : ""].filter(Boolean).join("\n").replace(new RegExp(`\\b(${COUNT.join("|")})(?=[- ](?:(?:business|working|calendar)[- ])?days?\\b)`, "gi"), (word) => String(COUNT.indexOf(word.toLowerCase()) + 1));
+  // "FedEx 2Day" and "3 Day Select" are names and not promises.
+  const plain = text.replace(/\b(fed\s?ex|ups|usps)(?:\s+express)?\s+[23](?:nd|rd)?[- ]?day\b(?!s| (?:window|promise|estimate|quote))/gi, "$1");
   if (!/\p{L}/u.test(text)) throw badInput("Name the carrier and the route, such as FedEx Ground from Chicago to Miami.");
   const today = new Date(now).toISOString().slice(0, 10);
   const carrier = CARRIERS.find(({ said }) => said.test(given)) ?? CARRIERS.find(({ said }) => said.test(text)) ?? null;
   const freight = (carrier && !/\b(?:ltl|ftl|truckload|ocean|sea freight|air freight|freight)\b/i.test(text)) ? null : FREIGHT.find(({ said }) => said.test(given)) ?? FREIGHT.find(({ said }) => said.test(text)) ?? null;
   const ends = readRoute(route, question || text);
-  const stated = text.match(/\b(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})[- ]*(business|working|calendar)?[- ]*days?\b(?! (?:late|overdue|ago))/i) ?? text.match(/\b(\d{1,2})(?=[- ]*(business|working|calendar)?[- ]*days?\b(?! (?:late|overdue|ago)))/i);
+  const stated = plain.match(/\b(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})[- ]*(business|working|calendar)?[- ]*days?\b(?! (?:late|overdue|ago))/i) ?? plain.match(/\b(\d{1,2})(?=[- ]*(business|working|calendar)?[- ]*days?\b(?! (?:late|overdue|ago)))/i);
   const { start, due } = days(text, today);
   const topic = TOPICS.find(([pattern]) => pattern.test(text));
   const line = LINES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
@@ -88,12 +94,23 @@ export function deliveryWindow({ carrier: given = "", route = "", question = "" 
   const modes = byMode(text, ends, ends?.[0] && ends[1] ? milesBetween(...ends) : null, land);
   if (modes) return { carrier: null, route: ends[0] ? `${ends[0].name} to ${ends[1].name}` : null, ...modes };
   // A parcel that has arrived, or is still out, is judged against the promise, or the published time.
-  const quoted = text.match(/\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business|working|calendar)?[- ]*days?\b(?!\s+(?:late|overdue|ago|after|early))/i);
+  const quoted = plain.match(/\b(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?[- ]*(business|working|calendar)?[- ]*days?\b(?!\s+(?:late|overdue|ago|after|early))/i);
   const promise = quoted ? { range: [Number(quoted[1]), Number(quoted[2] ?? quoted[1])], working: /business|working/i.test(quoted[3] ?? "") || (!quoted[3] && /\b(?:business|working) days?\b/i.test(text)) } : null;
   const usual = carrier && !freight ? pick(carrier, text, ends?.[1] ? (ends[0]?.country ?? carrier.from ?? ends[1].country) === ends[1].country : true, ends?.[0] && ends[1] ? milesBetween(...ends) : null, ends?.[0]?.country ?? carrier.from, ends?.[1]?.country) : null;
   const judged = kept(text, today, promise, usual && { range: usual.range, working: !carrier.calendar }, usual && nameOf(carrier, usual.service));
   if (judged) return { carrier: carrier?.name ?? null, route: ends?.[0] && ends[1] ? `${ends[0].name} to ${ends[1].name}` : null, ...judged };
 
+  // Two services of one carrier side by side.
+  if (carrier && !freight && usual && /\b(?:or|vs|versus|compare\w*|faster|quicker|than|between|differen\w*)\b/i.test(text)) {
+    const home = ends?.[1] ? (ends[0]?.country ?? carrier.from ?? ends[1].country) === ends[1].country : !/\binternational|\babroad|\boverseas/i.test(text);
+    const miles = ends?.[0] && ends[1] ? milesBetween(...ends) : null;
+    const both = carrier.services.filter(([, pattern]) => pattern.test(text.replace(carrier.said, " "))).map(([name]) => ({ name, found: pick({ ...carrier, services: carrier.services.filter((one) => one[0] === name), usual: [name, name] }, text, home, miles, ends?.[0]?.country ?? carrier.from, ends?.[1]?.country) })).filter(({ found }) => found?.range).sort((a, b) => a.found.range[1] - b.found.range[1] || a.found.range[0] - b.found.range[0]);
+    if (both.length === 2) {
+      const [quick, slow] = both; const unit = carrier.calendar ? "day" : "business day";
+      const level = quick.found.range.join() === slow.found.range.join();
+      return { carrier: carrier.name, service: quick.name, transit_days_min: quick.found.range[0], transit_days_max: quick.found.range[1], unit: `${unit}s`, is_estimate: true, answer: `${level ? `${carrier.name} ${quick.name} and ${slow.name} take about the same time` : `${carrier.name} ${quick.name} is faster`}${ends?.[0] && ends[1] ? `, ${ends[0].name} to ${ends[1].name}` : ""}: it takes ${span(quick.found.range, unit)}, and ${slow.name} takes ${span(slow.found.range, unit)}. These are estimates from published service times.` };
+    }
+  }
   const parts = stages(text);
   if (parts) return summed(parts, { text, start, due, ends, carrier });
   const rivals = CARRIERS.filter(({ said }) => said.test(question || text));

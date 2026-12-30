@@ -6,7 +6,7 @@ const STATES = "005 NY|010-027 MA|028-029 RI|030-038 NH|039-049 ME|050-059 VT|06
 export const NAMES = Object.fromEntries("AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC Washington, DC|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington State|WV West Virginia|WI Wisconsin|WY Wyoming|PR Puerto Rico|VI the US Virgin Islands|GU Guam|AE military mail for Europe and the Middle East|AP military mail for the Pacific|AA military mail for the Americas".split("|").map((row) => [row.slice(0, 2), row.slice(3)]));
 export const stateOfZip = (zip) => { const three = Number(zip.slice(0, 3)); return STATES.find(({ low, high }) => three >= low && three <= high)?.state ?? null; };
 
-const LAND = { PR: "PR", VI: "VI", GU: "GU" };
+const LAND = { PR: "PR", VI: "VI", GU: "GU", AS: "AS", MP: "MP" };
 const TERRITORIES = [["PR", /\bpuerto rico\b/i], ["VI", /\b(?:us |u\.s\. )?virgin islands\b/i], ["GU", /\bguam\b/i], ["AS", /\bamerican samoa\b/i], ["MP", /\bnorthern mariana|\bsaipan\b/i]];
 NAMES.AS = "American Samoa";
 NAMES.MP = "the Northern Mariana Islands";
@@ -33,7 +33,7 @@ export function readArea(area, text) {
     const end = town && !/^(?:USA?|United)$/.test(town) ? endOf(town) : null;
     if (end?.country && end.country !== "US") return { ...extra, country: end.country, state: null, lat: end.lat, label: `${zip[1]} ${end.name}` };
     if (zip && !/\b(?:germany|france|spain|italy|mexico|turkey|thailand|malaysia|indonesia|finland|sweden|poland|ukraine|kenya|saudi|korea|egypt)\b/i.test(source) && !(other && other !== "US")) {
-      const state = stateOfZip(zip[1]);
+      const state = zip[1] === "96799" ? "AS" : /^9695[012]$/.test(zip[1]) ? "MP" : stateOfZip(zip[1]);
       if (!state) return { ...extra, country: "US", invalid: true, label: `ZIP ${zip[1]}` };
       return { ...extra, country: LAND[state] ?? "US", state, military: /^A[EAP]$/.test(state), label: `ZIP ${zip[1]}${/^A[EAP]$/.test(state) ? `, ${NAMES[state]}` : `, in ${NAMES[state]}`}` };
     }
