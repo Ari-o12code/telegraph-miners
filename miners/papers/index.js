@@ -13,7 +13,7 @@ export default createService({
     "/v1/papers": {
       params: { query: { required: true, max: 600 } },
       reads: "query",
-      handle: (params) => cache.get(params.query.toLowerCase(), 3_600_000, () => searchPapers(params)),
+      handle: (params) => cache.get(`${params.query}|${params.question ?? ""}`.toLowerCase(), 3_600_000, () => searchPapers(params)),
     },
   },
 });

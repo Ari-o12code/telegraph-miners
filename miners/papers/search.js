@@ -14,7 +14,10 @@ const RECENT_YEARS = 2;
 const ASKING = /\b(?:please|identify|locate|retrieve|return|(?:list |show |and )*(?:the )?(?:first|top|main|initial)(?: \w+)? (?:results?|hits?|matches|entries)|results?(?=\W*$)|dated|can you|could you|find|search(?: for)?|list|show|give|get|me|i need|i want|look(?:ing)? for|what are|what is|which|are there|is there|any|some|the|most|top|best|key|relevant|important|influential|seminal|notable|recent(?:ly)?|latest|new(?= (?:papers?|articles?|research|stud(?:y|ies)|publications?|preprints?|work)\b)|newest|published|peer[- ]reviewed|academic|scholarly|scientific|research|papers?|articles?|publications?|studies|study|literature|preprints?|journal|dois?|titles?|names?|cited|highly|about|regarding|concerning|related to|that (?:discuss|cover|address|study|examine)|discussing|covering|topic|subject|with their|and their|on arxiv|in crossref)\b/gi;
 const SMALL = new Set("a an the of in on for and or to with by from at as is are was be how do does what which their its it this that via using based into between among than".split(" "));
 
-const plain = (text) => String(text ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Journals put a mark in front of the title of a retracted paper.
+const MARK = /^(?:retracted(?: article)?|withdrawn(?: article)?)\s*[:.\u2013-]\s*/i;
+const GREEK = { "\u03b1": "alpha", "\u03b2": "beta", "\u03b3": "gamma", "\u03b4": "delta", "\u03ba": "kappa", "\u03bc": "mu" };
+const plain = (text) => String(text ?? "").replace(MARK, "").replace(/[\u03b1-\u03b4\u03ba\u03bc]/g, (letter) => GREEK[letter]).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const stem = (word) => (word.length > 4 ? word.replace(/(?:ies|es|s)$/, "") : word);
 export const wordsOf = (text) => [...new Set(plain(text).split(" ").filter((word) => word.length > 1 && !SMALL.has(word)).map(stem))];
 const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'", "&ndash;": "\u2013", "&mdash;": "\u2013" };
@@ -117,7 +120,7 @@ export function rank(topic, items, query = topic) {
   const exact = [plain(topic), plain(query)];
   const top = Math.max(1, ...items.map(({ score }) => score));
   const seen = new Set();
-  return items.filter(({ title, doi }) => title.length > 8 && !/^10\.\d/.test(title) && /^10\.\d{4,9}\/\S{1,150}$/.test(doi) && !/^(?:correction|erratum|corrigendum|retract|review for|author response|decision letter)/i.test(title)).map((item, place) => {
+  return items.filter(({ title, doi }) => title.length > 8 && !/^10\.\d/.test(title) && /^10\.\d{4,9}\/\S{1,150}$/.test(doi) && !/^(?:correction|erratum|corrigendum|retraction\b|faculty opinions|review for|author response|decision letter)/i.test(title)).map((item, place) => {
     const words = new Set(wordsOf(item.title));
     const covers = wanted.filter((word) => words.has(word)).length / wanted.length;
     // "LoRA: Low-Rank Adaptation of ..." is often asked for without its short name.
@@ -129,25 +132,70 @@ export function rank(topic, items, query = topic) {
 
 const cut = (text, max) => (text.length <= max ? text : `${text.slice(0, max - 3).replace(/\s+\S*$/, "")}...`);
 
+const STATUS = /\bretract\w*|\bwithdrawn\b|\bbibliographic\b|\bexpressions? of concern\b|\b(?:reliab|valid|trustworth|credib)\w*|\bstill (?:stand|hold)s?\b|\b(?:publication|citation) (?:status|details|record)\b|\b(?:ok(?:ay)?|safe|fine|right) to (?:cite|use|rely)|\b(?:cite|citing|rely|relying)\b|\b(?:be cited|relied on)\b/i;
+const DAY = ({ updated }) => (updated?.["date-parts"]?.[0] ?? []).map((part) => String(part).padStart(2, "0")).join("-");
+const NOTICES = { retraction: "retracted", withdrawal: "withdrawn", removal: "removed", "partial_retraction": "partly retracted", "expression_of_concern": "given an expression of concern", correction: "corrected", corrigendum: "corrected", erratum: "corrected" };
+
+// What the registry says has happened to a paper since it came out.
+export function statusOf(item) {
+  const title = tidy(item.title?.[0]);
+  const own = item.DOI;
+  const seen = new Set();
+  const notices = (item["updated-by"] ?? []).map((one) => ({ kind: NOTICES[String(one.type).replaceAll("-", "_")] ?? null, date: DAY(one), doi: String(one.DOI ?? "") }))
+    .filter(({ kind }) => kind).sort((a, b) => (a.doi === own) - (b.doi === own) || b.date.localeCompare(a.date)).filter(({ kind }) => !seen.has(kind) && seen.add(kind));
+  const gone = notices.find(({ kind }) => /^(?:retracted|withdrawn|removed)$/.test(kind)) ?? (MARK.test(title) ? { kind: /^withdrawn/i.test(title) ? "withdrawn" : "retracted" } : null);
+  const said = ({ kind, date, doi }) => `${kind}${date ? ` on ${date}` : ""}${doi ? ` (notice DOI ${doi})` : ""}`;
+  const names = (item.author ?? []).map(({ family, name }) => tidy(family ?? name)).filter(Boolean);
+  const by = names.length > 3 ? `${names[0]} and ${names.length - 1} others` : names.join(", ").replace(/, (?=[^,]*$)/, " and ");
+  const where = [item.volume && `volume ${item.volume}`, item.issue && `issue ${item.issue}`, item.page && (/^(\w+)-\1$/.test(item.page) ? `page ${item.page.split("-")[0]}` : `${/-/.test(item.page) ? "pages" : "page"} ${item.page}`)].filter(Boolean).join(", ");
+  const venue = tidy(item["container-title"]?.[0]) || tidy(item.publisher);
+  const others = notices.filter((one) => one !== gone);
+  const record = `"${title.replace(MARK, "")}"${by ? `, by ${by},` : ""} ${item.type === "posted-content" ? "was posted" : "was published"}${venue ? ` in ${venue}` : ""}${year(item) ? ` in ${year(item)}` : ""}${where ? ` (${where})` : ""}, DOI ${item.DOI}.`;
+  const verdict = gone
+    ? `This paper was ${said(gone)}. Don't rely on its findings, and cite it only as a ${gone.kind} paper.`
+    : others.length ? `This paper has not been retracted, but it has been ${others.map(said).join(" and ")}. Read that notice before you rely on it.` : "This paper has not been retracted: Crossref, which holds the Retraction Watch records, lists no retraction, correction or expression of concern for it. That says nothing on how strong its evidence is.";
+  return { retracted: Boolean(gone), notices: notices.map(said), told: `${verdict} ${record}${gone && others.length ? ` It was also ${others.map(said).join(" and ")}.` : ""} It has ${(item["is-referenced-by-count"] ?? 0).toLocaleString("en-US")} citations in Crossref.` };
+}
+
 async function byDoi(doi) {
   const { status, data } = await whenFree(() => fetchJson(`https://${CROSSREF}/works/${encodeURIComponent(doi)}`, { hosts: [CROSSREF], name: "Crossref", timeoutMs: 20_000 }), waits.pauses);
   if (status === 404) throw notFound(`Crossref has no paper with the DOI ${doi.slice(0, 80)}.`);
   const item = data.message;
-  return { total: 1, items: [{ title: tidy(item.title?.[0]), doi: item.DOI, year: year(item), cited: item["is-referenced-by-count"] ?? 0, author: tidy(item.author?.[0]?.family), venue: tidy(item["container-title"]?.[0]), from: "Crossref", covers: 1 }] };
+  return { total: 1, items: [{ title: tidy(item.title?.[0]), doi: item.DOI, year: year(item), cited: item["is-referenced-by-count"] ?? 0, author: tidy(item.author?.[0]?.family), venue: tidy(item["container-title"]?.[0]), from: "Crossref", covers: 1 }], status: statusOf(item) };
 }
 
-export async function searchPapers({ query }) {
-  const doi = query.match(/\b10\.\d{4,9}\/[^\s"<>]+/)?.[0].replace(/[).,;?]+$/, "");
+// The paper that a question on its status names by title. Letters and notices share titles, so a marked one comes first, then the most cited.
+async function byTitle(query, question) {
+  const title = (/["\u201c]([^"\u201d]{12,300})["\u201d]/.exec(`${query} ${question}`)?.[1] ?? query).replace(MARK, "");
+  const wanted = wordsOf(title);
+  if (wanted.length < 3) return null;
+  const { items } = await askCrossref({}, `query.title=${encodeURIComponent(title)}&rows=20`, 12_000, waits.pauses);
+  const near = items.filter(({ title: other }) => { const words = wordsOf(other); return words.filter((word) => wanted.includes(word)).length / new Set([...words, ...wanted]).size >= 0.8 && !/^(?:retraction|expression|correction|erratum|corrigendum|comment)\b/i.test(other); });
+  const [best] = near.sort((a, b) => MARK.test(b.title) - MARK.test(a.title) || b.cited - a.cited);
+  return best ? byDoi(best.doi) : null;
+}
+
+const doiIn = (text) => {
+  const doi = text.match(/\b10\.\d{4,9}\/[^\s"<>]+/)?.[0].replace(/[.,;?]+$/, "");
+  return doi && doi.split(")").length > doi.split("(").length ? doi.replace(/\)[^)]*$/, "") : doi;
+};
+
+export async function searchPapers({ query, question = "" }) {
+  const asksStatus = STATUS.test(question) || STATUS.test(query);
+  const doi = doiIn(query) ?? (asksStatus ? doiIn(question) : undefined);
   const paperId = query.match(/arxiv\S{0,12}?[.:/\s](\d{4}\.\d{4,5})/i)?.[1];
   let total;
   let found;
   let topic = query;
+  let status = null;
   if (paperId) {
     const { items } = await whenFree(() => askArxiv(`id_list=${paperId}`), waits.pauses);
     found = items.filter(({ title, doi: id }) => id && title !== "Error").slice(0, 1).map((item) => ({ ...item, covers: 1 }));
     total = found.length;
-  } else if (doi) ({ total, items: found } = await byDoi(doi));
-  else {
+  } else if (doi) ({ total, items: found, status } = await byDoi(doi));
+  const titled = !found && asksStatus && await byTitle(query, question).catch(() => null);
+  if (titled) ({ total, items: found, status } = titled);
+  if (!found) {
     const asked = readTopic(query);
     topic = asked.topic;
     const [cross, archive, ...cited] = await settleSoon([crossref(asked), arxiv(asked, query), openAlex(asked), classics(asked), dataCite(asked)], () => ({ status: "rejected", reason: unavailable("Crossref did not answer in time. Try again shortly.") }));
@@ -164,9 +212,10 @@ export async function searchPapers({ query }) {
   const line = ({ title, author, year: when, doi: id }) => `"${title}" (${[author, when].filter(Boolean).join(", ")}, DOI ${id})`;
   const sources = [...new Set(papers.map(({ from }) => from))].join(", ").replace(/, (?=\w+$)/, " and ");
   return {
+    ...(status ? { retracted: status.retracted, notices: status.notices, whole: true } : {}),
     query: topic, paper_titles: papers.map(({ title }) => title), dois: papers.map(({ doi: id }) => id), total_matches: total,
     brief: cut(papers.length === 1 ? `Best match: ${papers[0].title}` : `${papers.length} papers, led by ${papers[0].title}`, 79),
     years: papers.map(({ year: when }) => when), source: sources,
-    answer: `${papers.length === 1 ? "The closest paper" : `The ${papers.length} closest papers`} on ${cut(topic, 100)}: ${papers.map(line).join("; ")}. Found through ${sources}.`,
+    answer: status ? `${status.told} Found through ${sources}.` : `${papers.length === 1 ? "The closest paper" : `The ${papers.length} closest papers`} on ${cut(topic, 100)}: ${papers.map(line).join("; ")}. Found through ${sources}.`,
   };
 }
