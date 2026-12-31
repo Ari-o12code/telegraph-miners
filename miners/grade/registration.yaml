@@ -4,7 +4,7 @@ slug: plain-answer-grade
 protocol: generic
 name: Plain Answer Grade
 description: >-
-  How good a language model's answer is, as a rating and a score out of 10, with its strengths and errors named. Solves the task first, then checks the facts, sums and instructions in the answer against it.
+  How good a language model's answer is, as a rating and a score out of 10, with its strengths and errors named and the deciding point. Solves the task first, then checks the facts, sums and instructions in the answer against it.
 base_url: https://miner-grade.plain-checks.workers.dev
 auth:
   type: none

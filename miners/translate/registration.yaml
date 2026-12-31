@@ -4,7 +4,7 @@ slug: plain-translation
 protocol: generic
 name: Plain Translation
 description: >-
-  A text translated into the language asked for, in natural words and the tone of the original. Keeps names, numbers and links as they are, and notes a choice that the reader should know about.
+  A text translated into the language asked for, in natural words and the tone of the original. Keeps names, numbers, links and line breaks as they are, and notes a choice that the reader should know about.
 base_url: https://miner-translate.plain-checks.workers.dev
 auth:
   type: none

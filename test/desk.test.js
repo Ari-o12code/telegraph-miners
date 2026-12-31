@@ -246,3 +246,8 @@ test("every miner says what is missing when it is called with nothing", async ()
     }
   }
 });
+
+test("audit: a question on one weakness is answered beside the pattern checks", async () => {
+  const { answer } = await audit({ contract: "function draw() external { winner = players[uint(blockhash(block.number - 1)) % players.length]; }", question: "Is the block hash a safe source of randomness here?" }, out);
+  assert.match(answer, /verifiable random/);
+});

@@ -4,7 +4,7 @@ slug: plain-fact-check
 protocol: generic
 name: Plain Fact Check
 description: >-
-  Whether a claim is true, false, misleading or can't be verified, with the fact that decides it and the sources that say so. Reads Wikipedia, and study abstracts for claims about science and health.
+  Whether a claim is true, false, misleading or can't be verified, with the fact that decides it and the sources behind it. Reads Wikipedia, and study abstracts for claims about science and health.
 base_url: https://miner-facts.plain-checks.workers.dev
 auth:
   type: none

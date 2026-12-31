@@ -60,7 +60,10 @@ export async function audit({ contract, question = "" }, ai) {
     if (!read && !code) {
       return { ...judgeDesign(whole), owner_powers: [], judged_by: "known weaknesses" };
     }
+    // The weakness that the question asks about, beside what the patterns see.
+    const asked = question ? judgeDesign(question) : null;
+    const topic = asked && !/^(?:No vulnerability|The description names)/.test(asked.answer) ? asked.answer : "";
     const summary = known.length ? "These come from pattern checks of the source." : "None of the pattern checks matched, which is no proof that it is safe.";
-    return report({ findings: known.map(({ severity, title, where }) => ({ severity, title: `${title}${where ? ` in ${where}` : ""}` })), risk: known[0]?.severity ?? "none", summary, ...shared, judgedBy: "pattern checks" });
+    return report({ findings: known.map(({ severity, title, where }) => ({ severity, title: `${title}${where ? ` in ${where}` : ""}` })), risk: known[0]?.severity ?? "none", summary: `${summary}${topic ? ` ${topic}` : ""}`, ...shared, judgedBy: "pattern checks" });
   }
 }
