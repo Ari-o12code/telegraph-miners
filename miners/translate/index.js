@@ -8,7 +8,7 @@ export default createService({
   about: {
     service: "Translation",
     paths: ["/v1/translate?text=Good%20morning&target_language=French"],
-    sources: ["the text you send", "a language model", "MyMemory"],
+    sources: ["the text you send", "a language model"],
   },
   tellsRefusals: true,
   kinds: { sentence: /\?|\s\S+\s\S+\s/, link: /https?:/i, lines: /\n/, digits: /\d/ },

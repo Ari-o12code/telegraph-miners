@@ -85,7 +85,7 @@ Small services that answer single, checkable questions for the Telegraph network
 | `research` | `/v1/research?question=` | A cited paragraph on a research question | OpenAlex, Europe PMC, Wikipedia, a language model |
 | `facts` | `/v1/fact?claim=` | Whether a claim is true, with the fact that decides it | Wikipedia, OpenAlex, Europe PMC, a language model |
 | `critique` | `/v1/code-review?code=` | A review of pasted code or of a public GitHub change | GitHub, a language model |
-| `translate` | `/v1/translate?text=&target_language=` | A text in another language | A language model, MyMemory |
+| `translate` | `/v1/translate?text=&target_language=` | A text in another language | A language model |
 | `reader` | `/v1/extract?content=&fields=` | The values asked for, out of a text or a web page | The page itself, a language model, with patterns behind it |
 | `sentiment` | `/v1/sentiment?text=` | The sentiment of a text, with a score and the reason | A language model, with word lists behind it |
 
