@@ -19,7 +19,13 @@ async function onRecord(name, question) {
   return out("documented fraud case", 0.95, "documented case", told.map((line) => clean(line, 160)), `${yes}${page.title} is a documented fraud case. ${told[0] === lines[0] ? "" : `${lines[0]} `}${told.join(" ")}`, ["Wikipedia"]);
 }
 
-export async function detectFraud({ subject, question = "" }) {
+export async function detectFraud(params) {
+  const { answer, ...rest } = await judge(params);
+  const [first, second = ""] = answer.split(/(?<=[a-z\d)"][.!?])\s+(?=[A-Z])/);
+  return { subject: clean(params.subject, 200), ...rest, summary: clean(`${first} ${second}`, 400), answer };
+}
+
+async function judge({ subject, question = "" }) {
   const text = clean([question && !subject.includes(question) ? question : "", subject].filter(Boolean).join("\n"), 6000);
   if (!/\p{L}{3}/u.test(text)) throw badInput("Send the message, offer or payment to check for fraud.");
   // The words of the request are not signs in the message.
