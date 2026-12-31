@@ -51,7 +51,10 @@ export async function audit({ contract, question = "" }, ai) {
       const worst = list.reduce((most, { severity }) => Math.max(most, LEVELS.indexOf(severity)), 0);
       return { findings: list, risk: LEVELS[worst], summary: said };
     }, { maxTokens: 3000 });
-    if (found.general) return explained(found);
+    if (found.general) {
+      const { risk_level, safe, vulnerability_count, findings: named, fixes } = judgeDesign(whole);
+      return { ...(named.length ? { risk_level, safe, vulnerability_count, findings: named, fixes } : {}), ...explained(found) };
+    }
     return report({ ...found, ...shared, judgedBy: MODEL_NAME });
   } catch (error) {
     if (!read && !code) {

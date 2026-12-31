@@ -78,3 +78,10 @@ test("fraud: recruiting pay and passed-on overpayments are named", async () => {
   const car = await detectFraud({ subject: "The bank transfer for my used car came through $450 too high, and the buyer asks me to send the surplus to his shipping agent." });
   assert.equal(car.fraud_type, "overpayment fraud");
 });
+
+test("audit: a general question about a weakness keeps its risk fields", async () => {
+  const ai = { run: async () => ({ choices: [{ message: { content: JSON.stringify({ general: true, answer: "Reentrancy lets a receiver call back before the balance changes." }) } }] }) };
+  const said = await audit({ contract: "How does a reentrancy attack drain a vault that pays before it updates the balance?" }, ai);
+  assert.equal(said.risk_level, "high");
+  assert.match(said.answer, /call back/);
+});
