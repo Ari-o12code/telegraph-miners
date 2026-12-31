@@ -4,7 +4,7 @@ slug: plain-invoice-reconcile
 protocol: generic
 name: Plain Invoice Reconcile
 description: >-
-  Whether an invoice matches the ledger, bank or payment records, and by how much it is out. Reads the figures from plain text, tables or JSON, adds them up in code to the cent, and explains the cause, such as a short payment, a double posting, a wrong tax or a missing entry.
+  Whether an invoice matches the ledger, bank or payment records, and by how much it is out. Reads the figures from plain text, tables or JSON, checks the lines, tax and total in code to the cent, and explains the cause, such as a short payment, a double posting, a wrong tax or a missing entry.
 base_url: https://miner-ledger.plain-checks.workers.dev
 auth:
   type: none

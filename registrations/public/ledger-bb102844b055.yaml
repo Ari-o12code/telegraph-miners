@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: plain-invoice-reconcile
+protocol: generic
+name: Plain Invoice Reconcile
+description: >-
+  Whether an invoice matches the ledger, bank or payment records, and by how much it is out. Reads the figures from plain text, tables or JSON, checks the lines, tax and total in code to the cent, and explains the cause, such as a short payment, a double posting, a wrong tax or a missing entry.
+base_url: https://miner-ledger.plain-checks.workers.dev
+auth:
+  type: none
+rate_limit_per_sec: 2
+circuit_threshold: 5
+circuit_cooldown_seconds: 60
+errors:
+  message_path: error
+  code_path: code
+endpoints:
+  - path: /v1/reconcile
+    external_path: /v1/reconcile
+    method: GET
+    description: Whether one set of invoices agrees with the ledger, with the exact discrepancy and its likely cause.
+    intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
+    params:
+      query:
+        required:
+          - name: invoice
+            type: string
+            intents: ["*"]
+            description: The invoice or invoices, with every number, line, amount, tax and date.
+        optional:
+          - name: ledger
+            type: string
+            intents: ["*"]
+            description: The ledger, bank or payment entries to match them with, with every amount and date.
+          - name: question
+            type: string
+            intents: ["*"]
+            description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+semantics:
+  supported_intents: [INVOICE_LEDGER_RECONCILE_GENERAL]
+  signal_mapping:
+    reason_field: answer
+input_schema:
+  type: object
+  required: [invoice]
+  properties:
+    invoice:
+      type: string
+      description: The invoice or invoices, with every number, line, amount, tax and date.
+    ledger:
+      type: string
+      description: The ledger, bank or payment entries to match them with, with every amount and date.
+    question:
+      type: string
+      description: The complete question in plain words, copied word for word with every detail in it. At most 6000 characters.
+output_schema:
+  type: object
+  required: [answer]
+  properties:
+    reconciled: { type: [boolean, "null"] }
+    discrepancy: { type: [number, "null"] }
+    difference: { type: [number, "null"] }
+    invoice_total: { type: [number, "null"] }
+    ledger_total: { type: [number, "null"] }
+    currency: { type: [string, "null"] }
+    issues: { type: [array, "null"], items: { type: string } }
+    explanation: { type: [string, "null"] }
+    judged_by: { type: [string, "null"] }
+    answer: { type: string }
+    found: { type: [boolean, "null"] }
+    code: { type: [string, "null"] }
+intent_mapping:
+  INVOICE_LEDGER_RECONCILE_GENERAL:
+    endpoint: /v1/reconcile
+    input:
+      invoice: { from: invoice }
+      ledger: { from: ledger }
+      question: { from: question }
+    output:
+      reconciled: { path: reconciled }
+      discrepancy: { path: discrepancy }
+      explanation: { path: explanation }
