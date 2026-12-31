@@ -15,6 +15,8 @@ import { delayRisk } from "../miners/shipments/delay.js";
 import { byRules as documentRules } from "../miners/documents/rules.js";
 import { byRules as orderRules } from "../miners/orders/rules.js";
 import { byRules as ticketRules, resolveTicket } from "../miners/tickets/resolve.js";
+import { split } from "../miners/translate/memory.js";
+import { translate } from "../miners/translate/translate.js";
 import { json, mockFetch } from "./helpers.js";
 
 const NOW = Date.parse("2026-12-29T12:00:00Z");
@@ -245,4 +247,12 @@ test("every miner says what is missing when it is called with nothing", async ()
       assert.ok(status === 400 || status === 200, `${name} ${query} ${status}`);
     }
   }
+});
+
+test("translate: a translation memory answers when the model is out", async () => {
+  mockFetch({ "api.mymemory.translated.net": ({ search }) => json({ responseStatus: 200, responseData: { translatedText: `le magasin ouvre à midi (${new URLSearchParams(search).get("langpair")})`, detectedLanguage: "en" } }) });
+  const said = await translate({ text: "Translate to French: The shop opens at noon." }, out);
+  assert.match(said.translation, /^le magasin.*Autodetect\|fr/);
+  assert.equal(said.target_language, "French");
+  assert.equal(split("How do you say \"thank you\" in Japanese?").body, "thank you");
 });
