@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { afterEach, mock, test } from "node:test";
@@ -230,4 +231,18 @@ test("ledger and documents read more shapes without a model", async () => {
   assert.equal(await paper("Site plan from 1975 with GPS positions printed in the margin."), "suspicious");
   const md5 = (text) => createHash("md5").update(text).digest("hex");
   assert.equal(await paper(`List: a.tif ${md5("1")}, b.tif ${md5("2")}. Again: a.tif ${md5("1")}, b.tif ${md5("2")}`), "authentic");
+});
+
+test("every miner says what is missing when it is called with nothing", async () => {
+  const limit = { limit: async () => ({ success: true }) };
+  for (const name of readdirSync(new URL("../miners/", import.meta.url))) {
+    // Some only load inside Cloudflare's runtime.
+    const service = (await import(`../miners/${name}/index.js`).catch((error) => { if (error.code !== "ERR_UNSUPPORTED_ESM_URL_SCHEME") throw error; }))?.default;
+    if (!service) continue;
+    const [path] = readFileSync(new URL(`../miners/${name}/registration.yaml`, import.meta.url), "utf8").match(/(?<=- path: )\S+/);
+    for (const query of ["", "?question="]) {
+      const { status } = await service.fetch(new Request(`https://miner.test${path}${query}`), { CALLER_LIMIT: limit, TOTAL_LIMIT: limit });
+      assert.ok(status === 400 || status === 200, `${name} ${query} ${status}`);
+    }
+  }
 });

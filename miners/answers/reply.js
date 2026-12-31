@@ -27,7 +27,7 @@ async function nearest(question, given) {
 }
 
 export async function reply({ question }, ai, now = Date.now()) {
-  if (!/\p{L}{2}|\d/u.test(question)) throw badInput("Send the question to answer.");
+  if (!/\p{L}{2}|\d/u.test(question ?? "")) throw badInput("Send the question to answer.");
   const given = question.length > 700 || /\b(?:context|passage|according to the (?:text|passage|following)|based on the (?:text|passage|following))\b/i.test(question);
   const notes = given ? [] : await lookUp(question).catch(() => []);
   const text = [question, notes.length && `[Looked up in Wikipedia: ${notes.map(({ title, text: body }) => `${title}: ${body}`).join(" | ")}]`, `[Today is ${new Date(now).toISOString().slice(0, 10)}.]`].filter(Boolean).join("\n\n");
