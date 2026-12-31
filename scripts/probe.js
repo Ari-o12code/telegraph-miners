@@ -1,0 +1,3 @@
+const N="https://devnode.telegraphprotocol.com/api";
+for(const id of [7870,7871,7889,7891,7893,7894,7895,7896,7897,7898,7899,7900,7901,7902,7903,7904,7905,7906,7907,7908,7909,7910]){try{const m=(await(await fetch(`${N}/miners/${id}`)).json()).miner;if(!m||m.miner_address!=="0xc0bec01e7da3d6388df31164ed97f566cc9dcff0")continue;console.log("P|",id,m.slug,m.activation_status,String(m.yaml_url).split("/").pop(),m.updated_at,JSON.stringify((m.validation??[]).map(({state,position,asked,passed})=>({state,position,asked,passed}))))}catch{}}
+const r=await fetch("https://miner-facts.plain-checks.workers.dev/v1/fact?claim="+encodeURIComponent("The Danube flows into the Black Sea."));const b=await r.json();console.log("P| model",r.status,b.judged_by,b.verdict);
