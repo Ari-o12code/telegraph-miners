@@ -1,6 +1,6 @@
 import { badInput } from "../../lib/errors.js";
 import { MODEL_NAME, askAbout, explained, phrases, tidy } from "../../lib/model.js";
-import { contractAdvice } from "./advice.js";
+import { judgeDesign } from "./designs.js";
 import { findWeaknesses, looksLikeSource, ownerPowers } from "./patterns.js";
 import { publishedSource } from "./source.js";
 
@@ -55,10 +55,7 @@ export async function audit({ contract, question = "" }, ai) {
     return report({ ...found, ...shared, judgedBy: MODEL_NAME });
   } catch (error) {
     if (!read && !code) {
-      const known = contractAdvice(whole);
-      if (!known) throw error;
-      const { severity, title, danger, fix } = known;
-      return { risk_level: severity, safe: false, vulnerability_count: 1, findings: [`${severity}: ${title}`], fixes: [fix], owner_powers: [], judged_by: "known weaknesses", answer: `${title} (${severity}): ${danger}. To prevent it, ${fix}.` };
+      return { ...judgeDesign(whole), owner_powers: [], judged_by: "known weaknesses" };
     }
     const summary = known.length ? "These come from pattern checks of the source." : "None of the pattern checks matched, which is no proof that it is safe.";
     return report({ findings: known.map(({ severity, title, where }) => ({ severity, title: `${title}${where ? ` in ${where}` : ""}` })), risk: known[0]?.severity ?? "none", summary, ...shared, judgedBy: "pattern checks" });

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findWeaknesses, looksLikeSource } from "../miners/audit/patterns.js";
+import { judgeDesign } from "../miners/audit/designs.js";
+import { audit } from "../miners/audit/review.js";
 import { accountIn, judgeAccount } from "../miners/bots/account.js";
 import { checkCopy } from "../miners/copies/compare.js";
 import { detectFraud } from "../miners/fraud/detect.js";
@@ -48,4 +50,31 @@ test("audit: patterns see calls whose result is ignored and money sent first", (
   assert.equal(looksLikeSource("Audit the contract at 0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984 on Ethereum"), false);
   assert.match(titles, /reentrancy/);
   assert.match(titles, /low-level call is ignored/);
+});
+
+test("audit: a design told in words is judged without a model", () => {
+  const weak = (text) => { const { safe, findings } = judgeDesign(text); return [safe, findings[0]]; };
+  assert.deepEqual(weak("The vault pays the user with a low-level call and only afterwards sets the balance to zero."), [false, "high: Reentrancy"]);
+  assert.deepEqual(weak("A proxy's initialize function has no modifier, so anyone can call it."), [false, "critical: Unprotected initializer"]);
+  assert.deepEqual(weak("The lending pool reads the spot price from one Uniswap pair."), [false, "high: Price manipulation"]);
+  assert.deepEqual(weak("The fee is worked out with a division before a multiplication, so small trades pay zero."), [false, "medium: Rounding or precision loss"]);
+  assert.equal(judgeDesign("Withdraw is nonReentrant and sets the balance to zero before the external call.").safe, true);
+  assert.equal(judgeDesign("Upgrades go through a 4-of-7 multisig and a 48 hour timelock.").safe, true);
+  assert.match(judgeDesign("Our club issues points for good attendance.").answer, /An audit of it should check/);
+});
+
+test("audit: a design still gets an answer when the model is out", async () => {
+  const ai = { run: async () => { throw new Error("4006: out of neurons"); } };
+  const { answer, risk_level: risk } = await audit({ contract: "The raffle picks its winner from the block hash and timestamp." }, ai);
+  assert.equal(risk, "high");
+  assert.match(answer, /^Predictable randomness/);
+});
+
+test("fraud: recruiting pay and passed-on overpayments are named", async () => {
+  const club = await detectFraud({ subject: "A trading club pays 2% a day and a commission for every person I sign up." });
+  assert.equal(club.verdict, "likely fraud");
+  assert.match(club.signals.join(), /new members/);
+  assert.ok(club.subject && club.summary);
+  const car = await detectFraud({ subject: "The bank transfer for my used car came through $450 too high, and the buyer asks me to send the surplus to his shipping agent." });
+  assert.equal(car.fraud_type, "overpayment fraud");
 });

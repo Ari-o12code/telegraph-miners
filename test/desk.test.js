@@ -203,7 +203,7 @@ test("grammar, contract audit and code review answer questions without a model",
   const contract = await audit({ contract: "The withdraw function sends ether before updating the user's balance." }, out);
   assert.deepEqual([contract.risk_level, contract.safe], ["high", false]);
   assert.match(contract.answer, /^Reentrancy/);
-  await assert.rejects(audit({ contract: "Which auditors are the cheapest this year?" }, out), { status: 503 });
+  assert.equal((await audit({ contract: "Our club issues points for good attendance." }, out)).safe, null);
   const code = (given) => review({ code: given }, out);
   assert.equal((await code("The login query is built by concatenating user input into SQL.")).verdict, "request_changes");
   assert.match((await code("We run one query per order inside a loop. Any concern?")).answer, /one query/);
